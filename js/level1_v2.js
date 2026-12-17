@@ -130,9 +130,10 @@ window.LEVEL_1_V2 = (function () {
     setTile(60, 24, 'P'); // Upper bonus power-up
     fillRect(65, 25, 68, 25, '='); // Pizza Slice launchpad!
 
-    // Lethal Blue Water pool (Cols 73..77)
+    // Lethal Blue Water pool (Cols 73..77) + solid earthen basin underneath
     fillRect(73, 32, 77, 32, 'W');
     fillRect(73, 33, 77, 33, 'w');
+    fillRect(72, 34, 78, 34, 'a'); // Solid earthen basin sealing water pool from Floor -1 below
 
     // Ascending 4-step stairs + high catch platform + Checkpoint + middle pipe
     for (let step = 0; step < 4; step++) {
