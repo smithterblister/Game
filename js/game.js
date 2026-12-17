@@ -1877,28 +1877,28 @@
       ctx.fillRect(Math.round(pt.x), Math.round(pt.y), pt.size, pt.size);
     }
 
-    // Draw Floating Score / Comic POW! Bursts
+    // Draw Floating Score / Comic POW! Bursts (crisp 16-bit pixel font)
     for (const pp of popups) {
-      ctx.save();
-      ctx.textAlign = 'center';
       if (pp.comic) {
-        ctx.font = 'bold 9px monospace';
-        const tw = ctx.measureText(pp.text).width + 10;
-        // Comic starburst pill
+        const tw = window.Sprites.measurePixelText(pp.text, 1) + 10;
         ctx.fillStyle = '#1a1a24';
         ctx.fillRect(Math.round(pp.x - tw / 2 - 1), Math.round(pp.y - 10), Math.round(tw + 2), 13);
         ctx.fillStyle = pp.bgColor || '#e63946';
         ctx.fillRect(Math.round(pp.x - tw / 2), Math.round(pp.y - 9), Math.round(tw), 11);
-        ctx.fillStyle = pp.color;
-        ctx.fillText(pp.text, Math.round(pp.x), Math.round(pp.y - 1));
+        window.Sprites.drawPixelText(ctx, pp.text, Math.round(pp.x), Math.round(pp.y - 4), {
+          align: 'center',
+          baseline: 'middle',
+          color: pp.color,
+          shadow: '#1a1a24'
+        });
       } else {
-        ctx.font = 'bold 8px monospace';
-        ctx.fillStyle = '#1a1a24';
-        ctx.fillText(pp.text, Math.round(pp.x + 1), Math.round(pp.y + 1));
-        ctx.fillStyle = pp.color;
-        ctx.fillText(pp.text, Math.round(pp.x), Math.round(pp.y));
+        window.Sprites.drawPixelText(ctx, pp.text, Math.round(pp.x), Math.round(pp.y), {
+          align: 'center',
+          baseline: 'bottom',
+          color: pp.color,
+          shadow: '#1a1a24'
+        });
       }
-      ctx.restore();
     }
 
     ctx.restore();
@@ -1909,13 +1909,20 @@
     if (mode === 'paused') {
       ctx.fillStyle = 'rgba(10, 14, 28, 0.65)';
       ctx.fillRect(0, 0, viewW, VIEW_H);
-      ctx.textAlign = 'center';
-      ctx.font = 'bold 20px monospace';
-      ctx.fillStyle = '#ffe46b';
-      ctx.fillText('PAUSED', viewW / 2, VIEW_H / 2 - 6);
-      ctx.font = 'bold 9px monospace';
-      ctx.fillStyle = '#ffffff';
-      ctx.fillText('Press START or P to Resume', viewW / 2, VIEW_H / 2 + 16);
+      window.Sprites.drawPixelText(ctx, 'PAUSED', viewW / 2, VIEW_H / 2 - 10, {
+        align: 'center',
+        baseline: 'middle',
+        scale: 2,
+        color: '#ffe46b',
+        shadow: '#101628'
+      });
+      window.Sprites.drawPixelText(ctx, 'Press START or P to Resume', viewW / 2, VIEW_H / 2 + 12, {
+        align: 'center',
+        baseline: 'middle',
+        scale: 1,
+        color: '#ffffff',
+        shadow: '#101628'
+      });
     }
 
     ctx.restore();
@@ -1932,48 +1939,70 @@
     const hudRight = Math.max(220, viewW - rightSafePad);
 
     // Top translucent bar
-    ctx.fillStyle = 'rgba(12, 18, 36, 0.65)';
+    ctx.fillStyle = 'rgba(12, 18, 36, 0.72)';
     ctx.fillRect(0, 0, viewW, 24);
 
-    ctx.font = 'bold 9px monospace';
-    ctx.textAlign = 'left';
-    ctx.fillStyle = cfg.palette.cap;
-    ctx.fillText(`${cfg.name}`, 10, 10);
-    ctx.fillStyle = '#ffffff';
-    ctx.fillText(`♥x${rec.lives}`, 10, 20);
+    window.Sprites.drawPixelText(ctx, `${cfg.name}`, 10, 4, {
+      color: cfg.palette.cap,
+      shadow: '#090d1a'
+    });
+    window.Sprites.drawPixelText(ctx, `♥x${rec.lives}`, 10, 14, {
+      color: '#ffffff',
+      shadow: '#090d1a'
+    });
 
     // Score & Coins
     const scoreX = hudRight < 280 ? 58 : 76;
-    ctx.fillStyle = '#ffe46b';
-    ctx.fillText(`SCORE ${String(rec.score).padStart(6, '0')}`, scoreX, 10);
-    ctx.fillStyle = '#ffd166';
-    ctx.fillText(`COINS ${String(rec.coins).padStart(2, '0')}`, scoreX, 20);
+    window.Sprites.drawPixelText(ctx, `SCORE ${String(rec.score).padStart(6, '0')}`, scoreX, 4, {
+      color: '#ffe46b',
+      shadow: '#090d1a'
+    });
+    window.Sprites.drawPixelText(ctx, `COINS ${String(rec.coins).padStart(2, '0')}`, scoreX, 14, {
+      color: '#ffd166',
+      shadow: '#090d1a'
+    });
 
     // World label (shown when there is ample horizontal space between score and right abilities)
     const spanAfterScore = hudRight - (scoreX + 78);
     if (spanAfterScore >= 235) {
       const midX = Math.round(scoreX + 78 + (spanAfterScore - 140) / 2);
-      ctx.textAlign = 'center';
-      ctx.fillStyle = '#99e9ff';
-      ctx.fillText('WORLD 1-1', midX, 10);
-      ctx.fillStyle = '#ffffff';
-      ctx.fillText(rec.checkpointReached ? 'CHECKPOINT ★' : currentFloorLabel(), midX, 20);
+      window.Sprites.drawPixelText(ctx, 'WORLD 1-1', midX, 4, {
+        align: 'center',
+        color: '#99e9ff',
+        shadow: '#090d1a'
+      });
+      window.Sprites.drawPixelText(ctx, rec.checkpointReached ? 'CHECKPOINT ★' : currentFloorLabel(), midX, 14, {
+        align: 'center',
+        color: '#ffffff',
+        shadow: '#090d1a'
+      });
     }
 
     // Active Abilities Badge (safely left of the floating toolbar!)
     if (hudRight >= 280) {
-      ctx.textAlign = 'right';
-      ctx.fillStyle = '#8bf5b5';
-      ctx.fillText(`SPECIAL: ${cfg.baselineName.toUpperCase()}`, hudRight, 10);
+      window.Sprites.drawPixelText(ctx, `SPECIAL: ${cfg.baselineName.toUpperCase()}`, hudRight, 4, {
+        align: 'right',
+        color: '#8bf5b5',
+        shadow: '#090d1a'
+      });
       if (player.power === 2) {
-        ctx.fillStyle = '#ffe033';
-        ctx.fillText(`POWER: ${cfg.powerupName.toUpperCase()}!`, hudRight, 20);
+        window.Sprites.drawPixelText(ctx, `POWER: ${cfg.powerupName.toUpperCase()}!`, hudRight, 14, {
+          align: 'right',
+          color: '#ffe033',
+          shadow: '#090d1a'
+        });
       } else if (player.power === 1) {
-        ctx.fillStyle = '#ff99a8';
-        ctx.fillText('SIZE: SUPER', hudRight, 20);
+        window.Sprites.drawPixelText(ctx, 'SIZE: SUPER', hudRight, 14, {
+          align: 'right',
+          color: '#ff99a8',
+          shadow: '#090d1a'
+        });
       } else {
-        ctx.fillStyle = '#cbd5f5';
-        ctx.fillText('HIT ? BLOCKS FOR POWER!', hudRight, 20);
+        window.Sprites.drawPixelText(ctx, 'HIT ? BLOCKS FOR POWER!', hudRight, 14, {
+          align: 'right',
+          color: '#cbd5f5',
+          shadow: '#090d1a'
+        });
       }
     }
   }
@@ -2054,18 +2083,20 @@
     ctx.fillStyle = '#101628';
     ctx.fillRect(0, 0, viewW, VIEW_H);
 
-    ctx.textAlign = 'center';
-    ctx.font = 'bold 12px monospace';
-    ctx.fillStyle = '#99e9ff';
-    ctx.fillText(
+    window.Sprites.drawPixelText(
+      ctx,
       gameOptions.map === 'original' ? 'WORLD 1-1 — ORIGINAL MAP' : 'WORLD 1-1 — 3 FLOORS',
       viewW / 2,
-      56
+      48,
+      { align: 'center', color: '#99e9ff', shadow: '#090d1a' }
     );
 
-    ctx.font = 'bold 22px monospace';
-    ctx.fillStyle = cfg.palette.cap;
-    ctx.fillText(`Get Ready, ${cfg.name}!`, viewW / 2, 92);
+    window.Sprites.drawPixelText(ctx, `Get Ready, ${cfg.name}!`, viewW / 2, 74, {
+      align: 'center',
+      scale: 2,
+      color: cfg.palette.cap,
+      shadow: '#090d1a'
+    });
 
     // Preview sprite
     const preview = {
@@ -2075,31 +2106,43 @@
     };
     window.Sprites.drawPlayer(ctx, preview, cfg, globalTime);
 
-    ctx.font = 'bold 11px monospace';
-    ctx.fillStyle = '#ffffff';
-    ctx.fillText(`LIVES: ♥ x ${rec.lives}    SCORE: ${rec.score}`, viewW / 2, 166);
+    window.Sprites.drawPixelText(ctx, `LIVES: ♥ x ${rec.lives}   SCORE: ${rec.score}`, viewW / 2, 160, {
+      align: 'center',
+      color: '#ffffff',
+      shadow: '#090d1a'
+    });
 
-    ctx.font = 'bold 9px monospace';
-    ctx.fillStyle = '#8bf5b5';
-    ctx.fillText(`SPECIAL: ${cfg.baselineName}   •   POWER-UP: ${cfg.powerupName}`, viewW / 2, 192);
+    window.Sprites.drawPixelText(ctx, `SPECIAL: ${cfg.baselineName}  •  POWER-UP: ${cfg.powerupName}`, viewW / 2, 184, {
+      align: 'center',
+      color: '#8bf5b5',
+      shadow: '#090d1a'
+    });
 
     if (rec.checkpointReached) {
-      ctx.fillStyle = '#ffe46b';
-      ctx.fillText('★ STARTING FROM CHECKPOINT ★', viewW / 2, 214);
+      window.Sprites.drawPixelText(ctx, '★ STARTING FROM CHECKPOINT ★', viewW / 2, 206, {
+        align: 'center',
+        color: '#ffe46b',
+        shadow: '#090d1a'
+      });
     }
 
-    ctx.fillStyle = '#94a3c8';
-    ctx.fillText('Press [A] or [SPACE] to start immediately', viewW / 2, 244);
+    window.Sprites.drawPixelText(ctx, 'Press [A] or [SPACE] to start immediately', viewW / 2, 236, {
+      align: 'center',
+      color: '#94a3c8',
+      shadow: '#090d1a'
+    });
   }
 
   function renderSummaryScreen() {
     ctx.fillStyle = '#101628';
     ctx.fillRect(0, 0, viewW, VIEW_H);
 
-    ctx.textAlign = 'center';
-    ctx.font = 'bold 20px monospace';
-    ctx.fillStyle = '#ffe46b';
-    ctx.fillText('★ LEVEL 1 COMPLETE! ★', viewW / 2, 54);
+    window.Sprites.drawPixelText(ctx, '★ LEVEL 1 COMPLETE! ★', viewW / 2, 38, {
+      align: 'center',
+      scale: 2,
+      color: '#ffe46b',
+      shadow: '#090d1a'
+    });
 
     const cardW = Math.min(340, viewW - 36);
     const cardX = Math.round((viewW - cardW) / 2);
@@ -2108,21 +2151,26 @@
       const y = 104 + i * 52;
       ctx.fillStyle = 'rgba(255,255,255,0.08)';
       ctx.fillRect(cardX, y - 22, cardW, 38);
-      ctx.textAlign = 'left';
-      ctx.font = 'bold 12px monospace';
-      ctx.fillStyle = rec.charCfg.palette.cap;
-      ctx.fillText(rec.charCfg.name, cardX + 16, y);
-      ctx.fillStyle = '#ffffff';
-      ctx.fillText(`SCORE: ${rec.score}   COINS: ${rec.coins}`, cardX + 86, y);
-      ctx.textAlign = 'right';
-      ctx.fillStyle = rec.cleared ? '#8bf5b5' : '#ff7582';
-      ctx.fillText(rec.cleared ? 'CLEARED!' : 'NICE TRY!', cardX + cardW - 14, y);
+      window.Sprites.drawPixelText(ctx, rec.charCfg.name, cardX + 16, y - 7, {
+        color: rec.charCfg.palette.cap,
+        shadow: '#090d1a'
+      });
+      window.Sprites.drawPixelText(ctx, `SCORE: ${rec.score}  COINS: ${rec.coins}`, cardX + 86, y - 7, {
+        color: '#ffffff',
+        shadow: '#090d1a'
+      });
+      window.Sprites.drawPixelText(ctx, rec.cleared ? 'CLEARED!' : 'NICE TRY!', cardX + cardW - 14, y - 7, {
+        align: 'right',
+        color: rec.cleared ? '#8bf5b5' : '#ff7582',
+        shadow: '#090d1a'
+      });
     });
 
-    ctx.textAlign = 'center';
-    ctx.font = 'bold 10px monospace';
-    ctx.fillStyle = '#99e9ff';
-    ctx.fillText('Press [A] or [ENTER / SPACE] to return to Title Screen', viewW / 2, 232);
+    window.Sprites.drawPixelText(ctx, 'Press [A] or [ENTER / SPACE] to return to Title Screen', viewW / 2, 224, {
+      align: 'center',
+      color: '#99e9ff',
+      shadow: '#090d1a'
+    });
   }
 
   // --- Main Fixed-Timestep Loop ---

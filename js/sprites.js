@@ -1,107 +1,387 @@
 /**
- * 16-bit SNES-style procedural pixel art renderer.
- * Every sprite is drawn with crisp integer pixels so it scales razor-sharp.
+ * Upgraded 16-bit SNES / GBA pixel-art renderer.
+ * Every sprite and tile uses crisp integer pixels, dark-tinted outlines,
+ * and 3-to-4-tone hue-shifted shading while keeping all hitboxes untouched.
  */
 window.Sprites = (function () {
+  const tileCache = new Map();
+
+  // Crisp 5x7 pixel bitmap font (each row is 5 chars: '1' = lit, '.' = empty)
+  const PIXEL_FONT = {
+    ' ': ['.....', '.....', '.....', '.....', '.....', '.....', '.....'],
+    A: ['.111.', '1...1', '1...1', '11111', '1...1', '1...1', '1...1'],
+    B: ['1111.', '1...1', '1...1', '1111.', '1...1', '1...1', '1111.'],
+    C: ['.1111', '1....', '1....', '1....', '1....', '1....', '.1111'],
+    D: ['1111.', '1...1', '1...1', '1...1', '1...1', '1...1', '1111.'],
+    E: ['11111', '1....', '1....', '1111.', '1....', '1....', '11111'],
+    F: ['11111', '1....', '1....', '1111.', '1....', '1....', '1....'],
+    G: ['.1111', '1....', '1....', '1..11', '1...1', '1...1', '.1111'],
+    H: ['1...1', '1...1', '1...1', '11111', '1...1', '1...1', '1...1'],
+    I: ['11111', '..1..', '..1..', '..1..', '..1..', '..1..', '11111'],
+    J: ['..111', '...1.', '...1.', '...1.', '1..1.', '1..1.', '.11..'],
+    K: ['1...1', '1..1.', '1.1..', '11...', '1.1..', '1..1.', '1...1'],
+    L: ['1....', '1....', '1....', '1....', '1....', '1....', '11111'],
+    M: ['1...1', '11.11', '1.1.1', '1...1', '1...1', '1...1', '1...1'],
+    N: ['1...1', '11..1', '1.1.1', '1..11', '1...1', '1...1', '1...1'],
+    O: ['.111.', '1...1', '1...1', '1...1', '1...1', '1...1', '.111.'],
+    P: ['1111.', '1...1', '1...1', '1111.', '1....', '1....', '1....'],
+    Q: ['.111.', '1...1', '1...1', '1...1', '1.1.1', '1..1.', '.11.1'],
+    R: ['1111.', '1...1', '1...1', '1111.', '1.1..', '1..1.', '1...1'],
+    S: ['.1111', '1....', '1....', '.111.', '....1', '....1', '1111.'],
+    T: ['11111', '..1..', '..1..', '..1..', '..1..', '..1..', '..1..'],
+    U: ['1...1', '1...1', '1...1', '1...1', '1...1', '1...1', '.111.'],
+    V: ['1...1', '1...1', '1...1', '1...1', '1...1', '.1.1.', '..1..'],
+    W: ['1...1', '1...1', '1...1', '1.1.1', '1.1.1', '11.11', '1...1'],
+    X: ['1...1', '1...1', '.1.1.', '..1..', '.1.1.', '1...1', '1...1'],
+    Y: ['1...1', '1...1', '.1.1.', '..1..', '..1..', '..1..', '..1..'],
+    Z: ['11111', '....1', '...1.', '..1..', '.1...', '1....', '11111'],
+    a: ['.....', '.....', '.111.', '....1', '.1111', '1...1', '.1111'],
+    b: ['1....', '1....', '1111.', '1...1', '1...1', '1...1', '1111.'],
+    c: ['.....', '.....', '.1111', '1....', '1....', '1....', '.1111'],
+    d: ['....1', '....1', '.1111', '1...1', '1...1', '1...1', '.1111'],
+    e: ['.....', '.....', '.111.', '1...1', '11111', '1....', '.1111'],
+    f: ['..111', '.1...', '1111.', '.1...', '.1...', '.1...', '.1...'],
+    g: ['.....', '.1111', '1...1', '1...1', '.1111', '....1', '.111.'],
+    h: ['1....', '1....', '1111.', '1...1', '1...1', '1...1', '1...1'],
+    i: ['..1..', '.....', '.11..', '..1..', '..1..', '..1..', '.111.'],
+    j: ['...1.', '.....', '..11.', '...1.', '...1.', '1..1.', '.11..'],
+    k: ['1....', '1....', '1..1.', '1.1..', '11...', '1.1..', '1..1.'],
+    l: ['.11..', '..1..', '..1..', '..1..', '..1..', '..1..', '.111.'],
+    m: ['.....', '.....', '11.1.', '1.1.1', '1.1.1', '1...1', '1...1'],
+    n: ['.....', '.....', '1111.', '1...1', '1...1', '1...1', '1...1'],
+    o: ['.....', '.....', '.111.', '1...1', '1...1', '1...1', '.111.'],
+    p: ['.....', '1111.', '1...1', '1...1', '1111.', '1....', '1....'],
+    q: ['.....', '.1111', '1...1', '1...1', '.1111', '....1', '....1'],
+    r: ['.....', '.....', '1.11.', '11..1', '1....', '1....', '1....'],
+    s: ['.....', '.....', '.1111', '1....', '.111.', '....1', '1111.'],
+    t: ['.1...', '.1...', '1111.', '.1...', '.1...', '.1..1', '..11.'],
+    u: ['.....', '.....', '1...1', '1...1', '1...1', '1..11', '.11.1'],
+    v: ['.....', '.....', '1...1', '1...1', '1...1', '.1.1.', '..1..'],
+    w: ['.....', '.....', '1...1', '1...1', '1.1.1', '11.11', '1...1'],
+    x: ['.....', '.....', '1...1', '.1.1.', '..1..', '.1.1.', '1...1'],
+    y: ['.....', '1...1', '1...1', '.1111', '....1', '...1.', '.11..'],
+    z: ['.....', '.....', '11111', '...1.', '..1..', '.1...', '11111'],
+    '0': ['.111.', '1..11', '1.1.1', '1.1.1', '11..1', '1...1', '.111.'],
+    '1': ['..1..', '.11..', '..1..', '..1..', '..1..', '..1..', '.111.'],
+    '2': ['.111.', '1...1', '....1', '..11.', '.1...', '1....', '11111'],
+    '3': ['1111.', '....1', '....1', '.111.', '....1', '....1', '1111.'],
+    '4': ['1...1', '1...1', '1...1', '11111', '....1', '....1', '....1'],
+    '5': ['11111', '1....', '1111.', '....1', '....1', '1...1', '.111.'],
+    '6': ['.111.', '1....', '1....', '1111.', '1...1', '1...1', '.111.'],
+    '7': ['11111', '....1', '...1.', '..1..', '.1...', '.1...', '.1...'],
+    '8': ['.111.', '1...1', '1...1', '.111.', '1...1', '1...1', '.111.'],
+    '9': ['.111.', '1...1', '1...1', '.1111', '....1', '....1', '.111.'],
+    '+': ['.....', '..1..', '..1..', '11111', '..1..', '..1..', '.....'],
+    '-': ['.....', '.....', '.....', '.111.', '.....', '.....', '.....'],
+    '—': ['.....', '.....', '.....', '11111', '.....', '.....', '.....'],
+    '×': ['.....', '1...1', '.1.1.', '..1..', '.1.1.', '1...1', '.....'],
+    '÷': ['.....', '..1..', '.....', '11111', '.....', '..1..', '.....'],
+    '=': ['.....', '.....', '11111', '.....', '11111', '.....', '.....'],
+    '?': ['.111.', '1...1', '....1', '..11.', '..1..', '.....', '..1..'],
+    '!': ['..1..', '..1..', '..1..', '..1..', '..1..', '.....', '..1..'],
+    ':': ['.....', '.....', '..1..', '.....', '.....', '..1..', '.....'],
+    '.': ['.....', '.....', '.....', '.....', '.....', '.11..', '.11..'],
+    ',': ['.....', '.....', '.....', '.....', '.....', '..1..', '.1...'],
+    '/': ['....1', '...1.', '...1.', '..1..', '.1...', '.1...', '1....'],
+    '(': ['..11.', '.1...', '.1...', '.1...', '.1...', '.1...', '..11.'],
+    ')': ['.11..', '...1.', '...1.', '...1.', '...1.', '...1.', '.11..'],
+    '[': ['.111.', '.1...', '.1...', '.1...', '.1...', '.1...', '.111.'],
+    ']': ['.111.', '...1.', '...1.', '...1.', '...1.', '...1.', '.111.'],
+    "'": ['..1..', '..1..', '.1...', '.....', '.....', '.....', '.....'],
+    '&': ['.11..', '1..1.', '1..1.', '.11..', '1..11', '1...1', '.11.1'],
+    '•': ['.....', '.....', '..1..', '.111.', '..1..', '.....', '.....'],
+    '♥': ['.....', '.1.1.', '11111', '11111', '.111.', '..1..', '.....'],
+    '★': ['..1..', '..1..', '11111', '.111.', '.111.', '1...1', '.....'],
+    '▲': ['.....', '..1..', '.111.', '11111', '.....', '.....', '.....'],
+    '▼': ['.....', '.....', '11111', '.111.', '..1..', '.....', '.....'],
+    '▶': ['.1...', '.11..', '.111.', '.11..', '.1...', '.....', '.....'],
+    '◀': ['...1.', '..11.', '.111.', '..11.', '...1.', '.....', '.....']
+  };
+
+  function measurePixelText(text, scale = 1) {
+    const str = String(text == null ? '' : text);
+    if (!str.length) return 0;
+    return str.length * 6 * scale - scale;
+  }
+
+  function drawPixelText(ctx, text, x, y, opts) {
+    const str = String(text == null ? '' : text);
+    if (!str.length) return;
+    const o = opts || {};
+    const scale = o.scale || 1;
+    const align = o.align || 'left';
+    const baseline = o.baseline || 'top';
+    const color = o.color || '#ffffff';
+    const shadow = o.shadow || null;
+
+    const totalW = measurePixelText(str, scale);
+    const totalH = 7 * scale;
+
+    let sx = x;
+    if (align === 'center') sx = x - totalW / 2;
+    else if (align === 'right') sx = x - totalW;
+    sx = Math.round(sx);
+
+    let sy = y;
+    if (baseline === 'middle') sy = y - totalH / 2;
+    else if (baseline === 'bottom') sy = y - totalH;
+    sy = Math.round(sy);
+
+    const renderPass = (ox, oy, col) => {
+      ctx.fillStyle = col;
+      for (let idx = 0; idx < str.length; idx++) {
+        const ch = str[idx];
+        const glyph = PIXEL_FONT[ch] || PIXEL_FONT[ch.toUpperCase()] || PIXEL_FONT[' '];
+        const gx = ox + idx * 6 * scale;
+        for (let r = 0; r < 7; r++) {
+          const rowStr = glyph[r];
+          let runStart = -1;
+          for (let c = 0; c <= 5; c++) {
+            const lit = c < 5 && rowStr[c] === '1';
+            if (lit && runStart === -1) {
+              runStart = c;
+            } else if (!lit && runStart !== -1) {
+              ctx.fillRect(
+                gx + runStart * scale,
+                oy + r * scale,
+                (c - runStart) * scale,
+                scale
+              );
+              runStart = -1;
+            }
+          }
+        }
+      }
+    };
+
+    if (shadow) renderPass(sx + scale, sy + scale, shadow);
+    renderPass(sx, sy, color);
+  }
+
   function px(ctx, x, y, w, h, color) {
     ctx.fillStyle = color;
     ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
   }
 
+  /**
+   * Cache 16x16 pixel-art tiles onto offscreen canvases when running in a browser
+   * so lush multi-pass tile art renders at full 60 FPS; falls back cleanly in Node tests.
+   */
+  function drawCached16(ctx, key, x, y, drawFn) {
+    const rx = Math.round(x);
+    const ry = Math.round(y);
+    if (typeof document === 'undefined' || !document.createElement) {
+      drawFn(ctx, rx, ry);
+      return;
+    }
+    let off = tileCache.get(key);
+    if (!off) {
+      off = document.createElement('canvas');
+      off.width = 16;
+      off.height = 16;
+      const octx = off.getContext('2d');
+      octx.imageSmoothingEnabled = false;
+      drawFn(octx, 0, 0);
+      tileCache.set(key, off);
+    }
+    ctx.drawImage(off, rx, ry);
+  }
+
+  // --- Parallax 16-Bit Backgrounds ---
+
   function drawSkyCanopyLayer(ctx, camX, viewW, viewH, time) {
     const grad = ctx.createLinearGradient(0, 0, 0, viewH);
-    grad.addColorStop(0, '#2a7df2');
-    grad.addColorStop(0.58, '#87d2ff');
-    grad.addColorStop(1, '#dcf6ff');
+    grad.addColorStop(0, '#1e6be6');
+    grad.addColorStop(0.54, '#7acbff');
+    grad.addColorStop(1, '#dff7ff');
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, viewW, viewH);
 
+    // Subtle 16-bit checkerboard dither band near the lower sky
+    for (let x = 0; x < viewW; x += 4) {
+      px(ctx, x, viewH - 64, 2, 2, 'rgba(255, 255, 255, 0.16)');
+      px(ctx, x + 2, viewH - 62, 2, 2, 'rgba(255, 255, 255, 0.12)');
+    }
+
+    // Gentle high-altitude sun sparkles
+    const spOffset = -(camX * 0.08) % 140;
+    for (let x = spOffset - 40; x < viewW + 100; x += 140) {
+      if (Math.floor(time * 3 + x) % 3 === 0) {
+        px(ctx, x + 30, 22, 2, 2, '#fff9c4');
+        px(ctx, x + 102, 48, 2, 2, '#ffffff');
+      }
+    }
+
     const farClouds = -(camX * 0.12 + time * 8) % 190;
     for (let x = farClouds - 100; x < viewW + 140; x += 190) {
-      drawCloud(ctx, x + 18, 28 + Math.sin(time * 0.7 + x) * 1.5, 1.15);
-      drawCloud(ctx, x + 112, 68 + Math.cos(time * 0.6 + x) * 1.5, 0.85);
+      drawCloud(ctx, x + 18, 24 + Math.sin(time * 0.7 + x) * 1.5, 1.15);
+      drawCloud(ctx, x + 112, 66 + Math.cos(time * 0.6 + x) * 1.5, 0.85);
     }
 
     const nearClouds = -(camX * 0.24 + time * 14) % 240;
     for (let x = nearClouds - 120; x < viewW + 180; x += 240) {
-      drawCloud(ctx, x + 40, 126 + Math.sin(time * 0.9 + x) * 2, 1.3);
+      drawCloud(ctx, x + 40, 124 + Math.sin(time * 0.9 + x) * 2, 1.3);
     }
 
-    // Distant sunlit treetop canopies along horizon
+    // Distant sunlit treetop canopies along Floor 1's lower horizon
     const treeOffset = -(camX * 0.34) % 160;
     for (let x = treeOffset - 100; x < viewW + 160; x += 160) {
-      drawTallHill(ctx, x, viewH - 18, 108, 62, '#2d9c47', '#4fd468', '#1f7533');
-      drawTallHill(ctx, x + 78, viewH - 18, 86, 46, '#39b355', '#63e37a', '#26853c');
+      drawTallHill(ctx, x, viewH - 16, 112, 64, '#248f3e', '#4fd468', '#175e29', '#124a20');
+      drawTallHill(ctx, x + 76, viewH - 16, 88, 48, '#32a84c', '#6be67e', '#1f7533', '#155223');
     }
   }
 
   function drawMeadowLayer(ctx, camX, viewW, viewH, time) {
-    // Vibrant SNES sky gradient
+    // Rich SNES sky gradient
     const grad = ctx.createLinearGradient(0, 0, 0, viewH);
-    grad.addColorStop(0, '#3b88f5');
-    grad.addColorStop(0.55, '#72c2ff');
-    grad.addColorStop(1, '#c8f0ff');
+    grad.addColorStop(0, '#2a77ee');
+    grad.addColorStop(0.55, '#72c5ff');
+    grad.addColorStop(1, '#cef2ff');
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, viewW, viewH);
 
-    // Distant fluffy clouds (slow parallax)
-    const cloudOffset = -(camX * 0.14) % 160;
-    for (let x = cloudOffset - 80; x < viewW + 100; x += 160) {
-      drawCloud(ctx, x + 20, 32 + Math.sin(time * 0.8 + x) * 1.5, 1.0);
-      drawCloud(ctx, x + 98, 62 + Math.cos(time * 0.7 + x) * 1.5, 0.75);
+    // Subtle 16-bit sky dither transition
+    for (let x = 0; x < viewW; x += 4) {
+      px(ctx, x, Math.round(viewH * 0.56), 2, 2, 'rgba(255, 255, 255, 0.14)');
+      px(ctx, x + 2, Math.round(viewH * 0.56) + 2, 2, 2, 'rgba(255, 255, 255, 0.10)');
     }
 
-    // Far pastel mountains (0.22 parallax)
-    const mtnOffset = -(camX * 0.22) % 220;
-    for (let x = mtnOffset - 120; x < viewW + 220; x += 220) {
-      drawTallHill(ctx, x, viewH - 32, 110, 95, '#59b59a', '#75d1b4', '#40947d');
-      drawTallHill(ctx, x + 95, viewH - 32, 95, 72, '#62c4a6', '#82dfc2', '#48a186');
+    // Volumetric fluffy clouds (0.12 parallax)
+    const cloudOffset = -(camX * 0.12) % 170;
+    for (let x = cloudOffset - 90; x < viewW + 110; x += 170) {
+      drawCloud(ctx, x + 16, 28 + Math.sin(time * 0.8 + x) * 1.5, 1.05);
+      drawCloud(ctx, x + 102, 58 + Math.cos(time * 0.7 + x) * 1.5, 0.8);
     }
 
-    // Mid green Mario World style hills (0.38 parallax)
-    const hillOffset = -(camX * 0.38) % 180;
-    for (let x = hillOffset - 100; x < viewW + 180; x += 180) {
-      drawTallHill(ctx, x, viewH - 28, 96, 60, '#44b855', '#68db73', '#2e8f3e');
-      drawTallHill(ctx, x + 82, viewH - 28, 72, 42, '#53cc61', '#7ef088', '#38a147');
+    // Far pastel teal peaks (0.20 parallax)
+    const mtnOffset = -(camX * 0.20) % 230;
+    for (let x = mtnOffset - 120; x < viewW + 230; x += 230) {
+      drawTallHill(ctx, x, viewH - 30, 118, 98, '#55b29a', '#7ce0c6', '#3a8c78', '#2a6b5b');
+      drawTallHill(ctx, x + 98, viewH - 30, 96, 74, '#60c2a8', '#8ae8cf', '#429c85', '#317a67');
     }
 
-    // Foreground bushes (0.55 parallax)
-    const bushOffset = -(camX * 0.55) % 140;
-    for (let x = bushOffset - 60; x < viewW + 140; x += 140) {
-      drawBush(ctx, x + 20, viewH - 32);
+    // Mid Super Mario World outlined hills (0.30 parallax)
+    const hillOffset = -(camX * 0.30) % 190;
+    for (let x = hillOffset - 100; x < viewW + 190; x += 190) {
+      drawTallHill(ctx, x, viewH - 28, 98, 60, '#3cb350', '#6ce378', '#257d34', '#185422');
+      drawTallHill(ctx, x + 84, viewH - 28, 74, 42, '#4cc95e', '#82f58d', '#2e913e', '#1c5e27');
+    }
+
+    // Tall shaded background trees reaching up toward Floor 1's canopy (0.44 parallax)
+    const treeOffset = -(camX * 0.44) % 260;
+    for (let x = treeOffset - 110; x < viewW + 260; x += 260) {
+      drawBackgroundTree(ctx, x + 22, viewH - 28, 0, time);
+      drawBackgroundTree(ctx, x + 132, viewH - 28, 1, time);
+      drawBackgroundTree(ctx, x + 210, viewH - 28, 2, time);
+    }
+
+    // Foreground flowering pixel bushes & grass tufts (0.58 parallax)
+    const bushOffset = -(camX * 0.58) % 145;
+    for (let x = bushOffset - 60; x < viewW + 150; x += 145) {
+      drawBush(ctx, x + 16, viewH - 30);
+      px(ctx, x + 90, viewH - 33, 2, 3, '#2b9c3e');
+      px(ctx, x + 93, viewH - 34, 2, 4, '#59d96b');
+      px(ctx, x + 96, viewH - 32, 2, 2, '#2b9c3e');
+    }
+  }
+
+  function drawBackgroundTree(ctx, x, baseY, variant, time) {
+    // Variant proportions: tall oaks reaching toward Floor 1 canopy!
+    const h = variant === 0 ? 205 : variant === 1 ? 168 : 188;
+    const trunkW = variant === 1 ? 12 : 14;
+    const topY = baseY - h;
+    const sway = Math.round(Math.sin(time * 1.4 + variant * 2.1) * 1);
+
+    // Trunk base roots
+    px(ctx, x - 4, baseY - 8, trunkW + 8, 8, '#3b1e0e');
+    px(ctx, x - 2, baseY - 6, trunkW + 4, 6, '#6e3b1e');
+
+    // Trunk outline & 3-tone bark grain
+    px(ctx, x, topY + 34, trunkW, h - 34, '#3b1e0e');
+    px(ctx, x + 1, topY + 34, trunkW - 2, h - 34, '#6e3b1e');
+    px(ctx, x + 2, topY + 36, 4, h - 38, '#94542d'); // sunlit left bark
+    px(ctx, x + trunkW - 4, topY + 36, 2, h - 38, '#4f2812'); // shadow right
+    // Bark knots
+    px(ctx, x + 4, baseY - 56, 3, 6, '#4f2812');
+    px(ctx, x + 6, baseY - 104, 3, 5, '#4f2812');
+
+    // Supporting limbs into foliage
+    px(ctx, x - 12, topY + 46, 14, 6, '#4f2812');
+    px(ctx, x - 10, topY + 47, 12, 3, '#7d4423');
+    px(ctx, x + trunkW - 2, topY + 42, 14, 6, '#4f2812');
+    px(ctx, x + trunkW - 2, topY + 43, 11, 3, '#7d4423');
+
+    // Multi-layered scalloped pixel canopy crown
+    const cx = x + Math.round(trunkW / 2) + sway;
+    const crownW = variant === 1 ? 66 : 78;
+    const halfW = Math.round(crownW / 2);
+
+    // Dark outline silhouette lobes
+    px(ctx, cx - halfW, topY + 14, crownW, 34, '#134a1e');
+    px(ctx, cx - halfW + 8, topY + 4, crownW - 16, 46, '#134a1e');
+    px(ctx, cx - halfW + 18, topY - 2, crownW - 36, 20, '#134a1e');
+
+    // Deep canopy shadow green
+    px(ctx, cx - halfW + 2, topY + 16, crownW - 4, 30, '#1c6b2c');
+    px(ctx, cx - halfW + 10, topY + 6, crownW - 20, 40, '#1c6b2c');
+
+    // Rich mid leaf clusters
+    px(ctx, cx - halfW + 4, topY + 14, crownW - 10, 22, '#2ba342');
+    px(ctx, cx - halfW + 12, topY + 5, crownW - 26, 26, '#2ba342');
+    px(ctx, cx - halfW + 20, topY, crownW - 40, 14, '#2ba342');
+
+    // Sunlit crown highlights & pixel leaf clusters
+    px(ctx, cx - halfW + 14, topY + 6, 24, 10, '#5ce06b');
+    px(ctx, cx - halfW + 22, topY + 1, 16, 7, '#7cf288');
+    px(ctx, cx - halfW + 6, topY + 17, 16, 9, '#5ce06b');
+    px(ctx, cx + 6, topY + 15, 18, 9, '#48c958');
+
+    // Tiny fruit/blossom specks in canopy
+    if (variant !== 1) {
+      px(ctx, cx - 14, topY + 24, 3, 3, '#ff6b7a');
+      px(ctx, cx + 15, topY + 19, 3, 3, '#ffe066');
     }
   }
 
   function drawAntBurrowLayer(ctx, camX, viewW, viewH, time) {
-    // Rich warm subterranean ant burrow gradient
     const grad = ctx.createLinearGradient(0, 0, 0, viewH);
-    grad.addColorStop(0, '#24140d');
-    grad.addColorStop(0.55, '#3b2216');
-    grad.addColorStop(1, '#542a16');
+    grad.addColorStop(0, '#1c0f09');
+    grad.addColorStop(0.55, '#331c11');
+    grad.addColorStop(1, '#4f2713');
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, viewW, viewH);
 
-    // Subtle warm lava glow near floor
-    const glow = ctx.createLinearGradient(0, viewH - 76, 0, viewH);
+    // Warm molten lava bottom glow
+    const glow = ctx.createLinearGradient(0, viewH - 80, 0, viewH);
     glow.addColorStop(0, 'rgba(255, 94, 26, 0)');
-    glow.addColorStop(1, 'rgba(255, 94, 26, 0.24)');
+    glow.addColorStop(1, 'rgba(255, 94, 26, 0.28)');
     ctx.fillStyle = glow;
-    ctx.fillRect(0, viewH - 76, viewW, 76);
+    ctx.fillRect(0, viewH - 80, viewW, 80);
 
-    // Parallax carved earthen chamber pillars & arched alcoves
+    // Parallax earthen chamber pillars, gnarled tree roots & glowing crystals
     const archOffset = -(camX * 0.28) % 160;
     for (let x = archOffset - 80; x < viewW + 160; x += 160) {
-      px(ctx, x + 16, 18, 44, viewH - 42, '#2b1910');
-      px(ctx, x + 20, 22, 36, viewH - 48, '#331d12');
-      // Hanging tree roots from ceiling
-      px(ctx, x + 76, 0, 4, 24, '#5c3822');
-      px(ctx, x + 79, 20, 3, 14, '#472a18');
-      px(ctx, x + 122, 0, 5, 32, '#5c3822');
-      px(ctx, x + 126, 26, 3, 16, '#472a18');
-      // Tiny glowing amber crystal / root specks in soil
+      // Shaded cavern column
+      px(ctx, x + 14, 16, 48, viewH - 38, '#21120b');
+      px(ctx, x + 18, 20, 40, viewH - 44, '#2d180e');
+      px(ctx, x + 20, 22, 6, viewH - 48, '#3f2316');
+
+      // Gnarled hanging tree roots from ceiling (connecting down from trees above!)
+      px(ctx, x + 75, 0, 6, 26, '#381e10');
+      px(ctx, x + 76, 0, 4, 24, '#633820');
+      px(ctx, x + 79, 22, 3, 14, '#4c2a17');
+      px(ctx, x + 72, 14, 4, 8, '#4c2a17');
+
+      px(ctx, x + 121, 0, 7, 34, '#381e10');
+      px(ctx, x + 122, 0, 5, 32, '#633820');
+      px(ctx, x + 126, 28, 3, 16, '#4c2a17');
+
+      // Soil pebbles & glowing amber crystals
       const twinkle = Math.floor(time * 3 + x) % 2 === 0;
-      px(ctx, x + 98, 72, 3, 3, twinkle ? '#ff9f1c' : '#9c5216');
-      px(ctx, x + 36, 118, 2, 2, '#734429');
+      px(ctx, x + 97, 71, 5, 5, '#472512');
+      px(ctx, x + 98, 72, 3, 3, twinkle ? '#ffaa2b' : '#b86218');
+      px(ctx, x + 36, 118, 3, 2, '#734429');
+      px(ctx, x + 140, 144, 3, 3, twinkle ? '#ffe066' : '#9c5216');
     }
   }
 
@@ -138,16 +418,32 @@ window.Sprites = (function () {
 
   function drawCloud(ctx, x, y, scale) {
     const s = scale;
+    // Soft sky-blue pixel outline & volumetric shadow
+    px(ctx, x + 5 * s, y - 1 * s, 26 * s, 12 * s, '#6cb0e8');
+    px(ctx, x - 1 * s, y + 3 * s, 38 * s, 13 * s, '#6cb0e8');
+    // Cream top highlight & pure white puff
     px(ctx, x + 6 * s, y, 24 * s, 10 * s, '#ffffff');
     px(ctx, x, y + 4 * s, 36 * s, 10 * s, '#ffffff');
-    px(ctx, x + 3 * s, y + 11 * s, 30 * s, 4 * s, '#d8efff');
-    // Subtle cute cloud eyes
-    px(ctx, x + 13 * s, y + 5 * s, 2 * s, 3 * s, '#5c94d4');
-    px(ctx, x + 20 * s, y + 5 * s, 2 * s, 3 * s, '#5c94d4');
+    px(ctx, x + 8 * s, y + 1 * s, 18 * s, 3 * s, '#fffef2');
+    // Sky-tinted bottom puff shadow
+    px(ctx, x + 2 * s, y + 11 * s, 32 * s, 3 * s, '#cdeaff');
+    // Cute SNES cloud eyes
+    px(ctx, x + 13 * s, y + 5 * s, 2 * s, 3 * s, '#3f76ba');
+    px(ctx, x + 20 * s, y + 5 * s, 2 * s, 3 * s, '#3f76ba');
   }
 
-  function drawTallHill(ctx, x, baseY, w, h, body, light, dark) {
+  function drawTallHill(ctx, x, baseY, w, h, body, light, dark, outlineCol) {
     const r = w / 2;
+    if (outlineCol) {
+      ctx.fillStyle = outlineCol;
+      ctx.beginPath();
+      ctx.arc(x + r, baseY - h + r, r + 1.5, Math.PI, 0);
+      ctx.lineTo(x + w + 1.5, baseY);
+      ctx.lineTo(x - 1.5, baseY);
+      ctx.closePath();
+      ctx.fill();
+    }
+
     ctx.fillStyle = body;
     ctx.beginPath();
     ctx.arc(x + r, baseY - h + r, r, Math.PI, 0);
@@ -156,212 +452,272 @@ window.Sprites = (function () {
     ctx.closePath();
     ctx.fill();
 
-    // Inner highlight band
+    // Inner sunlit highlight band
     ctx.fillStyle = light;
     ctx.beginPath();
     ctx.arc(x + r - 3, baseY - h + r + 2, r * 0.72, Math.PI, 0);
     ctx.fill();
 
-    // Decorative spots (SNES Super Mario World style!)
+    // Signature SNES hill spots
     px(ctx, x + r - 12, baseY - h * 0.45, 5, 9, dark);
     px(ctx, x + r + 7, baseY - h * 0.35, 5, 9, dark);
   }
 
   function drawBush(ctx, x, baseY) {
-    px(ctx, x + 4, baseY - 12, 20, 12, '#2ea843');
-    px(ctx, x, baseY - 8, 28, 8, '#2ea843');
-    px(ctx, x + 6, baseY - 10, 14, 5, '#59d96b');
+    // Outlined SNES bush with little flowers
+    px(ctx, x + 3, baseY - 13, 22, 13, '#175422');
+    px(ctx, x - 1, baseY - 9, 30, 9, '#175422');
+    px(ctx, x + 4, baseY - 12, 20, 12, '#29a642');
+    px(ctx, x, baseY - 8, 28, 8, '#29a642');
+    px(ctx, x + 6, baseY - 10, 14, 5, '#62e674');
     px(ctx, x + 9, baseY - 5, 3, 3, '#ffe46b');
     px(ctx, x + 18, baseY - 6, 3, 3, '#ff6b8b');
   }
 
-  /**
-   * Draw tiles (16x16 grid)
-   */
+  // --- Upgraded 16x16 Tiles (Cached) ---
+
   function drawTile(ctx, type, x, y, time, bumpY = 0) {
     const ty = y + bumpY;
+    const v = Math.abs(Math.floor(x / 16)) % 2;
+
     if (type === 'G') {
-      // Grass-topped SNES dirt
-      px(ctx, x, ty, 16, 16, '#b86f38');
-      px(ctx, x + 1, ty + 6, 6, 5, '#9c5a28');
-      px(ctx, x + 9, ty + 10, 6, 5, '#9c5a28');
-      px(ctx, x + 2, ty + 12, 3, 2, '#d48c50');
-      // Lush grass cap
-      px(ctx, x, ty, 16, 5, '#38c74b');
-      px(ctx, x, ty, 16, 2, '#7bf075');
-      px(ctx, x + 2, ty + 5, 4, 2, '#249435');
-      px(ctx, x + 10, ty + 5, 4, 2, '#249435');
+      drawCached16(ctx, `G_${v}`, x, ty, (c, tx, u) => {
+        // Warm terracotta earth base
+        px(c, tx, u, 16, 16, '#ad622d');
+        px(c, tx + (v ? 1 : 2), u + 7, 5, 5, '#85461b');
+        px(c, tx + (v ? 9 : 8), u + 10, 6, 5, '#85461b');
+        px(c, tx + (v ? 2 : 10), u + 12, 3, 2, '#d48950');
+        px(c, tx + (v ? 12 : 4), u + 7, 2, 2, '#d48950');
+        // Dark forest turf edge + lush overhanging grass cap
+        px(c, tx, u + 5, 16, 2, '#164d21');
+        px(c, tx, u, 16, 5, '#29ab3f');
+        px(c, tx, u, 16, 2, '#78f573');
+        px(c, tx + 2, u + 5, 4, 2, '#1d7d2e');
+        px(c, tx + 10, u + 5, 4, 2, '#1d7d2e');
+        px(c, tx + (v ? 3 : 11), u + 1, 2, 1, '#c8ffb0'); // bright tuft glint
+        if (v === 1) px(c, tx + 12, u + 2, 2, 2, '#ffe46b'); // tiny daisy speck
+      });
     } else if (type === 'D') {
-      // Deep dirt
-      px(ctx, x, ty, 16, 16, '#a8602c');
-      px(ctx, x + 1, ty + 1, 6, 6, '#8f4d1f');
-      px(ctx, x + 9, ty + 8, 6, 6, '#8f4d1f');
-      px(ctx, x + 9, ty + 2, 4, 3, '#c47a43');
-      px(ctx, x + 2, ty + 10, 4, 3, '#c47a43');
+      drawCached16(ctx, `D_${v}`, x, ty, (c, tx, u) => {
+        px(c, tx, u, 16, 16, '#9c5624');
+        px(c, tx + (v ? 1 : 2), u + 1, 6, 5, '#7a3f15');
+        px(c, tx + (v ? 8 : 9), u + 8, 6, 6, '#7a3f15');
+        px(c, tx + (v ? 9 : 2), u + 2, 4, 3, '#c47941');
+        px(c, tx + (v ? 2 : 10), u + 11, 4, 3, '#c47941');
+        px(c, tx + 6, u + 6, 2, 2, '#5e2e0d');
+      });
     } else if (type === 'B') {
-      // SNES Brick block
-      px(ctx, x, ty, 16, 16, '#8c3b14');
-      px(ctx, x + 1, ty + 1, 6, 6, '#d96b27');
-      px(ctx, x + 8, ty + 1, 7, 6, '#d96b27');
-      px(ctx, x + 1, ty + 1, 6, 1, '#f59c56');
-      px(ctx, x + 8, ty + 1, 7, 1, '#f59c56');
-      px(ctx, x + 1, ty + 9, 3, 6, '#d96b27');
-      px(ctx, x + 5, ty + 9, 7, 6, '#d96b27');
-      px(ctx, x + 13, ty + 9, 2, 6, '#d96b27');
-      px(ctx, x + 5, ty + 9, 7, 1, '#f59c56');
+      drawCached16(ctx, 'B', x, ty, (c, tx, u) => {
+        // Dark umber mortar + 4-tone beveled SNES brick
+        px(c, tx, u, 16, 16, '#4d1e09');
+        px(c, tx + 1, u + 1, 6, 6, '#cf6123');
+        px(c, tx + 8, u + 1, 7, 6, '#cf6123');
+        px(c, tx + 1, u + 1, 6, 1, '#f7a259');
+        px(c, tx + 8, u + 1, 7, 1, '#f7a259');
+        px(c, tx + 1, u + 6, 6, 1, '#9c4113');
+        px(c, tx + 8, u + 6, 7, 1, '#9c4113');
+
+        px(c, tx + 1, u + 9, 3, 6, '#cf6123');
+        px(c, tx + 5, u + 9, 7, 6, '#cf6123');
+        px(c, tx + 13, u + 9, 2, 6, '#cf6123');
+        px(c, tx + 1, u + 9, 3, 1, '#f7a259');
+        px(c, tx + 5, u + 9, 7, 1, '#f7a259');
+        px(c, tx + 5, u + 14, 7, 1, '#9c4113');
+      });
     } else if (type === 'C') {
-      // Cracked Dash-Breakable Stone Block (glows subtly amber so kids notice!)
-      px(ctx, x, ty, 16, 16, '#4d5366');
-      px(ctx, x + 1, ty + 1, 14, 14, '#79829c');
-      px(ctx, x + 1, ty + 1, 14, 2, '#a3adc7');
-      // Dark crack zig-zag
-      px(ctx, x + 4, ty + 2, 2, 4, '#262936');
-      px(ctx, x + 6, ty + 5, 4, 2, '#262936');
-      px(ctx, x + 9, ty + 7, 2, 5, '#262936');
-      px(ctx, x + 5, ty + 10, 4, 2, '#ffe066'); // subtle gold glint inside
+      drawCached16(ctx, 'C', x, ty, (c, tx, u) => {
+        px(c, tx, u, 16, 16, '#272b38');
+        px(c, tx + 1, u + 1, 14, 14, '#737c96');
+        px(c, tx + 1, u + 1, 14, 2, '#b0bad6');
+        px(c, tx + 1, u + 13, 14, 2, '#4d5469');
+        // Dark zig-zag fracture
+        px(c, tx + 4, u + 2, 2, 4, '#1a1c26');
+        px(c, tx + 6, u + 5, 4, 2, '#1a1c26');
+        px(c, tx + 9, u + 7, 2, 5, '#1a1c26');
+        px(c, tx + 5, u + 10, 4, 2, '#ffe066');
+      });
     } else if (type === 'c') {
-      // Heavily cracked stone block (1 punch away from shattering!)
-      px(ctx, x, ty, 16, 16, '#383d4d');
-      px(ctx, x + 1, ty + 1, 14, 14, '#666f87');
-      px(ctx, x + 1, ty + 1, 14, 2, '#8b95b0');
-      // Deep jagged fracture web
-      px(ctx, x + 3, ty + 1, 3, 5, '#191b24');
-      px(ctx, x + 5, ty + 5, 6, 3, '#191b24');
-      px(ctx, x + 9, ty + 7, 3, 7, '#191b24');
-      px(ctx, x + 2, ty + 9, 5, 2, '#191b24');
-      px(ctx, x + 11, ty + 3, 3, 3, '#191b24');
-      // Bright amber/gold stress glow inside cracks
-      px(ctx, x + 4, ty + 3, 1, 3, '#ffe066');
-      px(ctx, x + 6, ty + 6, 4, 1, '#ff9f1c');
-      px(ctx, x + 10, ty + 9, 1, 4, '#ffe066');
-      px(ctx, x + 4, ty + 10, 3, 1, '#ffe066');
+      drawCached16(ctx, 'c', x, ty, (c, tx, u) => {
+        px(c, tx, u, 16, 16, '#1f222e');
+        px(c, tx + 1, u + 1, 14, 14, '#5e6680');
+        px(c, tx + 1, u + 1, 14, 2, '#8b95b0');
+        px(c, tx + 3, u + 1, 3, 5, '#151721');
+        px(c, tx + 5, u + 5, 6, 3, '#151721');
+        px(c, tx + 9, u + 7, 3, 7, '#151721');
+        px(c, tx + 2, u + 9, 5, 2, '#151721');
+        px(c, tx + 11, u + 3, 3, 3, '#151721');
+        // Bright amber/gold stress glow inside cracks
+        px(c, tx + 4, u + 3, 1, 3, '#ffe066');
+        px(c, tx + 6, u + 6, 4, 1, '#ff9f1c');
+        px(c, tx + 10, u + 9, 1, 4, '#ffe066');
+        px(c, tx + 4, u + 10, 3, 1, '#ffe066');
+      });
     } else if (type === '?' || type === 'P' || type === 'S') {
-      // Animated golden ? block
       const shimmer = Math.floor(time * 6) % 4;
-      const body = shimmer === 0 ? '#ffe047' : shimmer === 1 ? '#ffc929' : '#f5a618';
-      px(ctx, x, ty, 16, 16, '#7a3e00');
-      px(ctx, x + 1, ty + 1, 14, 14, body);
-      px(ctx, x + 1, ty + 1, 14, 2, '#fff5a8');
-      // Corner rivets
-      px(ctx, x + 2, ty + 2, 1, 1, '#7a3e00');
-      px(ctx, x + 13, ty + 2, 1, 1, '#7a3e00');
-      px(ctx, x + 2, ty + 13, 1, 1, '#7a3e00');
-      px(ctx, x + 13, ty + 13, 1, 1, '#7a3e00');
-      // Question mark
-      px(ctx, x + 5, ty + 3, 6, 2, '#7a3e00');
-      px(ctx, x + 9, ty + 5, 2, 3, '#7a3e00');
-      px(ctx, x + 7, ty + 7, 3, 2, '#7a3e00');
-      px(ctx, x + 7, ty + 9, 2, 2, '#7a3e00');
-      px(ctx, x + 7, ty + 12, 2, 2, '#7a3e00');
-      // White highlight on ?
-      px(ctx, x + 5, ty + 3, 5, 1, '#ffffff');
-      px(ctx, x + 7, ty + 12, 1, 1, '#ffffff');
+      drawCached16(ctx, `Q_${shimmer}`, x, ty, (c, tx, u) => {
+        const body = shimmer === 0 ? '#ffe047' : shimmer === 1 ? '#ffc929' : '#f09e14';
+        px(c, tx, u, 16, 16, '#4a2300');
+        px(c, tx + 1, u + 1, 14, 14, body);
+        px(c, tx + 1, u + 1, 14, 2, '#fff7b2');
+        px(c, tx + 1, u + 13, 14, 2, '#c9780a');
+        // Corner rivets
+        px(c, tx + 2, u + 2, 1, 1, '#4a2300');
+        px(c, tx + 13, u + 2, 1, 1, '#4a2300');
+        px(c, tx + 2, u + 13, 1, 1, '#4a2300');
+        px(c, tx + 13, u + 13, 1, 1, '#4a2300');
+        // Drop-shadowed bold ?
+        px(c, tx + 6, u + 4, 6, 2, '#4a2300');
+        px(c, tx + 10, u + 6, 2, 3, '#4a2300');
+        px(c, tx + 8, u + 8, 3, 2, '#4a2300');
+        px(c, tx + 8, u + 10, 2, 2, '#4a2300');
+        px(c, tx + 8, u + 13, 2, 2, '#4a2300');
+        px(c, tx + 5, u + 3, 6, 2, '#ffffff');
+        px(c, tx + 9, u + 5, 2, 3, '#ffffff');
+        px(c, tx + 7, u + 7, 3, 2, '#ffffff');
+        px(c, tx + 7, u + 9, 2, 2, '#ffffff');
+        px(c, tx + 7, u + 12, 2, 2, '#ffffff');
+      });
     } else if (type === 'U') {
-      // Used empty block
-      px(ctx, x, ty, 16, 16, '#4a3525');
-      px(ctx, x + 1, ty + 1, 14, 14, '#8c694c');
-      px(ctx, x + 2, ty + 2, 1, 1, '#4a3525');
-      px(ctx, x + 13, ty + 2, 1, 1, '#4a3525');
-      px(ctx, x + 2, ty + 13, 1, 1, '#4a3525');
-      px(ctx, x + 13, ty + 13, 1, 1, '#4a3525');
+      drawCached16(ctx, 'U', x, ty, (c, tx, u) => {
+        px(c, tx, u, 16, 16, '#362417');
+        px(c, tx + 1, u + 1, 14, 14, '#7d5b40');
+        px(c, tx + 1, u + 1, 14, 2, '#a37b5a');
+        px(c, tx + 1, u + 13, 14, 2, '#593e29');
+        px(c, tx + 2, u + 2, 1, 1, '#362417');
+        px(c, tx + 13, u + 2, 1, 1, '#362417');
+        px(c, tx + 2, u + 13, 1, 1, '#362417');
+        px(c, tx + 13, u + 13, 1, 1, '#362417');
+      });
     } else if (type === 'H') {
-      // Hard stone stair block
-      px(ctx, x, ty, 16, 16, '#384666');
-      px(ctx, x + 1, ty + 1, 14, 14, '#6d82b0');
-      px(ctx, x + 1, ty + 1, 14, 2, '#a3b8e6');
-      px(ctx, x + 1, ty + 1, 2, 14, '#92a8d9');
-      px(ctx, x + 4, ty + 4, 8, 8, '#5a6e99');
+      drawCached16(ctx, 'H', x, ty, (c, tx, u) => {
+        px(c, tx, u, 16, 16, '#232d45');
+        px(c, tx + 1, u + 1, 14, 14, '#6076a6');
+        px(c, tx + 1, u + 1, 14, 2, '#b0c5f2');
+        px(c, tx + 1, u + 1, 2, 14, '#92a8d9');
+        px(c, tx + 13, u + 1, 2, 14, '#41537a');
+        px(c, tx + 1, u + 13, 14, 2, '#41537a');
+        px(c, tx + 4, u + 4, 8, 8, '#4e6391');
+        px(c, tx + 5, u + 5, 6, 1, '#859bd1');
+      });
     } else if (type === 'L') {
-      // Pipe left body
-      px(ctx, x + 1, ty, 15, 16, '#146b24');
-      px(ctx, x + 2, ty, 14, 16, '#28b842');
-      px(ctx, x + 4, ty, 4, 16, '#7bf075');
-      px(ctx, x + 13, ty, 3, 16, '#1c8c30');
+      drawCached16(ctx, 'L', x, ty, (c, tx, u) => {
+        px(c, tx + 1, u, 15, 16, '#0d4718');
+        px(c, tx + 2, u, 14, 16, '#24ad3d');
+        px(c, tx + 3, u, 4, 16, '#62eb71');
+        px(c, tx + 4, u, 2, 16, '#b8ffba'); // glossy specular gleam
+        px(c, tx + 13, u, 3, 16, '#177829');
+        px(c, tx + 2, u, 14, 2, '#0d4718'); // subtle lip cast shadow
+      });
     } else if (type === 'R') {
-      // Pipe right body
-      px(ctx, x, ty, 15, 16, '#146b24');
-      px(ctx, x, ty, 14, 16, '#28b842');
-      px(ctx, x + 8, ty, 4, 16, '#1c8c30');
-      px(ctx, x + 12, ty, 2, 16, '#11591e');
+      drawCached16(ctx, 'R', x, ty, (c, tx, u) => {
+        px(c, tx, u, 15, 16, '#0d4718');
+        px(c, tx, u, 14, 16, '#24ad3d');
+        px(c, tx + 7, u, 4, 16, '#177829');
+        px(c, tx + 11, u, 3, 16, '#105c1e');
+        px(c, tx, u, 14, 2, '#0d4718');
+      });
     } else if (type === '[') {
-      // Pipe top-left lip
-      px(ctx, x, ty, 16, 16, '#11591e');
-      px(ctx, x + 1, ty + 1, 15, 13, '#2ec74a');
-      px(ctx, x + 3, ty + 1, 4, 13, '#88fa82');
-      px(ctx, x + 1, ty + 14, 15, 2, '#146b24');
+      drawCached16(ctx, '[', x, ty, (c, tx, u) => {
+        px(c, tx, u, 16, 16, '#0b3d14');
+        px(c, tx + 1, u + 1, 15, 13, '#29c445');
+        px(c, tx + 1, u + 1, 15, 2, '#82f788');
+        px(c, tx + 3, u + 1, 4, 13, '#72f27a');
+        px(c, tx + 4, u + 1, 2, 13, '#ccffcf');
+        px(c, tx + 1, u + 13, 15, 2, '#136622');
+      });
     } else if (type === ']') {
-      // Pipe top-right lip
-      px(ctx, x, ty, 16, 16, '#11591e');
-      px(ctx, x, ty + 1, 15, 13, '#2ec74a');
-      px(ctx, x + 9, ty + 1, 4, 13, '#1c8c30');
-      px(ctx, x, ty + 14, 15, 2, '#146b24');
+      drawCached16(ctx, ']', x, ty, (c, tx, u) => {
+        px(c, tx, u, 16, 16, '#0b3d14');
+        px(c, tx, u + 1, 15, 13, '#29c445');
+        px(c, tx, u + 1, 15, 2, '#82f788');
+        px(c, tx + 8, u + 1, 4, 13, '#177829');
+        px(c, tx + 12, u + 1, 3, 13, '#105c1e');
+        px(c, tx, u + 13, 15, 2, '#136622');
+      });
     } else if (type === '=') {
-      // One-way wooden / cloud platform
-      px(ctx, x, ty, 16, 7, '#6b3b14');
-      px(ctx, x + 1, ty + 1, 14, 4, '#e39b4b');
-      px(ctx, x + 1, ty + 1, 14, 1, '#ffd085');
+      drawCached16(ctx, 'EQ', x, ty, (c, tx, u) => {
+        px(c, tx, u, 16, 7, '#4a2508');
+        px(c, tx + 1, u + 1, 14, 5, '#d98a3b');
+        px(c, tx + 1, u + 1, 14, 2, '#ffd485');
+        px(c, tx + 7, u + 1, 1, 5, '#96541c');
+      });
     } else if (type === '^') {
-      // Bouncy red/white spring pad!
-      px(ctx, x + 2, ty + 10, 12, 6, '#d9d9e8');
-      px(ctx, x + 4, ty + 11, 8, 2, '#8b95b0');
-      px(ctx, x + 1, ty + 5, 14, 5, '#e63946');
-      px(ctx, x + 2, ty + 5, 12, 2, '#ff7582');
-      px(ctx, x + 4, ty + 6, 3, 2, '#ffffff');
-      px(ctx, x + 10, ty + 6, 2, 2, '#ffffff');
+      drawCached16(ctx, 'SPR', x, ty, (c, tx, u) => {
+        px(c, tx + 2, u + 10, 12, 6, '#50576e');
+        px(c, tx + 3, u + 11, 10, 4, '#d9d9e8');
+        px(c, tx + 4, u + 11, 8, 2, '#8b95b0');
+        px(c, tx + 1, u + 4, 14, 6, '#7a121b');
+        px(c, tx + 2, u + 5, 12, 4, '#e63946');
+        px(c, tx + 2, u + 5, 12, 2, '#ff8590');
+        px(c, tx + 4, u + 6, 3, 2, '#ffffff');
+        px(c, tx + 10, u + 6, 2, 2, '#ffffff');
+      });
     } else if (type === 'T') {
-      // Tree canopy top (Floor 1 leafy foliage)
-      px(ctx, x, ty + 2, 16, 14, '#248f38');
-      px(ctx, x, ty, 16, 6, '#38c74b');
-      px(ctx, x + 1, ty, 6, 4, '#7bf075');
-      px(ctx, x + 9, ty + 1, 6, 4, '#6de368');
-      px(ctx, x + 3, ty + 7, 5, 4, '#1b6e2b');
-      px(ctx, x + 10, ty + 10, 4, 4, '#38c74b');
+      drawCached16(ctx, `T_${v}`, x, ty, (c, tx, u) => {
+        px(c, tx, u + 2, 16, 14, '#186628');
+        px(c, tx, u, 16, 6, '#2cb843');
+        px(c, tx + (v ? 1 : 0), u, 7, 4, '#7bf075');
+        px(c, tx + (v ? 9 : 8), u + 1, 6, 4, '#5ce066');
+        px(c, tx, u + 5, 16, 1, '#124d1d');
+        px(c, tx + (v ? 2 : 4), u + 8, 5, 4, '#124d1d');
+        px(c, tx + (v ? 10 : 9), u + 10, 4, 4, '#2cb843');
+      });
     } else if (type === 't') {
-      // Deep tree canopy foliage
-      px(ctx, x, ty, 16, 16, '#1b6e2b');
-      px(ctx, x + 2, ty + 2, 5, 5, '#248f38');
-      px(ctx, x + 9, ty + 8, 5, 5, '#248f38');
-      px(ctx, x + 4, ty + 11, 4, 3, '#135220');
+      drawCached16(ctx, `t_${v}`, x, ty, (c, tx, u) => {
+        px(c, tx, u, 16, 16, '#175e25');
+        px(c, tx + (v ? 2 : 3), u + 2, 5, 5, '#248f38');
+        px(c, tx + (v ? 9 : 8), u + 8, 5, 5, '#248f38');
+        px(c, tx + 4, u + 11, 4, 3, '#10421a');
+      });
     } else if (type === 'A') {
-      // Ant burrow packed clay top (Floor -1)
-      px(ctx, x, ty, 16, 16, '#703d22');
-      px(ctx, x, ty, 16, 4, '#a65c32');
-      px(ctx, x, ty, 16, 2, '#c97848');
-      px(ctx, x + 2, ty + 6, 5, 4, '#542c17');
-      px(ctx, x + 10, ty + 9, 5, 4, '#542c17');
-      px(ctx, x + 9, ty + 5, 3, 2, '#8c4c29');
+      drawCached16(ctx, `A_${v}`, x, ty, (c, tx, u) => {
+        px(c, tx, u, 16, 16, '#66341a');
+        px(c, tx, u + 4, 16, 2, '#3d1c0c');
+        px(c, tx, u, 16, 4, '#9e532b');
+        px(c, tx, u, 16, 2, '#cc7745');
+        px(c, tx + (v ? 2 : 3), u + 7, 5, 4, '#4a2310');
+        px(c, tx + (v ? 10 : 9), u + 10, 5, 4, '#4a2310');
+        px(c, tx + 9, u + 6, 3, 2, '#854421');
+      });
     } else if (type === 'a') {
-      // Ant burrow deep soil
-      px(ctx, x, ty, 16, 16, '#542c17');
-      px(ctx, x + 1, ty + 2, 6, 5, '#402010');
-      px(ctx, x + 9, ty + 9, 6, 5, '#402010');
-      px(ctx, x + 10, ty + 3, 3, 2, '#703d22');
+      drawCached16(ctx, `a_${v}`, x, ty, (c, tx, u) => {
+        px(c, tx, u, 16, 16, '#4c2512');
+        px(c, tx + (v ? 1 : 2), u + 2, 6, 5, '#36190b');
+        px(c, tx + (v ? 9 : 8), u + 9, 6, 5, '#36190b');
+        px(c, tx + 10, u + 3, 3, 2, '#6e381c');
+      });
     } else if (type === 'W') {
-      // Animated rippling blue water top
       const wave = Math.floor(time * 7 + x * 0.25) % 4;
-      px(ctx, x, ty + 3, 16, 13, '#1877d6');
-      px(ctx, x, ty + 2 + (wave === 1 ? -1 : 0), 8, 3, '#45a8ff');
-      px(ctx, x + 8, ty + 2 + (wave === 3 ? -1 : 0), 8, 3, '#45a8ff');
-      px(ctx, x + (wave * 3) % 12, ty + 3, 4, 1, '#c4ebff');
-      px(ctx, x + 3, ty + 9, 5, 2, '#2d8ef0');
+      drawCached16(ctx, `W_${wave}`, x, ty, (c, tx, u) => {
+        px(c, tx, u + 3, 16, 13, '#1469c4');
+        px(c, tx, u + 2 + (wave === 1 ? -1 : 0), 8, 3, '#42a7ff');
+        px(c, tx + 8, u + 2 + (wave === 3 ? -1 : 0), 8, 3, '#42a7ff');
+        px(c, tx + (wave * 3) % 12, u + 2, 4, 2, '#dcf5ff');
+        px(c, tx + 3, u + 9, 5, 2, '#2d8ef0');
+        px(c, tx + 10, u + 12, 4, 2, '#2d8ef0');
+      });
     } else if (type === 'w') {
-      // Deep water body
-      px(ctx, x, ty, 16, 16, '#1462b8');
-      px(ctx, x + 2, ty + 4, 5, 2, '#1f79db');
-      px(ctx, x + 9, ty + 11, 5, 2, '#1f79db');
+      drawCached16(ctx, 'w', x, ty, (c, tx, u) => {
+        px(c, tx, u, 16, 16, '#1157a8');
+        px(c, tx + 2, u + 4, 5, 2, '#1f79db');
+        px(c, tx + 9, u + 11, 5, 2, '#1f79db');
+      });
     } else if (type === 'V') {
-      // Animated bubbling orange/gold lava top
       const bub = Math.floor(time * 8 + x * 0.3) % 4;
-      px(ctx, x, ty + 3, 16, 13, '#d9380f');
-      px(ctx, x, ty + 2 + (bub === 0 ? -1 : 0), 8, 3, '#ff7b1c');
-      px(ctx, x + 8, ty + 2 + (bub === 2 ? -1 : 0), 8, 3, '#ff7b1c');
-      px(ctx, x + (bub * 4) % 12, ty + 2, 4, 2, '#ffe047');
-      px(ctx, x + 4, ty + 9, 4, 3, '#ff9f1c');
+      drawCached16(ctx, `V_${bub}`, x, ty, (c, tx, u) => {
+        px(c, tx, u + 3, 16, 13, '#cf300a');
+        px(c, tx, u + 2 + (bub === 0 ? -1 : 0), 8, 3, '#ff7b1c');
+        px(c, tx + 8, u + 2 + (bub === 2 ? -1 : 0), 8, 3, '#ff7b1c');
+        px(c, tx + (bub * 4) % 12, u + 2, 4, 2, '#fff066');
+        px(c, tx + 4, u + 9, 4, 3, '#ff9f1c');
+        px(c, tx + 11, u + 11, 3, 2, '#ffe047');
+      });
     } else if (type === 'v') {
-      // Deep molten lava body
-      px(ctx, x, ty, 16, 16, '#bf2908');
-      px(ctx, x + 2, ty + 4, 5, 3, '#eb4c14');
-      px(ctx, x + 9, ty + 10, 4, 3, '#ff7b1c');
+      drawCached16(ctx, 'v', x, ty, (c, tx, u) => {
+        px(c, tx, u, 16, 16, '#b52205');
+        px(c, tx + 2, u + 4, 5, 3, '#eb4c14');
+        px(c, tx + 9, u + 10, 4, 3, '#ff7b1c');
+      });
     }
   }
 
@@ -369,32 +725,24 @@ window.Sprites = (function () {
    * Draw charming 16-bit "ROADWORKS / UNDER CONSTRUCTION" fork marker!
    */
   function drawRoadworksSign(ctx, x, y, label, direction, time) {
-    // Wooden post
-    px(ctx, x + 14, y - 16, 4, 32, '#5c3416');
+    px(ctx, x + 14, y - 16, 4, 32, '#4a260c');
     px(ctx, x + 15, y - 16, 2, 32, '#8c5327');
 
-    // Yellow diamond / board sign
     px(ctx, x + 2, y - 34, 28, 20, '#1e1e26');
     px(ctx, x + 3, y - 33, 26, 18, '#ffd22e');
     px(ctx, x + 4, y - 32, 24, 16, '#ffe46b');
-    // Top black/yellow hazard stripe
     for (let i = 0; i < 6; i++) {
       px(ctx, x + 4 + i * 4, y - 32, 2, 3, '#1e1e26');
     }
-    // Little pixel shovel/worker icon inside sign
-    px(ctx, x + 12, y - 26, 3, 3, '#1e1e26'); // head
-    px(ctx, x + 11, y - 23, 5, 5, '#1e1e26'); // torso
-    px(ctx, x + 16, y - 24, 4, 2, '#1e1e26'); // shovel handle
-    px(ctx, x + 19, y - 21, 3, 3, '#1e1e26'); // dirt mound
+    px(ctx, x + 12, y - 26, 3, 3, '#1e1e26');
+    px(ctx, x + 11, y - 23, 5, 5, '#1e1e26');
+    px(ctx, x + 16, y - 24, 4, 2, '#1e1e26');
+    px(ctx, x + 19, y - 21, 3, 3, '#1e1e26');
 
-    // Blinking little amber beacon on top of sign!
     const blink = Math.floor(time * 4) % 2 === 0;
     px(ctx, x + 14, y - 38, 4, 4, blink ? '#ff9f1c' : '#9c5200');
-    if (blink) {
-      px(ctx, x + 15, y - 37, 2, 2, '#fff5a8');
-    }
+    if (blink) px(ctx, x + 15, y - 37, 2, 2, '#fff5a8');
 
-    // Striped roadblock barricade next to post
     px(ctx, x - 14, y + 4, 26, 7, '#1e1e26');
     for (let i = 0; i < 6; i++) {
       px(ctx, x - 13 + i * 4, y + 5, 2, 5, i % 2 === 0 ? '#ff6b1a' : '#ffffff');
@@ -402,21 +750,19 @@ window.Sprites = (function () {
     px(ctx, x - 12, y + 11, 2, 5, '#5c3416');
     px(ctx, x + 8, y + 11, 2, 5, '#5c3416');
 
-    // Cute orange traffic cone
     drawCone(ctx, x + 24, y + 6);
     drawCone(ctx, x - 24, y + 6);
 
-    // Floating crisp pixel label
-    ctx.save();
-    ctx.font = 'bold 6px monospace';
-    ctx.textAlign = 'center';
     const arrow = direction === 'up' ? '▲ ' : direction === 'down' ? '▼ ' : '▶ ';
     const text = arrow + label;
-    const tw = ctx.measureText(text).width + 8;
-    px(ctx, x + 16 - tw / 2, y - 50, tw, 10, 'rgba(18, 22, 36, 0.85)');
-    ctx.fillStyle = '#ffe46b';
-    ctx.fillText(text, x + 16, y - 43);
-    ctx.restore();
+    const tw = measurePixelText(text, 1) + 8;
+    px(ctx, x + 16 - tw / 2, y - 51, tw, 11, 'rgba(18, 22, 36, 0.88)');
+    drawPixelText(ctx, text, x + 16, y - 49, {
+      align: 'center',
+      baseline: 'top',
+      color: '#ffe46b',
+      shadow: '#101422'
+    });
   }
 
   function drawCone(ctx, x, y) {
@@ -428,95 +774,141 @@ window.Sprites = (function () {
   }
 
   /**
-   * Draw Brother character (Bro A or Bro B) in small, big, or powered-up form!
+   * Helper: Draw one crisp outlined sneaker with white rubber toe cap & sole.
+   */
+  function drawSneaker(ctx, x, y, shoeCol, shoeDark, toeCol, outline) {
+    px(ctx, x, y, 6, 4, outline);
+    px(ctx, x + 1, y + 1, 4, 2, shoeCol);
+    px(ctx, x + 1, y + 1, 2, 1, shoeDark);
+    px(ctx, x + 4, y + 1, 1, 2, toeCol); // crisp sneaker toe cap
+    px(ctx, x + 1, y + 3, 4, 1, toeCol); // white sole trim
+  }
+
+  /**
+   * Draw Brother character (Miksa or Marci) in crisp upgraded 16-bit SNES pixel art!
    */
   function drawPlayer(ctx, p, charCfg, time) {
-    if (p.invulnTimer > 0 && Math.floor(time * 20) % 2 === 0) return;
+    const invulnTimer = p.invulnTimer || 0;
+    if (invulnTimer > 0 && Math.floor(time * 20) % 2 === 0) return;
 
     const pal = charCfg.palette;
-    const isPowered = p.power === 2;
-    const isBig = p.power >= 1;
-    const isStar = p.starTimer > 0;
+    const isPowered = (p.power || 0) === 2;
+    const isBig = (p.power || 0) >= 1;
+    const starTimer = p.starTimer || 0;
+    const isStar = starTimer > 0;
+    const crouching = !!p.crouching;
+    const isClimbing = !!p.climbState;
+    const climbT = isClimbing ? (p.climbState.progress || 0) : 0;
+    const dashTimer = p.dashTimer || 0;
+    const punchTimer = p.punchTimer || 0;
+    const doubleJumpSpin = p.doubleJumpSpin || 0;
+    const vx = p.vx || 0;
+    const vy = p.vy || 0;
 
-    // Rainbow flash during Super Star
     const starColors = ['#ff595e', '#ffca3a', '#8ac926', '#1982c4', '#b565f7'];
     const starCol = starColors[Math.floor(time * 18) % starColors.length];
 
+    const outline = isStar ? '#ffffff' : (pal.outline || '#1e1624');
     const cap = isStar ? starCol : (isPowered ? pal.powerCap : pal.cap);
     const capDark = isStar ? '#ffffff' : (isPowered ? pal.powerCapDark : pal.capDark);
     const shirt = isStar ? '#ffffff' : (isPowered ? pal.powerShirt : pal.shirt);
+    const shirtLight = isStar ? '#fff5a8' : (pal.shirtLight || shirt);
+    const shirtDark = isStar ? '#cbd5e1' : (pal.shirtDark || shirt);
     const overalls = isStar ? starCol : (isPowered ? pal.powerOveralls : pal.overalls);
+    const overallsLight = isStar ? '#ffffff' : (pal.overallsLight || overalls);
+    const overallsDark = isStar ? starCol : (pal.overallsDark || overalls);
+    const hair = pal.hair || '#4a2c16';
+    const hairLight = pal.hairLight || hair;
+    const hairDark = pal.hairDark || '#241307';
+    const shoeCol = pal.shoes || '#d62839';
+    const shoeDark = pal.shoesDark || shoeCol;
+    const shoeToe = pal.shoesToe || '#f8fafc';
     const accent = isPowered ? pal.powerAccent : pal.accent;
 
     ctx.save();
     const cx = Math.round(p.x + p.w / 2);
     const bottomY = Math.round(p.y + p.h);
     ctx.translate(cx, bottomY);
-    if (p.facing < 0) ctx.scale(-1, 1);
+    if ((p.facing || 1) < 0) ctx.scale(-1, 1);
 
-    // Subtle double-jump spin / dash lean / punch lean / ledge climb lean
-    const isClimbing = !!p.climbState;
-    const climbT = isClimbing ? p.climbState.progress : 0;
-    const isPunching = p.punchTimer > 0;
-    const punchU = isPunching ? Math.max(0, Math.min(1, 1 - p.punchTimer / (p.punchDuration || 0.20))) : 0;
+    const isPunching = punchTimer > 0;
+    const punchU = isPunching ? Math.max(0, Math.min(1, 1 - punchTimer / (p.punchDuration || 0.20))) : 0;
     if (isClimbing) {
       ctx.rotate(climbT < 0.5 ? -0.10 : 0.22);
-    } else if (p.dashTimer > 0) {
+    } else if (dashTimer > 0) {
       ctx.rotate(0.14);
     } else if (isPunching) {
       ctx.rotate(punchU < 0.22 ? -0.10 : 0.14);
-    } else if (p.doubleJumpSpin > 0) {
+    } else if (doubleJumpSpin > 0) {
       ctx.translate(0, -p.h / 2);
-      ctx.rotate((1 - p.doubleJumpSpin / 0.25) * Math.PI * 2);
+      ctx.rotate((1 - doubleJumpSpin / 0.25) * Math.PI * 2);
       ctx.translate(0, p.h / 2);
     }
 
-    const walkFrame = !isClimbing && !isPunching && !p.crouching && p.onGround && Math.abs(p.vx) > 12 ? Math.floor(time * 12) % 3 : 0;
-    const hScale = isBig ? 1 : 0; // +6px height when Super/Powered
+    // Smooth 4-frame SNES walk cycle
+    const isRunning = !isClimbing && !isPunching && !crouching && p.onGround && Math.abs(vx) > 12;
+    const walkFrame = isRunning ? Math.floor(time * 13) % 4 : 0;
+    const runBob = (walkFrame === 1 || walkFrame === 3) ? -1 : 0;
+    const hScale = isBig ? 1 : 0;
 
-    // Fluttering superhero cape for Bro B when Comic Ant Hero powered!
+    ctx.translate(0, runBob);
+
+    // Fluttering outlined superhero cape for Marci when Comic Ant Hero powered!
     if (isPowered && charCfg.powerupKey === 'antHero') {
       const wave = Math.sin(time * 16) * 2;
-      const capeTop = p.crouching ? -13 : (-17 - hScale * 5);
-      px(ctx, -11, capeTop + wave * 0.5, 6, (p.crouching ? 8 : 10 + hScale * 3), '#ffe033');
-      px(ctx, -10, capeTop + 1 + wave * 0.5, 4, (p.crouching ? 6 : 8 + hScale * 2), '#ff595e');
+      const capeTop = crouching ? -14 : (-18 - hScale * 5);
+      const capeH = crouching ? 9 : (11 + hScale * 3);
+      px(ctx, -12, capeTop - 1 + wave * 0.5, 8, capeH + 2, outline);
+      px(ctx, -11, capeTop + wave * 0.5, 6, capeH, '#ffe033');
+      px(ctx, -10, capeTop + 1 + wave * 0.5, 4, capeH - 2, '#ff595e');
     }
 
-    // Boots (animated walk, jump, punch stance, crouch, or climb)
+    // 1. Boots / Sneakers
     if (isClimbing && climbT < 0.5) {
-      // Legs bent/kicking dynamically while pulling up
       const kick = Math.floor(climbT * 10) % 2 === 0 ? 0 : 1;
-      px(ctx, -7, -6 - kick, 5, 4, pal.shoes);
-      px(ctx, 2, -6 - (1 - kick), 5, 4, pal.shoes);
+      drawSneaker(ctx, -7, -6 - kick, shoeCol, shoeDark, shoeToe, outline);
+      drawSneaker(ctx, 1, -6 - (1 - kick), shoeCol, shoeDark, shoeToe, outline);
     } else if (isClimbing) {
-      // Feet tuck forward onto platform rim during vault
-      px(ctx, -3, -5, 5, 4, pal.shoes);
-      px(ctx, 2, -4, 5, 4, pal.shoes);
-    } else if (p.crouching) {
-      // Tucked low crouching boots
-      px(ctx, -6, -4, 5, 4, pal.shoes);
-      px(ctx, 2, -4, 5, 4, pal.shoes);
+      drawSneaker(ctx, -4, -5, shoeCol, shoeDark, shoeToe, outline);
+      drawSneaker(ctx, 1, -4, shoeCol, shoeDark, shoeToe, outline);
+    } else if (crouching) {
+      drawSneaker(ctx, -7, -4, shoeCol, shoeDark, shoeToe, outline);
+      drawSneaker(ctx, 1, -4, shoeCol, shoeDark, shoeToe, outline);
     } else if (isPunching) {
-      // Sturdy planted wide stance for ground punch
-      px(ctx, -7, -4, 5, 4, pal.shoes);
-      px(ctx, 2, -4, 5, 4, pal.shoes);
+      drawSneaker(ctx, -8, -4, shoeCol, shoeDark, shoeToe, outline);
+      drawSneaker(ctx, 2, -4, shoeCol, shoeDark, shoeToe, outline);
+    } else if (!p.onGround) {
+      const airLift = vy < 0 ? -1 : 0;
+      drawSneaker(ctx, -7, -4 + (vy >= 0 ? -1 : 0), shoeCol, shoeDark, shoeToe, outline);
+      drawSneaker(ctx, 2, -5 + airLift, shoeCol, shoeDark, shoeToe, outline);
     } else {
-      const legL = !p.onGround ? -2 : (walkFrame === 1 ? -2 : walkFrame === 2 ? 2 : 0);
-      const legR = !p.onGround ? 2 : (walkFrame === 1 ? 2 : walkFrame === 2 ? -2 : 0);
-      px(ctx, -6 + legL, -4, 5, 4, pal.shoes);
-      px(ctx, 1 + legR, -4, 5, 4, pal.shoes);
+      const legL = walkFrame === 1 ? -3 : walkFrame === 3 ? 2 : 0;
+      const legR = walkFrame === 1 ? 2 : walkFrame === 3 ? -3 : 0;
+      drawSneaker(ctx, -7 + legL, -4, shoeCol, shoeDark, shoeToe, outline);
+      drawSneaker(ctx, 1 + legR, -4, shoeCol, shoeDark, shoeToe, outline);
     }
 
-    // Legs / Pants & Shirt
-    const bodyH = p.crouching ? 4 : (isBig ? 10 : 6);
+    // 2. Legs / Pants & Outlined T-Shirt with Chest "M"
+    const bodyH = crouching ? 4 : (isBig ? 10 : 6);
     if (charCfg.noCap) {
       const pantsH = Math.ceil(bodyH * 0.55);
       const shirtTop = -4 - bodyH - 3;
       const shirtH = bodyH - pantsH + 4;
-      px(ctx, -6, -4 - pantsH, 12, pantsH, overalls);
+
+      // Pants outline + 3-tone shading
+      px(ctx, -6, -4 - pantsH - 1, 12, pantsH + 1, outline);
+      px(ctx, -5, -4 - pantsH, 10, pantsH, overalls);
+      px(ctx, -5, -4 - pantsH, 4, pantsH, overallsDark);
+      px(ctx, 1, -4 - pantsH, 3, pantsH, overallsLight);
+
+      // T-shirt outline + 3-tone sunlit shading
+      px(ctx, -8, shirtTop - 1, 16, shirtH + 2, outline);
       px(ctx, -7, shirtTop, 14, shirtH, shirt);
-      // Tiny white "M" chest emblem on t-shirt
-      if (!p.crouching) {
+      px(ctx, -7, shirtTop, 14, 2, shirtLight); // sunlit shoulders
+      px(ctx, -7, shirtTop + shirtH - 1, 14, 1, shirtDark); // bottom hem shade
+
+      // Crisp white "M" chest emblem on t-shirt
+      if (!crouching) {
         const mY = shirtTop + (isBig ? 2 : 1);
         px(ctx, -2, mY, 1, 3, accent);
         px(ctx, 2, mY, 1, 3, accent);
@@ -525,50 +917,50 @@ window.Sprites = (function () {
         px(ctx, 0, mY + 1, 1, 2, accent);
       }
     } else {
+      px(ctx, -7, -4 - bodyH - 1, 14, bodyH + 1, outline);
       px(ctx, -6, -4 - bodyH, 12, bodyH, overalls);
-      // Shirt sleeves + chest
       px(ctx, -7, -4 - bodyH - 2, 14, 5, shirt);
-      // Overall straps & gold buttons
       px(ctx, -4, -4 - bodyH - 1, 2, 4, overalls);
       px(ctx, 2, -4 - bodyH - 1, 2, 4, overalls);
       px(ctx, -4, -4 - bodyH + 2, 2, 2, accent);
       px(ctx, 2, -4 - bodyH + 2, 2, 2, accent);
     }
 
-    // Hands (climb grip/push, cartoon punch, crouch, raised jump, or walk)
+    // 3. Hands & Arms (climb, crouch, punch, jump/fall, or swinging run cycle)
     if (isClimbing && climbT < 0.5) {
       const gripY = -18 - hScale * 5;
+      px(ctx, 5, gripY - 1, 5, 5, outline);
       px(ctx, 6, gripY, 3, 3, pal.skin);
+      px(ctx, 1, gripY, 5, 5, outline);
       px(ctx, 2, gripY + 1, 3, 3, pal.skin);
-      // Tiny effort scuff pixels near grabbing hands
       px(ctx, 9, gripY - 2, 2, 2, '#fff5a8');
-      px(ctx, 7, gripY - 4, 1, 1, '#ffffff');
     } else if (isClimbing) {
-      // Pushing down/behind on platform rim as he vaults over
       const pushY = -6 - hScale * 2;
+      px(ctx, 3, pushY - 1, 5, 5, outline);
       px(ctx, 4, pushY, 3, 3, pal.skin);
+      px(ctx, -8, pushY - 1, 5, 5, outline);
       px(ctx, -7, pushY, 3, 3, pal.skin);
-    } else if (p.crouching) {
+    } else if (crouching) {
+      px(ctx, 4, -7, 5, 5, outline);
       px(ctx, 5, -6, 3, 3, pal.skin);
+      px(ctx, -9, -7, 5, 5, outline);
       px(ctx, -8, -6, 3, 3, pal.skin);
     } else if (isPunching) {
-      // Back arm pulled back for leverage
+      px(ctx, -10, -10 - hScale * 3, 5, 5, outline);
       px(ctx, -9, -9 - hScale * 3, 3, 3, pal.skin);
       if (punchU < 0.22) {
-        // Brief wind-up fist coiled near chest
-        px(ctx, 2, -10 - hScale * 4, 4, 4, '#1a1a24');
+        px(ctx, 2, -10 - hScale * 4, 4, 4, outline);
         px(ctx, 3, -9 - hScale * 4, 2, 2, pal.skin);
       } else {
         const ext = punchU < 0.72 ? 1 : 0.65;
         const armY = -11 - hScale * 4;
         if (isBig) {
           const fistX = Math.round(9 + ext * 3);
-          px(ctx, 4, armY + 1, fistX - 4, 4, shirt);
-          // Bigger cartoon fist when Mushroom-powered
-          px(ctx, fistX, armY - 1, 8, 7, '#1a1a24');
+          px(ctx, 4, armY, fistX - 4, 5, outline);
+          px(ctx, 4, armY + 1, fistX - 4, 3, shirt);
+          px(ctx, fistX, armY - 1, 8, 7, outline);
           px(ctx, fistX + 1, armY, 6, 5, pal.skin);
           px(ctx, fistX + 5, armY, 2, 2, '#fff5d6');
-          // Glowing golden/white comic impact flash ahead of knuckles
           if (punchU <= 0.72) {
             const fx = fistX + 9;
             px(ctx, fx, armY - 2, 3, 9, '#ffe033');
@@ -579,9 +971,9 @@ window.Sprites = (function () {
           }
         } else {
           const fistX = Math.round(8 + ext * 2);
-          px(ctx, 4, armY + 1, fistX - 4, 3, shirt);
-          // Crisp small cartoon fist
-          px(ctx, fistX, armY, 6, 5, '#1a1a24');
+          px(ctx, 4, armY, fistX - 4, 4, outline);
+          px(ctx, 4, armY + 1, fistX - 4, 2, shirt);
+          px(ctx, fistX, armY, 6, 5, outline);
           px(ctx, fistX + 1, armY + 1, 4, 3, pal.skin);
           px(ctx, fistX + 4, armY + 1, 1, 2, '#fff5d6');
           if (punchU <= 0.72) {
@@ -591,45 +983,70 @@ window.Sprites = (function () {
         }
       }
     } else {
-      const armY = !p.onGround ? -14 - hScale * 4 : -8 - hScale * 3;
-      px(ctx, 6, armY, 3, 3, pal.skin);
-      px(ctx, -8, -8 - hScale * 3, 3, 3, pal.skin);
+      const armSwing = walkFrame === 1 ? -1 : walkFrame === 3 ? 1 : 0;
+      const frontArmY = !p.onGround ? (vy < 0 ? -16 - hScale * 4 : -13 - hScale * 4) : (-9 - hScale * 3 + armSwing);
+      const backArmY = !p.onGround ? -11 - hScale * 3 : (-9 - hScale * 3 - armSwing);
+      // Shaded sleeves + outlined skin hands
+      px(ctx, 5, frontArmY - 1, 5, 5, outline);
+      px(ctx, 6, frontArmY, 3, 3, pal.skin);
+      px(ctx, -9, backArmY - 1, 5, 5, outline);
+      px(ctx, -8, backArmY, 3, 3, pal.skin);
     }
 
-    // Head
+    // 4. Sculpted Head, Ear, Blinking Eye, Cheek & Hair
     const headY = -4 - bodyH - 10;
+    // Head outline
+    px(ctx, -6, headY - 1, 13, 11, outline);
     px(ctx, -5, headY, 11, 9, pal.skin);
-    px(ctx, -6, headY + 2, 3, 5, pal.hair); // side hair
-    px(ctx, 4, headY + 4, 3, 2, pal.skinShade); // nose
-    // Expressive eye
-    px(ctx, 2, headY + 2, 2, 3, '#1a1a24');
-    px(ctx, 2, headY + 2, 1, 1, '#ffffff');
+    // Warm jawline shade + cute ear + rosy cheek
+    px(ctx, -4, headY + 8, 9, 1, pal.skinShade);
+    px(ctx, -6, headY + 3, 2, 3, pal.skin);
+    px(ctx, 0, headY + 5, 2, 2, '#ff9c8a'); // rosy cheek
+    px(ctx, 4, headY + 4, 3, 2, pal.skinShade); // nose highlight/shape
+    px(ctx, 2, headY + 7, 2, 1, '#b86846'); // friendly smile pixel
 
-    // Hair (no cap) or Mario-style Cap
-    if (charCfg.noCap) {
-      px(ctx, -6, headY - 3, 12, 4, pal.hair);
-      px(ctx, -4, headY - 4, 8, 2, pal.hair);
-      // Neat bangs along the forehead
-      px(ctx, -1, headY, 2, 2, pal.hair);
-      px(ctx, 2, headY, 2, 2, pal.hair);
-      px(ctx, 5, headY, 1, 2, pal.hair);
+    // Expressive eye with natural periodic blink!
+    const blinkCycle = time % 3.4;
+    const isBlinking = blinkCycle > 3.26;
+    if (isBlinking) {
+      px(ctx, 1, headY + 3, 3, 1, outline);
     } else {
+      px(ctx, 2, headY + 2, 2, 3, outline);
+      px(ctx, 2, headY + 2, 1, 1, '#ffffff');
+    }
+
+    // 3-tone sculpted Hair (no cap) or Classic Cap
+    if (charCfg.noCap) {
+      px(ctx, -7, headY - 4, 14, 5, hairDark);
+      px(ctx, -5, headY - 5, 10, 2, hairDark);
+      px(ctx, -6, headY - 3, 12, 4, hair);
+      px(ctx, -4, headY - 4, 8, 2, hair);
+      px(ctx, -3, headY - 3, 6, 1, hairLight); // top hair shine streak
+      px(ctx, -6, headY + 1, 3, 5, hair); // sideburn hair
+      px(ctx, -6, headY + 1, 1, 4, hairDark);
+      // Neat bangs along the forehead
+      px(ctx, -1, headY, 2, 2, hair);
+      px(ctx, 2, headY, 2, 2, hair);
+      px(ctx, 5, headY, 1, 2, hair);
+    } else {
+      px(ctx, -7, headY - 4, 14, 5, outline);
       px(ctx, -6, headY - 3, 12, 4, cap);
       px(ctx, -4, headY - 4, 9, 2, cap);
-      px(ctx, 2, headY - 1, 6, 2, capDark); // cap brim
+      px(ctx, 2, headY - 1, 6, 2, capDark);
     }
 
-    // Signature powered-up headgear!
+    // 5. Signature Powered-Up Headgear
     if (isPowered && charCfg.powerupKey === 'waterpolo') {
-      // Yellow waterpolo goggles on forehead!
+      px(ctx, -1, headY - 3, 8, 4, outline);
       px(ctx, 0, headY - 2, 6, 2, '#ffe033');
-      px(ctx, 1, headY - 2, 2, 2, '#99e9ff');
-      px(ctx, 4, headY - 2, 2, 2, '#99e9ff');
+      px(ctx, 1, headY - 2, 2, 2, '#7ce8ff');
+      px(ctx, 4, headY - 2, 2, 2, '#7ce8ff');
     } else if (isPowered && charCfg.powerupKey === 'antHero') {
-      // Cute comic ant antennae on cap!
-      px(ctx, -2, headY - 8, 1, 4, '#22222c');
-      px(ctx, -3, headY - 9, 2, 2, '#ffe033');
-      px(ctx, 3, headY - 8, 1, 4, '#22222c');
+      px(ctx, -2, headY - 9, 1, 5, outline);
+      px(ctx, -3, headY - 10, 3, 3, outline);
+      px(ctx, -2, headY - 9, 2, 2, '#ffe033');
+      px(ctx, 3, headY - 9, 1, 5, outline);
+      px(ctx, 2, headY - 10, 3, 3, outline);
       px(ctx, 3, headY - 9, 2, 2, '#ffe033');
     }
 
@@ -637,14 +1054,15 @@ window.Sprites = (function () {
   }
 
   /**
-   * Draw Bro A's bouncing Waterpolo Ball projectile
+   * Draw Miksa's bouncing Waterpolo Ball projectile
    */
   function drawWaterpoloBall(ctx, b, time) {
     const x = Math.round(b.x);
     const y = Math.round(b.y);
+    px(ctx, x - 1, y, 10, 8, '#1e1624');
+    px(ctx, x, y - 1, 8, 10, '#1e1624');
     px(ctx, x, y + 1, 8, 6, '#ffe033');
     px(ctx, x + 1, y, 6, 8, '#ffe033');
-    // Blue waterpolo stripes rotating
     const phase = Math.floor(time * 16) % 2;
     if (phase === 0) {
       px(ctx, x + 3, y, 2, 8, '#1d9bf0');
@@ -655,11 +1073,11 @@ window.Sprites = (function () {
       px(ctx, x + 5, y + 1, 2, 2, '#1d9bf0');
       px(ctx, x + 1, y + 5, 2, 2, '#1d9bf0');
     }
-    px(ctx, x + 2, y + 1, 2, 1, '#ffffff'); // shine
+    px(ctx, x + 2, y + 1, 2, 1, '#ffffff');
   }
 
   /**
-   * Draw Bro B's caped Comic-Book Ant Hero sidekick!
+   * Draw Marci's caped Comic-Book Ant Hero sidekick!
    */
   function drawComicAnt(ctx, ant, time) {
     ctx.save();
@@ -669,23 +1087,26 @@ window.Sprites = (function () {
     if (ant.vx < 0) ctx.scale(-1, 1);
 
     const step = Math.floor(time * 18) % 2;
-    // Scuttling legs
     px(ctx, -5, -2 - step, 2, 2, '#241414');
     px(ctx, -1, -2 - (1 - step), 2, 2, '#241414');
     px(ctx, 3, -2 - step, 2, 2, '#241414');
 
-    // Ant abdomen + thorax + head (classic 3-part comic ant!)
+    // Outlined 3-segment ant body
+    px(ctx, -8, -8, 7, 7, '#241414');
     px(ctx, -7, -7, 5, 5, '#b8252a');
+    px(ctx, -3, -7, 5, 6, '#241414');
     px(ctx, -3, -6, 4, 4, '#d9383e');
+    px(ctx, 0, -9, 7, 7, '#241414');
     px(ctx, 1, -8, 5, 5, '#e6454b');
-    // Big comic hero eye
+    px(ctx, 2, -8, 2, 1, '#ff858a');
+    // Expressive eye + antennae
     px(ctx, 3, -7, 2, 2, '#ffffff');
     px(ctx, 4, -7, 1, 1, '#1a1a24');
-    // Antennae
     px(ctx, 4, -11, 1, 3, '#241414');
     px(ctx, 5, -11, 2, 1, '#241414');
     // Fluttering bright yellow superhero cape!
     const capeWave = step === 0 ? 0 : -1;
+    px(ctx, -10, -10 + capeWave, 9, 4, '#241414');
     px(ctx, -9, -9 + capeWave, 7, 3, '#ffe033');
     px(ctx, -10, -8 + capeWave, 3, 2, '#ff9f1c');
 
@@ -693,7 +1114,7 @@ window.Sprites = (function () {
   }
 
   /**
-   * Draw Enemies (Stomper / Shell Walker / Hopper)
+   * Draw Enemies (Stomper / Shell Walker / Hopper) with dark 16-bit outlines
    */
   function drawEnemy(ctx, e, time) {
     const x = Math.round(e.x);
@@ -701,52 +1122,52 @@ window.Sprites = (function () {
     const frame = Math.floor(time * 7) % 2;
 
     if (e.squished) {
-      px(ctx, x, y + e.h - 5, e.w, 5, '#8c4a1c');
+      px(ctx, x - 1, y + e.h - 6, e.w + 2, 6, '#241409');
+      px(ctx, x, y + e.h - 5, e.w, 4, '#8c4a1c');
       px(ctx, x + 2, y + e.h - 4, e.w - 4, 2, '#d4864a');
       return;
     }
 
     if (e.kind === 'stomper') {
-      // Classic Goomba-inspired chestnut stomper
+      px(ctx, x + 2, y - 1, 12, 5, '#2b1407');
+      px(ctx, x, y + 2, 16, 9, '#2b1407');
       px(ctx, x + 3, y, 10, 4, '#a8521e');
       px(ctx, x + 1, y + 3, 14, 7, '#c46529');
-      px(ctx, x + 3, y + 2, 4, 2, '#e38849');
-      // Angry cute eyebrows & eyes
+      px(ctx, x + 3, y + 2, 5, 2, '#eb9354');
       px(ctx, x + 3, y + 5, 3, 3, '#ffffff');
       px(ctx, x + 10, y + 5, 3, 3, '#ffffff');
       px(ctx, x + 4, y + 6, 2, 2, '#1a1a24');
       px(ctx, x + 10, y + 6, 2, 2, '#1a1a24');
       px(ctx, x + 3, y + 4, 4, 1, '#3b1d0a');
       px(ctx, x + 9, y + 4, 4, 1, '#3b1d0a');
-      // Feet
       px(ctx, x + 4, y + 10, 8, 3, '#ffd9b3');
-      px(ctx, x + (frame ? 1 : 2), y + 12, 5, 4, '#3b1d0a');
-      px(ctx, x + (frame ? 10 : 9), y + 12, 5, 4, '#3b1d0a');
+      px(ctx, x + (frame ? 1 : 2), y + 12, 5, 4, '#2b1407');
+      px(ctx, x + (frame ? 10 : 9), y + 12, 5, 4, '#2b1407');
     } else if (e.kind === 'shell') {
-      // Cute green turtle walker (or tucked shell)
       if (e.inShell) {
+        px(ctx, x, y + 2, 16, 13, '#0e3d19');
+        px(ctx, x + 2, y, 12, 14, '#0e3d19');
         px(ctx, x + 1, y + 3, 14, 11, '#1e8c3a');
         px(ctx, x + 3, y + 1, 10, 12, '#35c759');
         px(ctx, x + 4, y + 3, 8, 4, '#7bf088');
         px(ctx, x + 1, y + 12, 14, 3, '#ffe46b');
       } else {
-        const dir = e.vx >= 0 ? 1 : -1;
-        // Shell
+        const dir = (e.vx || 0) >= 0 ? 1 : -1;
+        px(ctx, x + 1, y + 2, 13, 12, '#0e3d19');
         px(ctx, x + 2, y + 3, 11, 10, '#2bb84d');
         px(ctx, x + 4, y + 4, 7, 5, '#6df085');
         px(ctx, x + 2, y + 11, 11, 2, '#ffe46b');
-        // Head
         const hx = dir > 0 ? x + 11 : x;
+        px(ctx, hx - 1, y - 1, 7, 9, '#241c09');
         px(ctx, hx, y, 5, 7, '#ffe066');
         px(ctx, hx + (dir > 0 ? 2 : 1), y + 2, 2, 2, '#1a1a24');
-        // Feet
         px(ctx, x + 3 + frame, y + 13, 4, 3, '#ff9f1c');
         px(ctx, x + 9 - frame, y + 13, 4, 3, '#ff9f1c');
       }
     } else {
-      // Bouncy purple hopper
+      px(ctx, x + 1, y + 1, 14, 13, '#2b1347');
       px(ctx, x + 2, y + 2, 12, 11, '#8b46d9');
-      px(ctx, x + 4, y + 1, 8, 4, '#b57cff');
+      px(ctx, x + 4, y + 1, 8, 4, '#c496ff');
       px(ctx, x + 4, y + 5, 3, 3, '#ffffff');
       px(ctx, x + 9, y + 5, 3, 3, '#ffffff');
       px(ctx, x + 5, y + 6, 2, 2, '#1a1a24');
@@ -757,41 +1178,43 @@ window.Sprites = (function () {
   }
 
   /**
-   * Draw Pickups (Mushroom, Waterpolo Ball, Comic Book, Super Star, Coin)
+   * Draw Pickups (Mushroom, Waterpolo Ball, Comic Book, Super Star)
    */
   function drawPickup(ctx, item, time) {
     const x = Math.round(item.x);
     const y = Math.round(item.y);
 
     if (item.kind === 'mushroom') {
+      px(ctx, x, y, 16, 10, '#26130b');
+      px(ctx, x + 2, y - 1, 12, 16, '#26130b');
       px(ctx, x + 3, y + 8, 10, 6, '#ffe6c7');
       px(ctx, x + 1, y + 1, 14, 8, '#e63946');
-      px(ctx, x + 3, y, 10, 2, '#e63946');
+      px(ctx, x + 3, y, 10, 2, '#f25764');
       px(ctx, x + 3, y + 2, 3, 3, '#ffffff');
       px(ctx, x + 10, y + 2, 3, 3, '#ffffff');
       px(ctx, x + 5, y + 9, 2, 3, '#1a1a24');
       px(ctx, x + 9, y + 9, 2, 3, '#1a1a24');
     } else if (item.kind === 'waterpolo') {
-      // Glowing Waterpolo pickup for Bro A
       const bob = Math.sin(time * 8) * 1.5;
+      px(ctx, x, y + bob, 14, 14, '#1e1624');
       px(ctx, x + 1, y + 1 + bob, 12, 12, '#ffe033');
       px(ctx, x + 3, y + bob, 8, 14, '#ffe033');
       px(ctx, x + 6, y + bob, 2, 14, '#1d9bf0');
       px(ctx, x + 1, y + 6 + bob, 12, 2, '#1d9bf0');
       px(ctx, x + 3, y + 2 + bob, 3, 2, '#ffffff');
     } else if (item.kind === 'antHero') {
-      // Bright Comic Book pickup for Bro B!
       const bob = Math.sin(time * 8) * 1.5;
       px(ctx, x + 1, y + bob, 12, 14, '#1a1a24');
       px(ctx, x + 2, y + 1 + bob, 10, 12, '#ffe033');
-      px(ctx, x + 2, y + 1 + bob, 10, 3, '#e63946'); // comic header banner
-      // Tiny ant icon on cover
+      px(ctx, x + 2, y + 1 + bob, 10, 3, '#e63946');
       px(ctx, x + 5, y + 7 + bob, 4, 3, '#b8252a');
       px(ctx, x + 6, y + 5 + bob, 2, 2, '#1a1a24');
       px(ctx, x + 3, y + 11 + bob, 8, 1, '#1d9bf0');
     } else if (item.kind === 'star') {
       const cols = ['#ffe033', '#fff7a8', '#ff9f1c'];
       const c = cols[Math.floor(time * 12) % cols.length];
+      px(ctx, x + 4, y - 1, 6, 16, '#4a2b00');
+      px(ctx, x, y + 3, 14, 7, '#4a2b00');
       px(ctx, x + 5, y, 4, 14, c);
       px(ctx, x + 1, y + 4, 12, 5, c);
       px(ctx, x + 3, y + 2, 8, 10, c);
@@ -804,7 +1227,8 @@ window.Sprites = (function () {
     const phase = Math.floor(time * 8) % 4;
     const w = phase === 0 ? 10 : phase === 2 ? 4 : 7;
     const ox = Math.round((16 - w) / 2);
-    px(ctx, x + ox, y + 2, w, 12, '#c97a00');
+    px(ctx, x + ox - 1, y + 1, w + 2, 14, '#5e3500');
+    px(ctx, x + ox, y + 2, w, 12, '#d48600');
     px(ctx, x + ox + 1, y + 3, Math.max(1, w - 2), 10, '#ffe033');
     if (w >= 7) {
       px(ctx, x + ox + 2, y + 4, 2, 8, '#fff7ad');
@@ -815,55 +1239,62 @@ window.Sprites = (function () {
    * Draw Checkpoint Flag
    */
   function drawCheckpoint(ctx, x, y, reached, time) {
+    px(ctx, x + 5, y - 35, 5, 52, '#283147');
     px(ctx, x + 6, y - 34, 3, 50, '#dfe6f5');
     px(ctx, x + 5, y - 36, 5, 4, '#ffe033');
     px(ctx, x + 2, y + 12, 11, 4, '#5a6e99');
     const wave = Math.sin(time * 8) * 1.5;
     const flagCol = reached ? '#2ec45c' : '#ff595e';
+    px(ctx, x + 9, y - 33 + wave * 0.4, 15, 12, '#1e1624');
     px(ctx, x + 9, y - 32 + wave * 0.4, 14, 10, flagCol);
     px(ctx, x + 12, y - 30 + wave * 0.4, 8, 6, '#ffffff');
     px(ctx, x + 14, y - 29 + wave * 0.4, 4, 4, flagCol);
   }
 
   /**
-   * Draw Finish Flagpole + 16-bit Castle!
+   * Draw Finish Flagpole + Upgraded 16-bit Castle!
    */
   function drawFlagpoleAndCastle(ctx, poleX, groundY, flagDropY) {
-    // Flagpole base & pole
+    px(ctx, poleX - 1, groundY - 137, 6, 137, '#232d45');
     px(ctx, poleX, groundY - 136, 4, 136, '#eef4ff');
     px(ctx, poleX + 3, groundY - 136, 1, 136, '#9cb0d9');
     px(ctx, poleX - 2, groundY - 142, 8, 8, '#ffe033');
     px(ctx, poleX - 6, groundY - 16, 16, 16, '#5a6e99');
     px(ctx, poleX - 5, groundY - 15, 14, 2, '#9cb4e6');
 
-    // Flag
     const fy = groundY - 132 + flagDropY;
+    px(ctx, poleX - 19, fy - 1, 19, 14, '#134a1e');
     px(ctx, poleX - 18, fy, 18, 12, '#2ec45c');
     px(ctx, poleX - 14, fy + 3, 8, 6, '#ffe033');
 
-    // 16-bit Castle to the right
     const cx = poleX + 46;
+    px(ctx, cx - 1, groundY - 57, 66, 57, '#4d230d');
+    px(ctx, cx + 9, groundY - 83, 46, 29, '#4d230d');
     px(ctx, cx, groundY - 56, 64, 56, '#c77c48');
     px(ctx, cx + 10, groundY - 82, 44, 28, '#c77c48');
-    // Battlements
     for (let i = 0; i < 4; i++) {
+      px(ctx, cx + i * 16 + 1, groundY - 65, 12, 9, '#4d230d');
       px(ctx, cx + i * 16 + 2, groundY - 64, 10, 8, '#c77c48');
-      px(ctx, cx + i * 16 + 2, groundY - 64, 10, 2, '#f0a875');
+      px(ctx, cx + i * 16 + 2, groundY - 64, 10, 2, '#f2b182');
     }
     for (let i = 0; i < 3; i++) {
+      px(ctx, cx + 11 + i * 15, groundY - 91, 12, 9, '#4d230d');
       px(ctx, cx + 12 + i * 15, groundY - 90, 10, 8, '#c77c48');
-      px(ctx, cx + 12 + i * 15, groundY - 90, 10, 2, '#f0a875');
+      px(ctx, cx + 12 + i * 15, groundY - 90, 10, 2, '#f2b182');
     }
-    // Brick lines
     for (let by = groundY - 50; by < groundY; by += 10) {
       px(ctx, cx, by, 64, 1, '#8c4c22');
     }
-    // Arched door
+    // Arched door + trim
+    px(ctx, cx + 21, groundY - 29, 22, 29, '#6e3717');
     px(ctx, cx + 22, groundY - 28, 20, 28, '#1a1624');
     px(ctx, cx + 25, groundY - 32, 14, 6, '#1a1624');
     // Upper windows
     px(ctx, cx + 18, groundY - 72, 8, 10, '#1a1624');
     px(ctx, cx + 38, groundY - 72, 8, 10, '#1a1624');
+    // Rooftop pennant
+    px(ctx, cx + 31, groundY - 104, 2, 14, '#e2e8f0');
+    px(ctx, cx + 33, groundY - 103, 10, 6, '#e63946');
   }
 
   /**
@@ -879,29 +1310,24 @@ window.Sprites = (function () {
     ctx.translate(Math.round(cloud.x), Math.round(cloud.y));
     ctx.scale(s, s);
 
-    // Dark green comic outline lobes
     px(ctx, -9, -5, 18, 10, '#1d420c');
     px(ctx, -6, -8, 12, 15, '#1d420c');
     px(ctx, -11, -3, 6, 7, '#1d420c');
     px(ctx, 5, -4, 6, 8, '#1d420c');
 
-    // Vibrant cartoon lime body
     px(ctx, -8, -4, 16, 8, '#7ae82e');
     px(ctx, -5, -7, 10, 13, '#7ae82e');
     px(ctx, -10, -2, 5, 5, '#7ae82e');
     px(ctx, 5, -3, 5, 6, '#7ae82e');
 
-    // Deeper green bottom puffs
     px(ctx, -6, 2, 12, 3, '#48a116');
     px(ctx, -9, 1, 4, 2, '#48a116');
     px(ctx, 5, 1, 4, 2, '#48a116');
 
-    // Chartreuse top highlights
     px(ctx, -4, -6, 6, 3, '#c8ff6b');
     px(ctx, -7, -3, 3, 2, '#c8ff6b');
     px(ctx, 3, -3, 3, 2, '#c8ff6b');
 
-    // Animated wavy green cartoon stink squiggles rising gently
     for (let i = 0; i < 3; i++) {
       const sx = -5 + i * 5 + Math.round(Math.sin(time * 16 + i * 1.7) * 1.2);
       const sy = -10 - i % 2 * 2 - Math.round(u * 4);
@@ -918,20 +1344,18 @@ window.Sprites = (function () {
   function drawPizzaSlice(ctx, item, time) {
     const x = Math.round(item.x);
     const y = Math.round(item.y + Math.sin(time * 5 + x * 0.1) * 2);
-    // Golden crust at top
+    // Subtle dark pixel outline around crust & wedge
+    px(ctx, x, y - 1, 16, 5, '#4a2007');
     px(ctx, x + 1, y, 14, 4, '#b8621c');
     px(ctx, x + 2, y + 1, 12, 2, '#f2a444');
-    // Melted cheesy wedge
     px(ctx, x + 2, y + 3, 12, 3, '#ffe047');
     px(ctx, x + 3, y + 6, 10, 3, '#ffe047');
     px(ctx, x + 5, y + 9, 6, 3, '#ffd029');
     px(ctx, x + 6, y + 12, 4, 2, '#ffc11a');
     px(ctx, x + 7, y + 14, 2, 1, '#ffa812');
-    // Pepperoni slices
     px(ctx, x + 4, y + 4, 3, 3, '#d62839');
     px(ctx, x + 9, y + 5, 3, 3, '#d62839');
     px(ctx, x + 6, y + 8, 3, 3, '#d62839');
-    // Twinkling sparkle on corner
     if (Math.floor(time * 6) % 2 === 0) {
       px(ctx, x + 13, y - 2, 2, 2, '#ffffff');
     }
@@ -950,6 +1374,8 @@ window.Sprites = (function () {
     drawPizzaSlice,
     drawCoin,
     drawCheckpoint,
-    drawFlagpoleAndCastle
+    drawFlagpoleAndCastle,
+    drawPixelText,
+    measurePixelText
   };
 })();
