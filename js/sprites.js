@@ -8,10 +8,34 @@ window.Sprites = (function () {
     ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
   }
 
-  /**
-   * Draw parallax 16-bit SNES sky, clouds, distant mountains, and rounded hills
-   */
-  function drawBackground(ctx, camX, viewW, viewH, time) {
+  function drawSkyCanopyLayer(ctx, camX, viewW, viewH, time) {
+    const grad = ctx.createLinearGradient(0, 0, 0, viewH);
+    grad.addColorStop(0, '#2a7df2');
+    grad.addColorStop(0.58, '#87d2ff');
+    grad.addColorStop(1, '#dcf6ff');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, viewW, viewH);
+
+    const farClouds = -(camX * 0.12 + time * 8) % 190;
+    for (let x = farClouds - 100; x < viewW + 140; x += 190) {
+      drawCloud(ctx, x + 18, 28 + Math.sin(time * 0.7 + x) * 1.5, 1.15);
+      drawCloud(ctx, x + 112, 68 + Math.cos(time * 0.6 + x) * 1.5, 0.85);
+    }
+
+    const nearClouds = -(camX * 0.24 + time * 14) % 240;
+    for (let x = nearClouds - 120; x < viewW + 180; x += 240) {
+      drawCloud(ctx, x + 40, 126 + Math.sin(time * 0.9 + x) * 2, 1.3);
+    }
+
+    // Distant sunlit treetop canopies along horizon
+    const treeOffset = -(camX * 0.34) % 160;
+    for (let x = treeOffset - 100; x < viewW + 160; x += 160) {
+      drawTallHill(ctx, x, viewH - 18, 108, 62, '#2d9c47', '#4fd468', '#1f7533');
+      drawTallHill(ctx, x + 78, viewH - 18, 86, 46, '#39b355', '#63e37a', '#26853c');
+    }
+  }
+
+  function drawMeadowLayer(ctx, camX, viewW, viewH, time) {
     // Vibrant SNES sky gradient
     const grad = ctx.createLinearGradient(0, 0, 0, viewH);
     grad.addColorStop(0, '#3b88f5');
@@ -45,6 +69,70 @@ window.Sprites = (function () {
     const bushOffset = -(camX * 0.55) % 140;
     for (let x = bushOffset - 60; x < viewW + 140; x += 140) {
       drawBush(ctx, x + 20, viewH - 32);
+    }
+  }
+
+  function drawAntBurrowLayer(ctx, camX, viewW, viewH, time) {
+    // Rich warm subterranean ant burrow gradient
+    const grad = ctx.createLinearGradient(0, 0, 0, viewH);
+    grad.addColorStop(0, '#24140d');
+    grad.addColorStop(0.55, '#3b2216');
+    grad.addColorStop(1, '#542a16');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, viewW, viewH);
+
+    // Subtle warm lava glow near floor
+    const glow = ctx.createLinearGradient(0, viewH - 76, 0, viewH);
+    glow.addColorStop(0, 'rgba(255, 94, 26, 0)');
+    glow.addColorStop(1, 'rgba(255, 94, 26, 0.24)');
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, viewH - 76, viewW, 76);
+
+    // Parallax carved earthen chamber pillars & arched alcoves
+    const archOffset = -(camX * 0.28) % 160;
+    for (let x = archOffset - 80; x < viewW + 160; x += 160) {
+      px(ctx, x + 16, 18, 44, viewH - 42, '#2b1910');
+      px(ctx, x + 20, 22, 36, viewH - 48, '#331d12');
+      // Hanging tree roots from ceiling
+      px(ctx, x + 76, 0, 4, 24, '#5c3822');
+      px(ctx, x + 79, 20, 3, 14, '#472a18');
+      px(ctx, x + 122, 0, 5, 32, '#5c3822');
+      px(ctx, x + 126, 26, 3, 16, '#472a18');
+      // Tiny glowing amber crystal / root specks in soil
+      const twinkle = Math.floor(time * 3 + x) % 2 === 0;
+      px(ctx, x + 98, 72, 3, 3, twinkle ? '#ff9f1c' : '#9c5216');
+      px(ctx, x + 36, 118, 2, 2, '#734429');
+    }
+  }
+
+  /**
+   * Draw parallax 16-bit SNES backgrounds (single-floor meadow or 3-floor vertical world)
+   */
+  function drawBackground(ctx, camX, viewW, viewH, time, camY = 0, floorCount = 1) {
+    if (floorCount <= 1) {
+      drawMeadowLayer(ctx, camX, viewW, viewH, time);
+      return;
+    }
+
+    // floorPos: 0 = Floor 1 (Sky Canopy), 1 = Floor 0 (Meadow), 2 = Floor -1 (Ant Burrow)
+    const floorPos = Math.max(0, Math.min(2, camY / viewH));
+    if (floorPos <= 1) {
+      drawSkyCanopyLayer(ctx, camX, viewW, viewH, time);
+      if (floorPos > 0.01) {
+        ctx.save();
+        ctx.globalAlpha = floorPos;
+        drawMeadowLayer(ctx, camX, viewW, viewH, time);
+        ctx.restore();
+      }
+    } else {
+      drawMeadowLayer(ctx, camX, viewW, viewH, time);
+      const t = floorPos - 1;
+      if (t > 0.01) {
+        ctx.save();
+        ctx.globalAlpha = t;
+        drawAntBurrowLayer(ctx, camX, viewW, viewH, time);
+        ctx.restore();
+      }
     }
   }
 
@@ -220,6 +308,60 @@ window.Sprites = (function () {
       px(ctx, x + 2, ty + 5, 12, 2, '#ff7582');
       px(ctx, x + 4, ty + 6, 3, 2, '#ffffff');
       px(ctx, x + 10, ty + 6, 2, 2, '#ffffff');
+    } else if (type === 'T') {
+      // Tree canopy top (Floor 1 leafy foliage)
+      px(ctx, x, ty + 2, 16, 14, '#248f38');
+      px(ctx, x, ty, 16, 6, '#38c74b');
+      px(ctx, x + 1, ty, 6, 4, '#7bf075');
+      px(ctx, x + 9, ty + 1, 6, 4, '#6de368');
+      px(ctx, x + 3, ty + 7, 5, 4, '#1b6e2b');
+      px(ctx, x + 10, ty + 10, 4, 4, '#38c74b');
+    } else if (type === 't') {
+      // Deep tree canopy foliage
+      px(ctx, x, ty, 16, 16, '#1b6e2b');
+      px(ctx, x + 2, ty + 2, 5, 5, '#248f38');
+      px(ctx, x + 9, ty + 8, 5, 5, '#248f38');
+      px(ctx, x + 4, ty + 11, 4, 3, '#135220');
+    } else if (type === 'A') {
+      // Ant burrow packed clay top (Floor -1)
+      px(ctx, x, ty, 16, 16, '#703d22');
+      px(ctx, x, ty, 16, 4, '#a65c32');
+      px(ctx, x, ty, 16, 2, '#c97848');
+      px(ctx, x + 2, ty + 6, 5, 4, '#542c17');
+      px(ctx, x + 10, ty + 9, 5, 4, '#542c17');
+      px(ctx, x + 9, ty + 5, 3, 2, '#8c4c29');
+    } else if (type === 'a') {
+      // Ant burrow deep soil
+      px(ctx, x, ty, 16, 16, '#542c17');
+      px(ctx, x + 1, ty + 2, 6, 5, '#402010');
+      px(ctx, x + 9, ty + 9, 6, 5, '#402010');
+      px(ctx, x + 10, ty + 3, 3, 2, '#703d22');
+    } else if (type === 'W') {
+      // Animated rippling blue water top
+      const wave = Math.floor(time * 7 + x * 0.25) % 4;
+      px(ctx, x, ty + 3, 16, 13, '#1877d6');
+      px(ctx, x, ty + 2 + (wave === 1 ? -1 : 0), 8, 3, '#45a8ff');
+      px(ctx, x + 8, ty + 2 + (wave === 3 ? -1 : 0), 8, 3, '#45a8ff');
+      px(ctx, x + (wave * 3) % 12, ty + 3, 4, 1, '#c4ebff');
+      px(ctx, x + 3, ty + 9, 5, 2, '#2d8ef0');
+    } else if (type === 'w') {
+      // Deep water body
+      px(ctx, x, ty, 16, 16, '#1462b8');
+      px(ctx, x + 2, ty + 4, 5, 2, '#1f79db');
+      px(ctx, x + 9, ty + 11, 5, 2, '#1f79db');
+    } else if (type === 'V') {
+      // Animated bubbling orange/gold lava top
+      const bub = Math.floor(time * 8 + x * 0.3) % 4;
+      px(ctx, x, ty + 3, 16, 13, '#d9380f');
+      px(ctx, x, ty + 2 + (bub === 0 ? -1 : 0), 8, 3, '#ff7b1c');
+      px(ctx, x + 8, ty + 2 + (bub === 2 ? -1 : 0), 8, 3, '#ff7b1c');
+      px(ctx, x + (bub * 4) % 12, ty + 2, 4, 2, '#ffe047');
+      px(ctx, x + 4, ty + 9, 4, 3, '#ff9f1c');
+    } else if (type === 'v') {
+      // Deep molten lava body
+      px(ctx, x, ty, 16, 16, '#bf2908');
+      px(ctx, x + 2, ty + 4, 5, 3, '#eb4c14');
+      px(ctx, x + 9, ty + 10, 4, 3, '#ff7b1c');
     }
   }
 
@@ -329,17 +471,18 @@ window.Sprites = (function () {
       ctx.translate(0, p.h / 2);
     }
 
-    const walkFrame = !isClimbing && !isPunching && p.onGround && Math.abs(p.vx) > 12 ? Math.floor(time * 12) % 3 : 0;
+    const walkFrame = !isClimbing && !isPunching && !p.crouching && p.onGround && Math.abs(p.vx) > 12 ? Math.floor(time * 12) % 3 : 0;
     const hScale = isBig ? 1 : 0; // +6px height when Super/Powered
 
     // Fluttering superhero cape for Bro B when Comic Ant Hero powered!
     if (isPowered && charCfg.powerupKey === 'antHero') {
       const wave = Math.sin(time * 16) * 2;
-      px(ctx, -11, -17 - hScale * 5 + wave * 0.5, 6, 10 + hScale * 3, '#ffe033');
-      px(ctx, -10, -16 - hScale * 5 + wave * 0.5, 4, 8 + hScale * 2, '#ff595e');
+      const capeTop = p.crouching ? -13 : (-17 - hScale * 5);
+      px(ctx, -11, capeTop + wave * 0.5, 6, (p.crouching ? 8 : 10 + hScale * 3), '#ffe033');
+      px(ctx, -10, capeTop + 1 + wave * 0.5, 4, (p.crouching ? 6 : 8 + hScale * 2), '#ff595e');
     }
 
-    // Boots (animated walk, jump, punch stance, or climb)
+    // Boots (animated walk, jump, punch stance, crouch, or climb)
     if (isClimbing && climbT < 0.5) {
       // Legs bent/kicking dynamically while pulling up
       const kick = Math.floor(climbT * 10) % 2 === 0 ? 0 : 1;
@@ -348,6 +491,10 @@ window.Sprites = (function () {
     } else if (isClimbing) {
       // Feet tuck forward onto platform rim during vault
       px(ctx, -3, -5, 5, 4, pal.shoes);
+      px(ctx, 2, -4, 5, 4, pal.shoes);
+    } else if (p.crouching) {
+      // Tucked low crouching boots
+      px(ctx, -6, -4, 5, 4, pal.shoes);
       px(ctx, 2, -4, 5, 4, pal.shoes);
     } else if (isPunching) {
       // Sturdy planted wide stance for ground punch
@@ -361,7 +508,7 @@ window.Sprites = (function () {
     }
 
     // Legs / Pants & Shirt
-    const bodyH = isBig ? 10 : 6;
+    const bodyH = p.crouching ? 4 : (isBig ? 10 : 6);
     if (charCfg.noCap) {
       const pantsH = Math.ceil(bodyH * 0.55);
       const shirtTop = -4 - bodyH - 3;
@@ -369,12 +516,14 @@ window.Sprites = (function () {
       px(ctx, -6, -4 - pantsH, 12, pantsH, overalls);
       px(ctx, -7, shirtTop, 14, shirtH, shirt);
       // Tiny white "M" chest emblem on t-shirt
-      const mY = shirtTop + (isBig ? 2 : 1);
-      px(ctx, -2, mY, 1, 3, accent);
-      px(ctx, 2, mY, 1, 3, accent);
-      px(ctx, -1, mY, 1, 2, accent);
-      px(ctx, 1, mY, 1, 2, accent);
-      px(ctx, 0, mY + 1, 1, 2, accent);
+      if (!p.crouching) {
+        const mY = shirtTop + (isBig ? 2 : 1);
+        px(ctx, -2, mY, 1, 3, accent);
+        px(ctx, 2, mY, 1, 3, accent);
+        px(ctx, -1, mY, 1, 2, accent);
+        px(ctx, 1, mY, 1, 2, accent);
+        px(ctx, 0, mY + 1, 1, 2, accent);
+      }
     } else {
       px(ctx, -6, -4 - bodyH, 12, bodyH, overalls);
       // Shirt sleeves + chest
@@ -386,7 +535,7 @@ window.Sprites = (function () {
       px(ctx, 2, -4 - bodyH + 2, 2, 2, accent);
     }
 
-    // Hands (climb grip/push, cartoon punch, raised jump, or walk)
+    // Hands (climb grip/push, cartoon punch, crouch, raised jump, or walk)
     if (isClimbing && climbT < 0.5) {
       const gripY = -18 - hScale * 5;
       px(ctx, 6, gripY, 3, 3, pal.skin);
@@ -399,6 +548,9 @@ window.Sprites = (function () {
       const pushY = -6 - hScale * 2;
       px(ctx, 4, pushY, 3, 3, pal.skin);
       px(ctx, -7, pushY, 3, 3, pal.skin);
+    } else if (p.crouching) {
+      px(ctx, 5, -6, 3, 3, pal.skin);
+      px(ctx, -8, -6, 3, 3, pal.skin);
     } else if (isPunching) {
       // Back arm pulled back for leverage
       px(ctx, -9, -9 - hScale * 3, 3, 3, pal.skin);
@@ -760,6 +912,31 @@ window.Sprites = (function () {
     ctx.restore();
   }
 
+  /**
+   * Draw floating Pizza Slice Mega-Fart launcher!
+   */
+  function drawPizzaSlice(ctx, item, time) {
+    const x = Math.round(item.x);
+    const y = Math.round(item.y + Math.sin(time * 5 + x * 0.1) * 2);
+    // Golden crust at top
+    px(ctx, x + 1, y, 14, 4, '#b8621c');
+    px(ctx, x + 2, y + 1, 12, 2, '#f2a444');
+    // Melted cheesy wedge
+    px(ctx, x + 2, y + 3, 12, 3, '#ffe047');
+    px(ctx, x + 3, y + 6, 10, 3, '#ffe047');
+    px(ctx, x + 5, y + 9, 6, 3, '#ffd029');
+    px(ctx, x + 6, y + 12, 4, 2, '#ffc11a');
+    px(ctx, x + 7, y + 14, 2, 1, '#ffa812');
+    // Pepperoni slices
+    px(ctx, x + 4, y + 4, 3, 3, '#d62839');
+    px(ctx, x + 9, y + 5, 3, 3, '#d62839');
+    px(ctx, x + 6, y + 8, 3, 3, '#d62839');
+    // Twinkling sparkle on corner
+    if (Math.floor(time * 6) % 2 === 0) {
+      px(ctx, x + 13, y - 2, 2, 2, '#ffffff');
+    }
+  }
+
   return {
     drawBackground,
     drawTile,
@@ -770,6 +947,7 @@ window.Sprites = (function () {
     drawComicAnt,
     drawEnemy,
     drawPickup,
+    drawPizzaSlice,
     drawCoin,
     drawCheckpoint,
     drawFlagpoleAndCastle

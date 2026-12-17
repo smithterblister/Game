@@ -13,7 +13,15 @@
 
   // --- Game State ---
   let mode = 'title'; // 'title' | 'ready' | 'playing' | 'paused' | 'flagpole' | 'dying' | 'summary'
-  let menuOption = 0; // 0 = 2P Alternating, 1 = 1P Bro A, 2 = 1P Bro B
+  let menuOption = 0; // 0 = 2P Alternating, 1 = 1P Miksa, 2 = 1P Marci, 3 = Options
+  let titleSubmenu = 'main'; // 'main' | 'options'
+  let optCursor = 0; // 0 = Map, 1 = Math, 2 = Toot, 3 = Sound, 4 = Back
+  const gameOptions = {
+    map: 'v2',        // 'v2' (3 Floors) | 'original'
+    mathMode: 'player' // 'player' (easier for Marci) | 'same'
+  };
+  window.GameOptions = gameOptions;
+
   let numPlayers = 2;
   let activeSlot = 0;
   let globalTime = 0;
@@ -25,12 +33,14 @@
   let player = null;
   let enemies = [];
   let pickups = [];
+  let pizzaLaunchers = [];
   let projectiles = []; // waterpolo balls & comic ants
   let fartClouds = [];
   let particles = [];
   let popups = []; // floating score / comic POW! bursts
   let bumpedTiles = new Map(); // "c,r" -> bump offset
   let camX = 0;
+  let camY = 0;
   let flagDropY = 0;
 
   // UI Floating Toolbar & Title Screen Elements
@@ -43,7 +53,14 @@
   const controlsPopover = document.getElementById('controls-popover');
   const titleScreenEl = document.getElementById('title-screen');
   const titleCompEl = document.getElementById('title-composition');
-  const menuBtns = Array.from(document.querySelectorAll('#title-screen .menu-btn'));
+  const titleMenuMainEl = document.getElementById('title-menu-main');
+  const titleMenuOptsEl = document.getElementById('title-menu-options');
+  const menuBtns = Array.from(document.querySelectorAll('#title-menu-main .menu-btn'));
+  const optBtns = Array.from(document.querySelectorAll('#title-menu-options .menu-btn'));
+  const optMapLabelEl = document.getElementById('opt-map-label');
+  const optMathLabelEl = document.getElementById('opt-math-label');
+  const optTootLabelEl = document.getElementById('opt-toot-label');
+  const optSoundLabelEl = document.getElementById('opt-sound-label');
   const marciBlinkEl = document.getElementById('marci-blink');
   const miksaBlinkEl = document.getElementById('miksa-blink');
   const titleAntEl = document.getElementById('title-ant');
@@ -63,13 +80,66 @@
     if (titleScreenEl) {
       titleScreenEl.classList.toggle('hidden', mode !== 'title');
     }
+    if (titleMenuMainEl) {
+      titleMenuMainEl.classList.toggle('hidden', titleSubmenu !== 'main');
+    }
+    if (titleMenuOptsEl) {
+      titleMenuOptsEl.classList.toggle('hidden', titleSubmenu !== 'options');
+    }
     if (titleCompEl) {
-      titleCompEl.classList.toggle('focus-miksa', menuOption === 1);
-      titleCompEl.classList.toggle('focus-marci', menuOption === 2);
+      titleCompEl.classList.toggle('focus-miksa', titleSubmenu === 'main' && menuOption === 1);
+      titleCompEl.classList.toggle('focus-marci', titleSubmenu === 'main' && menuOption === 2);
     }
     menuBtns.forEach((btn, idx) => {
       btn.classList.toggle('active', idx === menuOption);
     });
+    optBtns.forEach((btn, idx) => {
+      btn.classList.toggle('active', idx === optCursor);
+    });
+    if (optMapLabelEl) {
+      optMapLabelEl.textContent = gameOptions.map === 'original'
+        ? 'Map: Original map'
+        : 'Map: Level 1 (3 Floors)';
+    }
+    if (optMathLabelEl) {
+      optMathLabelEl.textContent = gameOptions.mathMode === 'same'
+        ? 'Math: Same'
+        : 'Math: By Player';
+    }
+    if (optTootLabelEl) {
+      optTootLabelEl.textContent = tootMode ? 'Toot Gag: ON' : 'Toot Gag: OFF';
+    }
+    if (optSoundLabelEl) {
+      optSoundLabelEl.textContent = window.SoundFX.isMuted() ? 'Sound: OFF' : 'Sound: ON';
+    }
+  }
+
+  function activateMainOption(idx) {
+    if (idx === 3) {
+      titleSubmenu = 'options';
+      optCursor = 0;
+      syncTitleScreenUI();
+    } else {
+      startNewGame(idx);
+      syncTitleScreenUI();
+    }
+  }
+
+  function activateOptionItem(idx) {
+    if (idx === 0) {
+      gameOptions.map = gameOptions.map === 'v2' ? 'original' : 'v2';
+    } else if (idx === 1) {
+      gameOptions.mathMode = gameOptions.mathMode === 'player' ? 'same' : 'player';
+    } else if (idx === 2) {
+      if (btnToot) btnToot.click();
+      else tootMode = !tootMode;
+    } else if (idx === 3) {
+      if (btnMute) btnMute.click();
+      else window.SoundFX.toggleMute();
+    } else if (idx === 4) {
+      titleSubmenu = 'main';
+    }
+    syncTitleScreenUI();
   }
 
   function stepBlink(dt, waitKey, blinkKey, doubleKey, el) {
@@ -98,7 +168,7 @@
     stepBlink(dt, 'marciWait', 'marciBlink', 'marciDouble', marciBlinkEl);
     stepBlink(dt, 'miksaWait', 'miksaBlink', 'miksaDouble', miksaBlinkEl);
 
-    if (menuOption === 2) {
+    if (titleSubmenu === 'main' && menuOption === 2) {
       titleAnim.antVisible = true;
       titleAnim.antTimer = 3.2;
     } else {
@@ -118,19 +188,35 @@
 
   menuBtns.forEach((btn, idx) => {
     btn.addEventListener('mouseenter', () => {
-      if (mode === 'title' && menuOption !== idx) {
+      if (mode === 'title' && titleSubmenu === 'main' && menuOption !== idx) {
         menuOption = idx;
         syncTitleScreenUI();
       }
     });
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
-      if (mode !== 'title') return;
+      if (mode !== 'title' || titleSubmenu !== 'main') return;
       menuOption = idx;
       window.SoundFX.unlock();
       window.SoundFX.coin();
-      startNewGame(menuOption);
-      syncTitleScreenUI();
+      activateMainOption(idx);
+    });
+  });
+
+  optBtns.forEach((btn, idx) => {
+    btn.addEventListener('mouseenter', () => {
+      if (mode === 'title' && titleSubmenu === 'options' && optCursor !== idx) {
+        optCursor = idx;
+        syncTitleScreenUI();
+      }
+    });
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (mode !== 'title' || titleSubmenu !== 'options') return;
+      optCursor = idx;
+      window.SoundFX.unlock();
+      window.SoundFX.coin();
+      activateOptionItem(idx);
     });
   });
 
@@ -168,12 +254,14 @@
       tootMode = !tootMode;
       btnToot.textContent = tootMode ? '💨 Toot ON' : '💨 Toot OFF';
       btnToot.classList.toggle('active', tootMode);
+      syncTitleScreenUI();
     });
   }
   if (btnMute) {
     btnMute.addEventListener('click', () => {
       const m = window.SoundFX.toggleMute();
       btnMute.textContent = m ? '🔇' : '🔊';
+      syncTitleScreenUI();
     });
   }
   if (btnHelp && controlsPopover) {
@@ -239,9 +327,19 @@
 
   function beginTurn() {
     const rec = currentRecord();
-    level = window.LEVEL_1.build();
+    level = (gameOptions.map === 'original' || !window.LEVEL_1_V2)
+      ? window.LEVEL_1.build()
+      : window.LEVEL_1_V2.build();
     bumpedTiles.clear();
     pickups = [];
+    pizzaLaunchers = (level.pizzaLaunchers || []).map((pl) => ({
+      ...pl,
+      x: pl.col * TILE + 1,
+      y: pl.row * TILE,
+      w: 14,
+      h: 15,
+      respawnTimer: 0
+    }));
     projectiles = [];
     fartClouds = [];
     particles = [];
@@ -291,6 +389,9 @@
       punchDuration: 0.20,
       punchCooldown: 0,
       punchHitDone: false,
+      crouching: false,
+      pipeState: null,
+      pizzaRocket: null,
       climbState: null,
       climbCooldown: 0,
       fireCooldown: 0,
@@ -302,6 +403,7 @@
 
     const maxCamX = Math.max(0, level.cols * TILE - viewW);
     camX = Math.max(0, Math.min(maxCamX, player.x - viewW * 0.3));
+    camY = targetFloorCamY();
     mode = 'ready';
     stateTimer = 2.0;
     window.SoundFX.stopMusic();
@@ -340,8 +442,49 @@
   // --- Helpers ---
   function isSolidTile(ch) {
     return ch === 'G' || ch === 'D' || ch === 'B' || ch === 'C' || ch === 'c' ||
+      ch === 'T' || ch === 't' || ch === 'A' || ch === 'a' ||
       ch === '?' || ch === 'P' || ch === 'S' || ch === 'U' ||
       ch === 'H' || ch === '[' || ch === ']' || ch === 'L' || ch === 'R';
+  }
+
+  function targetFloorCamY() {
+    if (!level || (level.floors || 1) <= 1 || !player) return 0;
+    const floorIdx = Math.max(0, Math.min(level.floors - 1, Math.floor((player.y + player.h / 2) / VIEW_H)));
+    return floorIdx * VIEW_H;
+  }
+
+  function currentFloorLabel() {
+    if (!level || (level.floors || 1) <= 1) return 'SUNNY MEADOW';
+    if (camY < VIEW_H * 0.5) return 'TREE CANOPY';
+    if (camY < VIEW_H * 1.5) return 'SUNNY MEADOW';
+    return 'ANT BURROW';
+  }
+
+  function canStandUp(targetH) {
+    const newTop = player.y + player.h - targetH;
+    const leftC = Math.floor((player.x + 1) / TILE);
+    const rightC = Math.floor((player.x + player.w - 1) / TILE);
+    const topR = Math.floor((newTop + 1) / TILE);
+    const botR = Math.floor((player.y + 1) / TILE);
+    for (let r = topR; r <= botR; r++) {
+      for (let c = leftC; c <= rightC; c++) {
+        if (isSolidTile(tileAt(c, r))) return false;
+      }
+    }
+    return true;
+  }
+
+  function findWarpPipeAtPlayer() {
+    if (!level || !level.warpPipes || !player.onGround) return null;
+    const pcx = player.x + player.w / 2;
+    const footRow = Math.floor((player.y + player.h + 2) / TILE);
+    for (const wp of level.warpPipes) {
+      const pipeCenterX = (wp.srcCol + 1) * TILE;
+      if (footRow === wp.srcTopRow && Math.abs(pcx - pipeCenterX) <= 12) {
+        return wp;
+      }
+    }
+    return null;
   }
 
   function tileAt(c, r) {
@@ -435,6 +578,7 @@
     const oldBottom = player.y + player.h;
     player.power = newPower;
     rec.power = newPower;
+    player.crouching = false;
     player.h = newPower >= 1 ? 26 : 19;
     player.y = oldBottom - player.h;
   }
@@ -625,10 +769,11 @@
   }
 
   function hurtPlayer() {
-    if (player.invulnTimer > 0 || player.starTimer > 0 || player.dashTimer > 0) return;
+    if (player.invulnTimer > 0 || player.starTimer > 0 || player.dashTimer > 0 || player.pipeState || player.pizzaRocket) return;
     player.climbState = null;
     player.punchTimer = 0;
     player.punchHitDone = false;
+    player.crouching = false;
     if (player.power >= 1) {
       setPlayerPower(player.power - 1);
       player.invulnTimer = 1.6;
@@ -647,6 +792,9 @@
     mode = 'dying';
     stateTimer = 1.25;
     player.climbState = null;
+    player.pipeState = null;
+    player.pizzaRocket = null;
+    player.crouching = false;
     player.punchTimer = 0;
     player.punchHitDone = false;
     player.vy = -270;
@@ -798,6 +946,96 @@
       if (player.starTimer === 0) window.SoundFX.startMusic('normal');
     }
 
+    // Active Warp Pipe Slide
+    if (player.pipeState) {
+      const ps = player.pipeState;
+      ps.timer += dt;
+      if (ps.phase === 'enter') {
+        const u = Math.min(1, ps.timer / 0.40);
+        player.y = ps.startY + 26 * u;
+        if (u >= 1) {
+          ps.phase = 'exit';
+          ps.timer = 0;
+          player.x = (ps.wp.dstCol + 1) * TILE - player.w / 2;
+          ps.endY = ps.wp.dstTopRow * TILE - player.h;
+          ps.exitStartY = ps.wp.dstTopRow * TILE + 8;
+          player.y = ps.exitStartY;
+          const maxCamX = Math.max(0, level.cols * TILE - viewW);
+          camX = Math.max(0, Math.min(maxCamX, player.x - viewW * 0.36));
+          camY = targetFloorCamY();
+          window.SoundFX.pipeWarp();
+        }
+      } else {
+        const u = Math.min(1, ps.timer / 0.40);
+        player.y = ps.exitStartY + (ps.endY - ps.exitStartY) * u;
+        if (u >= 1) {
+          player.y = ps.endY;
+          player.vx = 0;
+          player.vy = 0;
+          player.onGround = true;
+          player.doubleJumpAvailable = true;
+          player.airDashAvailable = true;
+          player.pipeState = null;
+        }
+      }
+      updatePickups(dt);
+      updateProjectiles(dt);
+      updateEnemies(dt);
+      updateBumpedTiles(dt);
+      updateParticlesAndPopups(dt);
+      return;
+    }
+
+    // Active Pizza Rocket (Mega-Fart up to Floor 1!)
+    if (player.pizzaRocket) {
+      const rk = player.pizzaRocket;
+      rk.timer += dt;
+      rk.cloudTick -= dt;
+      player.vx = (rk.targetX - player.x) * 6;
+      player.x += player.vx * dt;
+      player.y -= 405 * dt;
+      player.vy = -405;
+      player.onGround = false;
+
+      if (rk.cloudTick <= 0) {
+        rk.cloudTick = 0.055;
+        if (tootMode) {
+          fartClouds.push({
+            x: player.x + player.w / 2 + (Math.random() - 0.5) * 6,
+            y: player.y + player.h,
+            vx: (Math.random() - 0.5) * 28,
+            vy: 55,
+            life: 0.55,
+            maxLife: 0.55
+          });
+          spawnParticles(player.x + player.w / 2, player.y + player.h, '#7ae82e', 3, 65);
+        } else {
+          spawnParticles(player.x + player.w / 2, player.y + player.h, '#ffe033', 4, 70);
+          spawnParticles(player.x + player.w / 2, player.y + player.h, '#ffffff', 2, 55);
+        }
+      }
+
+      if (player.y <= rk.targetY || rk.timer >= 1.25) {
+        player.y = rk.targetY;
+        player.vx = 0;
+        player.vy = -115;
+        player.doubleJumpAvailable = true;
+        player.airDashAvailable = true;
+        player.pizzaRocket = null;
+      }
+
+      updatePickups(dt);
+      updateProjectiles(dt);
+      updateEnemies(dt);
+      updateBumpedTiles(dt);
+      updateParticlesAndPopups(dt);
+
+      const maxCamX = Math.max(0, level.cols * TILE - viewW);
+      camX += (Math.max(0, Math.min(maxCamX, player.x - viewW * 0.36)) - camX) * Math.min(1, dt * 8);
+      camY += (targetFloorCamY() - camY) * Math.min(1, dt * 8);
+      return;
+    }
+
     // Active Ledge Climb Animation (Bro B)
     if (player.climbState) {
       const cs = player.climbState;
@@ -833,7 +1071,45 @@
       const targetCamX = player.x - viewW * 0.36 + player.facing * 26;
       const maxCamX = Math.max(0, level.cols * TILE - viewW);
       camX += (Math.max(0, Math.min(maxCamX, targetCamX)) - camX) * Math.min(1, dt * 8);
+      camY += (targetFloorCamY() - camY) * Math.min(1, dt * 6);
       return;
+    }
+
+    // Crouch / Warp Pipe Entry (Down key)
+    if (player.onGround && inp.down && player.dashTimer <= 0 && player.punchTimer <= 0) {
+      const wp = findWarpPipeAtPlayer();
+      if (wp) {
+        player.crouching = false;
+        const normalH = player.power >= 1 ? 26 : 19;
+        const oldBot = player.y + player.h;
+        player.h = normalH;
+        player.y = oldBot - normalH;
+        player.x = (wp.srcCol + 1) * TILE - player.w / 2;
+        player.vx = 0;
+        player.vy = 0;
+        player.pipeState = {
+          wp,
+          phase: 'enter',
+          timer: 0,
+          startY: player.y
+        };
+        window.SoundFX.pipeWarp();
+        return;
+      }
+      if (!player.crouching) {
+        const oldBot = player.y + player.h;
+        player.crouching = true;
+        player.h = 15;
+        player.y = oldBot - 15;
+      }
+    } else if (player.crouching) {
+      const normalH = player.power >= 1 ? 26 : 19;
+      if (canStandUp(normalH)) {
+        const oldBot = player.y + player.h;
+        player.crouching = false;
+        player.h = normalH;
+        player.y = oldBot - normalH;
+      }
     }
 
     // Jump buffer & coyote time
@@ -848,7 +1124,7 @@
       player.coyoteTimer = Math.max(0, player.coyoteTimer - dt);
     }
 
-    // Horizontal movement (unless currently in Bro B's dash burst or Bro A's planted punch)
+    // Horizontal movement (unless currently in Bro B's dash burst, Bro A's planted punch, or crouching)
     if (player.dashTimer > 0) {
       player.dashTimer = Math.max(0, player.dashTimer - dt);
       player.vx = player.facing * stats.dashSpeed;
@@ -865,6 +1141,13 @@
         player.punchHitDone = true;
         resolveBroAPunchHit();
       }
+    } else if (player.crouching) {
+      if (inp.left && !inp.right) player.facing = -1;
+      else if (inp.right && !inp.left) player.facing = 1;
+      const decel = 900;
+      if (Math.abs(player.vx) <= decel * dt) player.vx = 0;
+      else player.vx -= Math.sign(player.vx) * decel * dt;
+      player.vy = Math.min(520, player.vy + stats.gravity * dt);
     } else {
       const maxSpd = inp.run ? stats.maxRunSpeed : stats.maxWalkSpeed;
       const accel = player.onGround ? 980 : 640;
@@ -915,7 +1198,7 @@
     }
 
     // Ability button (Xbox X / Keyboard X, J): Bro A Ground Punch / Bro B Forward Dash
-    if (inp.abilityPressed) {
+    if (inp.abilityPressed && !player.crouching) {
       if (charCfg.id === 'broB') {
         const canDash = player.dashCooldown <= 0 && (player.onGround || player.airDashAvailable);
         if (canDash) {
@@ -942,7 +1225,7 @@
     }
 
     // Special button (Xbox B / Keyboard C, L): Signature Power-Ups (Waterpolo Ball / Comic Ant)
-    if (inp.specialPressed && player.power === 2) {
+    if (inp.specialPressed && player.power === 2 && !player.crouching) {
       triggerSignatureAttack(charCfg);
     }
 
@@ -1015,8 +1298,58 @@
       return;
     }
 
-    // Pit fall
-    if (player.y > VIEW_H + 28) {
+    // Floating Pizza Slice Mega-Fart Launchers
+    for (const pl of pizzaLaunchers) {
+      if (pl.respawnTimer > 0) {
+        pl.respawnTimer = Math.max(0, pl.respawnTimer - dt);
+        continue;
+      }
+      if (aabb(player, pl)) {
+        pl.respawnTimer = 3.5;
+        player.crouching = false;
+        player.dashTimer = 0;
+        player.punchTimer = 0;
+        player.pizzaRocket = {
+          targetY: pl.targetRow * TILE,
+          targetX: pl.landCol * TILE,
+          timer: 0,
+          cloudTick: 0
+        };
+        if (tootMode) {
+          window.SoundFX.megaFart();
+          addPopup(player.x + 6, player.y - 10, 'PIZZA TOOT!', '#fff7a8', true, '#43a822');
+        } else {
+          window.SoundFX.pizzaBoost();
+          addPopup(player.x + 6, player.y - 10, 'PIZZA BOOST!', '#ffe033', true, '#d62839');
+        }
+        return;
+      }
+    }
+
+    // Blue Water ('W'/'w') & Orange Lava ('V'/'v') lethal hazards
+    const hazRow = Math.floor((player.y + player.h - 4) / TILE);
+    const hazCols = [Math.floor((player.x + 2) / TILE), Math.floor((player.x + player.w - 2) / TILE)];
+    for (const hc of hazCols) {
+      const hch = tileAt(hc, hazRow);
+      if (hch === 'W' || hch === 'w') {
+        window.SoundFX.splash();
+        spawnParticles(player.x + player.w / 2, player.y + player.h - 4, '#72d8ff', 14, 120);
+        addPopup(player.x + 6, player.y - 8, 'SPLASH!', '#72d8ff', true, '#1877d6');
+        killPlayer();
+        return;
+      }
+      if (hch === 'V' || hch === 'v') {
+        window.SoundFX.splash();
+        spawnParticles(player.x + player.w / 2, player.y + player.h - 4, '#ff7b1c', 14, 130);
+        spawnParticles(player.x + player.w / 2, player.y + player.h - 4, '#ffe047', 6, 95);
+        addPopup(player.x + 6, player.y - 8, 'HOT!', '#ffe047', true, '#d9380f');
+        killPlayer();
+        return;
+      }
+    }
+
+    // Pit fall (bottom of active map)
+    if (player.y > level.rows * TILE + 28) {
       killPlayer();
       return;
     }
@@ -1028,10 +1361,11 @@
     updateBumpedTiles(dt);
     updateParticlesAndPopups(dt);
 
-    // Smooth camera with lookahead
+    // Smooth camera with lookahead & smooth floor-band Y transitions
     const targetCamX = player.x - viewW * 0.36 + player.facing * 26;
     const maxCamX = Math.max(0, level.cols * TILE - viewW);
     camX += (Math.max(0, Math.min(maxCamX, targetCamX)) - camX) * Math.min(1, dt * 8);
+    camY += (targetFloorCamY() - camY) * Math.min(1, dt * 6);
   }
 
   function resolvePlayerHorizontal() {
@@ -1159,7 +1493,7 @@
     for (let i = projectiles.length - 1; i >= 0; i--) {
       const pr = projectiles[i];
       pr.life -= dt;
-      if (!pr.alive || pr.life <= 0 || pr.y > VIEW_H + 30) {
+      if (!pr.alive || pr.life <= 0 || pr.y > level.rows * TILE + 30) {
         projectiles.splice(i, 1);
         continue;
       }
@@ -1281,7 +1615,7 @@
         }
       }
 
-      if (e.y > VIEW_H + 40) {
+      if (e.y > level.rows * TILE + 40) {
         e.alive = false;
         continue;
       }
@@ -1418,18 +1752,21 @@
     }
 
     // World background
-    window.Sprites.drawBackground(ctx, camX, viewW, VIEW_H, globalTime);
+    window.Sprites.drawBackground(ctx, camX, viewW, VIEW_H, globalTime, camY, level.floors || 1);
 
     ctx.save();
-    ctx.translate(-Math.round(camX), 0);
+    ctx.translate(-Math.round(camX), -Math.round(camY));
 
-    // Draw visible tiles
+    // Draw visible tiles (draw pipe tiles after player when sliding inside a warp pipe!)
     const startCol = Math.max(0, Math.floor(camX / TILE) - 1);
     const endCol = Math.min(level.cols - 1, Math.ceil((camX + viewW) / TILE) + 1);
-    for (let r = 0; r < level.rows; r++) {
+    const startRow = Math.max(0, Math.floor(camY / TILE) - 1);
+    const endRow = Math.min(level.rows - 1, Math.ceil((camY + VIEW_H) / TILE) + 1);
+    const isPiping = !!player.pipeState;
+    for (let r = startRow; r <= endRow; r++) {
       for (let c = startCol; c <= endCol; c++) {
         const ch = level.grid[r][c];
-        if (ch !== '.') {
+        if (ch !== '.' && (!isPiping || (ch !== '[' && ch !== ']' && ch !== 'L' && ch !== 'R'))) {
           const bump = bumpedTiles.get(`${c},${r}`) || 0;
           window.Sprites.drawTile(ctx, ch, c * TILE, r * TILE, globalTime, bump);
         }
@@ -1472,8 +1809,11 @@
       }
     }
 
-    // Draw pickups
+    // Draw pickups & active Pizza Slice launchers
     for (const p of pickups) window.Sprites.drawPickup(ctx, p, globalTime);
+    for (const pl of pizzaLaunchers) {
+      if (pl.respawnTimer <= 0) window.Sprites.drawPizzaSlice(ctx, pl, globalTime);
+    }
 
     // Draw enemies
     for (const e of enemies) window.Sprites.drawEnemy(ctx, e, globalTime);
@@ -1489,8 +1829,18 @@
       window.Sprites.drawFartCloud(ctx, fc, globalTime);
     }
 
-    // Draw Player
+    // Draw Player (and foreground pipe tiles on top if sliding through a warp pipe!)
     window.Sprites.drawPlayer(ctx, player, currentRecord().charCfg, globalTime);
+    if (isPiping) {
+      for (let r = startRow; r <= endRow; r++) {
+        for (let c = startCol; c <= endCol; c++) {
+          const ch = level.grid[r][c];
+          if (ch === '[' || ch === ']' || ch === 'L' || ch === 'R') {
+            window.Sprites.drawTile(ctx, ch, c * TILE, r * TILE, globalTime, 0);
+          }
+        }
+      }
+    }
 
     // Draw Particles
     for (const pt of particles) {
@@ -1578,7 +1928,7 @@
       ctx.fillStyle = '#99e9ff';
       ctx.fillText('WORLD 1-1', midX, 10);
       ctx.fillStyle = '#ffffff';
-      ctx.fillText(rec.checkpointReached ? 'CHECKPOINT ★' : 'SUNNY MEADOW', midX, 20);
+      ctx.fillText(rec.checkpointReached ? 'CHECKPOINT ★' : currentFloorLabel(), midX, 20);
     }
 
     // Active Abilities Badge (safely left of the floating toolbar!)
@@ -1678,7 +2028,11 @@
     ctx.textAlign = 'center';
     ctx.font = 'bold 12px monospace';
     ctx.fillStyle = '#99e9ff';
-    ctx.fillText('WORLD 1-1 — SUNNY MEADOW', viewW / 2, 56);
+    ctx.fillText(
+      gameOptions.map === 'original' ? 'WORLD 1-1 — ORIGINAL MAP' : 'WORLD 1-1 — 3 FLOORS',
+      viewW / 2,
+      56
+    );
 
     ctx.font = 'bold 22px monospace';
     ctx.fillStyle = cfg.palette.cap;
@@ -1759,17 +2113,39 @@
 
     if (mode === 'title') {
       updateTitleAnimations(dt);
-      if ((inp.up || inp.leftPressed) && titleNavCooldown <= 0) {
-        menuOption = (menuOption + 2) % 3;
-        titleNavCooldown = 0.18;
-        window.SoundFX.coin();
-      } else if ((inp.down || inp.rightPressed) && titleNavCooldown <= 0) {
-        menuOption = (menuOption + 1) % 3;
-        titleNavCooldown = 0.18;
-        window.SoundFX.coin();
-      }
-      if (inp.confirmPressed || inp.jumpPressed) {
-        startNewGame(menuOption);
+      if (titleSubmenu === 'main') {
+        if ((inp.upPressed || inp.leftPressed) || (inp.up && titleNavCooldown <= 0)) {
+          menuOption = (menuOption + 3) % 4;
+          titleNavCooldown = 0.18;
+          window.SoundFX.coin();
+        } else if ((inp.downPressed || inp.rightPressed) || (inp.down && titleNavCooldown <= 0)) {
+          menuOption = (menuOption + 1) % 4;
+          titleNavCooldown = 0.18;
+          window.SoundFX.coin();
+        }
+        if (inp.confirmPressed || inp.jumpPressed) {
+          window.SoundFX.coin();
+          activateMainOption(menuOption);
+        }
+      } else {
+        if (inp.upPressed || (inp.up && titleNavCooldown <= 0)) {
+          optCursor = (optCursor + 4) % 5;
+          titleNavCooldown = 0.18;
+          window.SoundFX.coin();
+        } else if (inp.downPressed || (inp.down && titleNavCooldown <= 0)) {
+          optCursor = (optCursor + 1) % 5;
+          titleNavCooldown = 0.18;
+          window.SoundFX.coin();
+        }
+        if (inp.leftPressed || inp.rightPressed || inp.confirmPressed || inp.jumpPressed) {
+          if (optCursor < 4 || inp.confirmPressed || inp.jumpPressed) {
+            window.SoundFX.coin();
+            activateOptionItem(optCursor);
+          }
+        } else if (inp.backPressed) {
+          window.SoundFX.coin();
+          titleSubmenu = 'main';
+        }
       }
     } else if (mode === 'ready') {
       stateTimer -= dt;

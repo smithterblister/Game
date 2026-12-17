@@ -68,22 +68,57 @@
         <div class="title-monument">
           <img class="monument-img" src="assets/title/menu_monument.png" alt="" />
           <div class="monument-screen" role="menu" aria-label="Game Mode">
-            <button type="button" class="menu-btn active" data-option="0">
-              <span class="menu-arrow" aria-hidden="true">▶</span>
-              <span>2 Players</span>
-              <span class="menu-arrow" aria-hidden="true">◀</span>
-            </button>
-            <button type="button" class="menu-btn" data-option="1">
-              <span class="menu-arrow" aria-hidden="true">▶</span>
-              <span>1 Player — Miksa</span>
-              <span class="menu-arrow" aria-hidden="true">◀</span>
-            </button>
-            <button type="button" class="menu-btn" data-option="2">
-              <span class="menu-arrow" aria-hidden="true">▶</span>
-              <span>1 Player — Marci</span>
-              <span class="menu-arrow" aria-hidden="true">◀</span>
-            </button>
-            <div class="menu-hint">Press A or Enter to Play</div>
+            <div id="title-menu-main" class="menu-view">
+              <button type="button" class="menu-btn active" data-option="0">
+                <span class="menu-arrow" aria-hidden="true">▶</span>
+                <span>2 Players</span>
+                <span class="menu-arrow" aria-hidden="true">◀</span>
+              </button>
+              <button type="button" class="menu-btn" data-option="1">
+                <span class="menu-arrow" aria-hidden="true">▶</span>
+                <span>1 Player — Miksa</span>
+                <span class="menu-arrow" aria-hidden="true">◀</span>
+              </button>
+              <button type="button" class="menu-btn" data-option="2">
+                <span class="menu-arrow" aria-hidden="true">▶</span>
+                <span>1 Player — Marci</span>
+                <span class="menu-arrow" aria-hidden="true">◀</span>
+              </button>
+              <button type="button" class="menu-btn" data-option="3">
+                <span class="menu-arrow" aria-hidden="true">▶</span>
+                <span>Options</span>
+                <span class="menu-arrow" aria-hidden="true">◀</span>
+              </button>
+              <div class="menu-hint">Press A or Enter</div>
+            </div>
+
+            <div id="title-menu-options" class="menu-view hidden">
+              <button type="button" class="menu-btn opt-btn active" data-opt="map">
+                <span class="menu-arrow" aria-hidden="true">▶</span>
+                <span id="opt-map-label">Map: Level 1 (3 Floors)</span>
+                <span class="menu-arrow" aria-hidden="true">◀</span>
+              </button>
+              <button type="button" class="menu-btn opt-btn" data-opt="math">
+                <span class="menu-arrow" aria-hidden="true">▶</span>
+                <span id="opt-math-label">Math: By Player</span>
+                <span class="menu-arrow" aria-hidden="true">◀</span>
+              </button>
+              <button type="button" class="menu-btn opt-btn" data-opt="toot">
+                <span class="menu-arrow" aria-hidden="true">▶</span>
+                <span id="opt-toot-label">Toot Gag: ON</span>
+                <span class="menu-arrow" aria-hidden="true">◀</span>
+              </button>
+              <button type="button" class="menu-btn opt-btn" data-opt="sound">
+                <span class="menu-arrow" aria-hidden="true">▶</span>
+                <span id="opt-sound-label">Sound: ON</span>
+                <span class="menu-arrow" aria-hidden="true">◀</span>
+              </button>
+              <button type="button" class="menu-btn opt-btn" data-opt="back">
+                <span class="menu-arrow" aria-hidden="true">▶</span>
+                <span>← Back</span>
+                <span class="menu-arrow" aria-hidden="true">◀</span>
+              </button>
+            </div>
           </div>
         </div>
 
@@ -130,6 +165,7 @@
       <div class="popover-section">
         <div class="popover-title">🎮 Xbox Controller</div>
         <div><b>D-Pad / Left Stick</b> Move</div>
+        <div><b>Down</b> Crouch / Enter Warp Pipe</div>
         <div><b>LT / RT</b> Sprint (Run Fast)</div>
         <div><b>A</b> Jump &amp; Double Jump (Miksa)</div>
         <div><b>X</b> Punch (Miksa) / Dash (Marci)</div>
@@ -139,6 +175,7 @@
       <div class="popover-section">
         <div class="popover-title">⌨️ Keyboard</div>
         <div><b>Arrows / WASD</b> Move</div>
+        <div><b>Down / S</b> Crouch / Enter Warp Pipe</div>
         <div><b>Shift</b> Sprint (Run Fast)</div>
         <div><b>Space / Z / K</b> Jump</div>
         <div><b>X / J</b> Punch (Miksa) / Dash (Marci)</div>
@@ -162,6 +199,7 @@
   <script src="js/input.js"></script>
   <script src="js/sprites.js"></script>
   <script src="js/level1.js"></script>
+  <script src="js/level1_v2.js"></script>
   <script src="js/game.js"></script>
 </body>
 </html>

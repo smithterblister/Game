@@ -11,6 +11,9 @@ window.InputManager = (function () {
     special: false,
     pause: false,
     confirm: false,
+    back: false,
+    up: false,
+    down: false,
     left: false,
     right: false
   };
@@ -28,6 +31,9 @@ window.InputManager = (function () {
     run: false,
     pausePressed: false,
     confirmPressed: false,
+    backPressed: false,
+    upPressed: false,
+    downPressed: false,
     leftPressed: false,
     rightPressed: false
   };
@@ -125,6 +131,7 @@ window.InputManager = (function () {
     const special = !!(keys['KeyC'] || keys['KeyL'] || btn(pad, 1));
     const pause = !!(keys['KeyP'] || keys['Escape'] || btn(pad, 9));
     const confirm = !!(keys['Enter'] || keys['Space'] || btn(pad, 0) || btn(pad, 9));
+    const back = !!(keys['Escape'] || keys['Backspace'] || btn(pad, 1));
 
     state = {
       left,
@@ -140,11 +147,14 @@ window.InputManager = (function () {
       run,
       pausePressed: pause && !prev.pause,
       confirmPressed: confirm && !prev.confirm,
+      backPressed: back && !prev.back,
+      upPressed: up && !prev.up,
+      downPressed: down && !prev.down,
       leftPressed: left && !prev.left,
       rightPressed: right && !prev.right
     };
 
-    prev = { jump, ability, special, pause, confirm, left, right };
+    prev = { jump, ability, special, pause, confirm, back, up, down, left, right };
     return state;
   }
 

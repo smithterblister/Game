@@ -252,6 +252,59 @@ window.SoundFX = (function () {
     flagpole() {
       const notes = [523, 659, 784, 1046, 784, 1046];
       notes.forEach((f, i) => tone(f, i === notes.length - 1 ? 0.35 : 0.1, 'square', 0.08, i * 0.1));
+    },
+    pipeWarp() {
+      tone(380, 0.08, 'square', 0.075, 0, 220);
+      tone(310, 0.08, 'square', 0.075, 0.09, 175);
+      tone(240, 0.11, 'square', 0.075, 0.18, 120);
+    },
+    megaFart() {
+      if (muted) return;
+      const c = ensureCtx();
+      if (!c) return;
+      const now = c.currentTime;
+      const dur = 0.55;
+
+      const osc = c.createOscillator();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(165, now);
+      osc.frequency.exponentialRampToValueAtTime(42, now + dur);
+
+      const lfo = c.createOscillator();
+      const lfoGain = c.createGain();
+      lfo.type = 'sine';
+      lfo.frequency.setValueAtTime(34, now);
+      lfoGain.gain.setValueAtTime(28, now);
+      lfo.connect(lfoGain);
+      lfoGain.connect(osc.frequency);
+
+      const filter = c.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(720, now);
+      filter.Q.setValueAtTime(4.0, now);
+
+      const gain = c.createGain();
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(0.14, now + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+
+      osc.connect(filter);
+      filter.connect(gain);
+      gain.connect(c.destination);
+
+      osc.start(now);
+      lfo.start(now);
+      osc.stop(now + dur + 0.03);
+      lfo.stop(now + dur + 0.03);
+
+      noiseBurst(0.28, 0.08, 0.03);
+    },
+    pizzaBoost() {
+      [440, 587, 740, 988, 1318].forEach((f, i) => tone(f, 0.11, 'triangle', 0.075, i * 0.055));
+    },
+    splash() {
+      noiseBurst(0.18, 0.11);
+      tone(280, 0.14, 'sine', 0.08, 0, 95);
     }
   };
 })();
