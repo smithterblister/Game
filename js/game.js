@@ -15,10 +15,11 @@
   let mode = 'title'; // 'title' | 'ready' | 'playing' | 'paused' | 'flagpole' | 'dying' | 'summary'
   let menuOption = 0; // 0 = 2P Alternating, 1 = 1P Miksa, 2 = 1P Marci, 3 = Options
   let titleSubmenu = 'main'; // 'main' | 'options'
-  let optCursor = 0; // 0 = Map, 1 = Math, 2 = Toot, 3 = Sound, 4 = Back
+  let optCursor = 0; // 0 = Map, 1 = Graphics, 2 = Math, 3 = Toot, 4 = Sound, 5 = Back
   const gameOptions = {
-    map: 'v2',        // 'v2' (3 Floors) | 'original'
-    mathMode: 'player' // 'player' (easier for Marci) | 'same'
+    map: 'v2',          // 'v2' (3 Floors) | 'original'
+    graphics: '16bit',  // '16bit' (16-Bit Plus) | 'original'
+    mathMode: 'player'  // 'player' (easier for Marci) | 'same'
   };
   window.GameOptions = gameOptions;
 
@@ -59,6 +60,7 @@
   const menuBtns = Array.from(document.querySelectorAll('#title-menu-main .menu-btn'));
   const optBtns = Array.from(document.querySelectorAll('#title-menu-options .menu-btn'));
   const optMapLabelEl = document.getElementById('opt-map-label');
+  const optGraphicsLabelEl = document.getElementById('opt-graphics-label');
   const optMathLabelEl = document.getElementById('opt-math-label');
   const optTootLabelEl = document.getElementById('opt-toot-label');
   const optSoundLabelEl = document.getElementById('opt-sound-label');
@@ -102,6 +104,11 @@
         ? 'Map: Original map'
         : 'Map: Level 1 (3 Floors)';
     }
+    if (optGraphicsLabelEl) {
+      optGraphicsLabelEl.textContent = gameOptions.graphics === 'original'
+        ? 'Graphics: Original'
+        : 'Graphics: 16-Bit Plus';
+    }
     if (optMathLabelEl) {
       optMathLabelEl.textContent = gameOptions.mathMode === 'same'
         ? 'Math: Same'
@@ -130,14 +137,16 @@
     if (idx === 0) {
       gameOptions.map = gameOptions.map === 'v2' ? 'original' : 'v2';
     } else if (idx === 1) {
-      gameOptions.mathMode = gameOptions.mathMode === 'player' ? 'same' : 'player';
+      gameOptions.graphics = gameOptions.graphics === '16bit' ? 'original' : '16bit';
     } else if (idx === 2) {
+      gameOptions.mathMode = gameOptions.mathMode === 'player' ? 'same' : 'player';
+    } else if (idx === 3) {
       if (btnToot) btnToot.click();
       else tootMode = !tootMode;
-    } else if (idx === 3) {
+    } else if (idx === 4) {
       if (btnMute) btnMute.click();
       else window.SoundFX.toggleMute();
-    } else if (idx === 4) {
+    } else if (idx === 5) {
       titleSubmenu = 'main';
     }
     syncTitleScreenUI();
@@ -2206,16 +2215,16 @@
         }
       } else {
         if (inp.upPressed || (inp.up && titleNavCooldown <= 0)) {
-          optCursor = (optCursor + 4) % 5;
+          optCursor = (optCursor + 5) % 6;
           titleNavCooldown = 0.18;
           window.SoundFX.coin();
         } else if (inp.downPressed || (inp.down && titleNavCooldown <= 0)) {
-          optCursor = (optCursor + 1) % 5;
+          optCursor = (optCursor + 1) % 6;
           titleNavCooldown = 0.18;
           window.SoundFX.coin();
         }
         if (inp.leftPressed || inp.rightPressed || inp.confirmPressed || inp.jumpPressed) {
-          if (optCursor < 4 || inp.confirmPressed || inp.jumpPressed) {
+          if (optCursor < 5 || inp.confirmPressed || inp.jumpPressed) {
             window.SoundFX.coin();
             activateOptionItem(optCursor);
           }

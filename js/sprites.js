@@ -1,9 +1,9 @@
 /**
- * Upgraded 16-bit SNES / GBA pixel-art renderer.
+ * Upgraded 16-bit SNES / GBA pixel-art renderer + live graphics-theme switchboard.
  * Every sprite and tile uses crisp integer pixels, dark-tinted outlines,
  * and 3-to-4-tone hue-shifted shading while keeping all hitboxes untouched.
  */
-window.Sprites = (function () {
+window.Sprites16Bit = (function () {
   const tileCache = new Map();
 
   // Crisp 5x7 pixel bitmap font (each row is 5 chars: '1' = lit, '.' = empty)
@@ -1377,5 +1377,37 @@ window.Sprites = (function () {
     drawFlagpoleAndCastle,
     drawPixelText,
     measurePixelText
+  };
+})();
+
+window.Sprites = (function () {
+  function activeTheme() {
+    if (
+      typeof window !== 'undefined' &&
+      window.GameOptions &&
+      window.GameOptions.graphics === 'original' &&
+      window.SpritesOriginal
+    ) {
+      return window.SpritesOriginal;
+    }
+    return window.Sprites16Bit;
+  }
+
+  return {
+    drawBackground() { return activeTheme().drawBackground.apply(null, arguments); },
+    drawTile() { return activeTheme().drawTile.apply(null, arguments); },
+    drawRoadworksSign() { return activeTheme().drawRoadworksSign.apply(null, arguments); },
+    drawPlayer() { return activeTheme().drawPlayer.apply(null, arguments); },
+    drawFartCloud() { return activeTheme().drawFartCloud.apply(null, arguments); },
+    drawWaterpoloBall() { return activeTheme().drawWaterpoloBall.apply(null, arguments); },
+    drawComicAnt() { return activeTheme().drawComicAnt.apply(null, arguments); },
+    drawEnemy() { return activeTheme().drawEnemy.apply(null, arguments); },
+    drawPickup() { return activeTheme().drawPickup.apply(null, arguments); },
+    drawPizzaSlice() { return activeTheme().drawPizzaSlice.apply(null, arguments); },
+    drawCoin() { return activeTheme().drawCoin.apply(null, arguments); },
+    drawCheckpoint() { return activeTheme().drawCheckpoint.apply(null, arguments); },
+    drawFlagpoleAndCastle() { return activeTheme().drawFlagpoleAndCastle.apply(null, arguments); },
+    drawPixelText() { return window.Sprites16Bit.drawPixelText.apply(null, arguments); },
+    measurePixelText() { return window.Sprites16Bit.measurePixelText.apply(null, arguments); }
   };
 })();

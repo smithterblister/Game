@@ -358,8 +358,8 @@ html, body {
 }
 
 .menu-btn.opt-btn {
-  font-size: clamp(9px, 1.12vw, 16px);
-  padding: 1.1% 4%;
+  font-size: clamp(8.5px, 1.02vw, 14.5px);
+  padding: 0.7% 3.5%;
 }
 
 .menu-btn .menu-arrow {
