@@ -7,7 +7,7 @@ window.InputManager = (function () {
   const keys = Object.create(null);
   let prev = {
     jump: false,
-    dash: false,
+    ability: false,
     special: false,
     pause: false,
     confirm: false,
@@ -21,8 +21,8 @@ window.InputManager = (function () {
     down: false,
     jump: false,
     jumpPressed: false,
-    dash: false,
-    dashPressed: false,
+    ability: false,
+    abilityPressed: false,
     special: false,
     specialPressed: false,
     run: false,
@@ -91,6 +91,11 @@ window.InputManager = (function () {
     return !!(pad && pad.buttons[idx] && pad.buttons[idx].pressed);
   }
 
+  function trigger(pad, idx) {
+    const b = pad && pad.buttons[idx];
+    return !!(b && (b.pressed || b.value > 0.25));
+  }
+
   function poll(activePlayerSlot = 0) {
     const pads = getConnectedGamepads();
     updateStatusBadge(pads, activePlayerSlot);
@@ -100,8 +105,8 @@ window.InputManager = (function () {
     const axisX = pad && pad.axes.length > 0 ? pad.axes[0] : 0;
     const axisY = pad && pad.axes.length > 1 ? pad.axes[1] : 0;
 
-    // Any gamepad button wakes up Web Audio
-    if (pad && pad.buttons.some((b) => b && b.pressed)) {
+    // Any gamepad button or trigger wakes up Web Audio
+    if (pad && pad.buttons.some((b) => b && (b.pressed || b.value > 0.25))) {
       window.SoundFX.unlock();
     }
 
@@ -110,13 +115,14 @@ window.InputManager = (function () {
     const up = !!(keys['ArrowUp'] || keys['KeyW'] || btn(pad, 12) || axisY < -0.45);
     const down = !!(keys['ArrowDown'] || keys['KeyS'] || btn(pad, 13) || axisY > 0.45);
 
-    // Jump: Space / Z / K / Xbox A(0) (keep W/Up separate so kids don't accidentally jump while pushing stick up-right!)
+    // Jump: Space / Z / K / Xbox A(0)
     const jump = !!(keys['Space'] || keys['KeyZ'] || keys['KeyK'] || btn(pad, 0));
-    // Dash (Bro B) + Hold to Run: Shift / X / J / Xbox X(2)
-    const dash = !!(keys['ShiftLeft'] || keys['ShiftRight'] || keys['KeyX'] || keys['KeyJ'] || btn(pad, 2));
+    // Sprint (Run fast) for both players: Shift / Xbox LT(6) / RT(7)
+    const run = !!(keys['ShiftLeft'] || keys['ShiftRight'] || trigger(pad, 6) || trigger(pad, 7));
+    // Bro Ability (Bro A Punch / Bro B Dash): X / J / Xbox X(2)
+    const ability = !!(keys['KeyX'] || keys['KeyJ'] || btn(pad, 2));
     // Special Power-Up (Waterpolo Ball / Comic Ant): C / L / Xbox B(1)
     const special = !!(keys['KeyC'] || keys['KeyL'] || btn(pad, 1));
-    const run = !!(dash || special);
     const pause = !!(keys['KeyP'] || keys['Escape'] || btn(pad, 9));
     const confirm = !!(keys['Enter'] || keys['Space'] || btn(pad, 0) || btn(pad, 9));
 
@@ -127,8 +133,8 @@ window.InputManager = (function () {
       down,
       jump,
       jumpPressed: jump && !prev.jump,
-      dash,
-      dashPressed: dash && !prev.dash,
+      ability,
+      abilityPressed: ability && !prev.ability,
       special,
       specialPressed: special && !prev.special,
       run,
@@ -138,7 +144,7 @@ window.InputManager = (function () {
       rightPressed: right && !prev.right
     };
 
-    prev = { jump, dash, special, pause, confirm, left, right };
+    prev = { jump, ability, special, pause, confirm, left, right };
     return state;
   }
 

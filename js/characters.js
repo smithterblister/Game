@@ -8,7 +8,7 @@ window.CHARACTERS = [
     slot: 0,
     name: 'BRO A',
     title: 'Splash Jumper',
-    baselineName: 'Double Jump',
+    baselineName: '2x Jump + Punch',
     powerupName: 'Waterpolo Ball',
     powerupKey: 'waterpolo',
     // 16-bit palette (swap colors anytime!)
@@ -35,6 +35,8 @@ window.CHARACTERS = [
       maxRunSpeed: 178,
       jumpVelocity: -322,
       doubleJumpVelocity: -292,
+      punchDuration: 0.20,
+      punchCooldown: 0.28,
       gravity: 900
     }
   },

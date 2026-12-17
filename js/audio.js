@@ -141,6 +141,15 @@ window.SoundFX = (function () {
       noiseBurst(0.11, 0.09);
       tone(520, 0.12, 'sawtooth', 0.06, 0, 210);
     },
+    punch(isBig = false) {
+      noiseBurst(isBig ? 0.09 : 0.06, isBig ? 0.11 : 0.07);
+      tone(isBig ? 220 : 300, isBig ? 0.11 : 0.08, 'triangle', isBig ? 0.11 : 0.08, 0, isBig ? 90 : 140);
+    },
+    wallCrack() {
+      noiseBurst(0.11, 0.12);
+      tone(175, 0.10, 'square', 0.085, 0, 75);
+      tone(120, 0.12, 'triangle', 0.09, 0.03, 55);
+    },
     ledgeGrab() {
       tone(260, 0.06, 'triangle', 0.075, 0, 390);
       tone(420, 0.08, 'square', 0.055, 0.055, 580);

@@ -187,6 +187,10 @@
       dashTimer: 0,
       dashCooldown: 0,
       airDashAvailable: true,
+      punchTimer: 0,
+      punchDuration: 0.20,
+      punchCooldown: 0,
+      punchHitDone: false,
       climbState: null,
       climbCooldown: 0,
       fireCooldown: 0,
@@ -235,7 +239,7 @@
 
   // --- Helpers ---
   function isSolidTile(ch) {
-    return ch === 'G' || ch === 'D' || ch === 'B' || ch === 'C' ||
+    return ch === 'G' || ch === 'D' || ch === 'B' || ch === 'C' || ch === 'c' ||
       ch === '?' || ch === 'P' || ch === 'S' || ch === 'U' ||
       ch === 'H' || ch === '[' || ch === ']' || ch === 'L' || ch === 'R';
   }
@@ -375,7 +379,7 @@
         vy: -150,
         alive: true
       });
-    } else if (ch === 'B' || ch === 'C') {
+    } else if (ch === 'B' || ch === 'C' || ch === 'c') {
       if (player.power >= 1) {
         setTileAt(c, r, '.');
         window.SoundFX.blockBreak();
@@ -398,6 +402,85 @@
     spawnParticles(c * TILE + 8, r * TILE + 8, '#ffe066', 5, 95);
     addPopup(c * TILE + 8, r * TILE - 6, 'SMASH!', '#ffe033', true);
     currentRecord().score += 100;
+  }
+
+  function resolveBroAPunchHit() {
+    const dir = player.facing;
+    const footRow = Math.floor((player.y + player.h - 2) / TILE);
+    const upperRow = footRow - 1;
+    const probeRows = [footRow, upperRow];
+
+    const colNear = dir > 0
+      ? Math.floor((player.x + player.w + 2) / TILE)
+      : Math.floor((player.x - 2) / TILE);
+    const colFar = dir > 0
+      ? Math.floor((player.x + player.w + 10) / TILE)
+      : Math.floor((player.x - 10) / TILE);
+
+    function findCrackedRows(col) {
+      return probeRows.filter((r) => {
+        const ch = tileAt(col, r);
+        return ch === 'C' || ch === 'c';
+      });
+    }
+
+    let targetCol = colNear;
+    let targetRows = findCrackedRows(colNear);
+    if (targetRows.length === 0) {
+      const blockedNear = probeRows.some((r) => isSolidTile(tileAt(colNear, r)));
+      if (!blockedNear) {
+        targetCol = colFar;
+        targetRows = findCrackedRows(colFar);
+      }
+    }
+
+    if (targetRows.length === 0) {
+      if (player.power >= 1) {
+        const tipX = dir > 0 ? player.x + player.w + 10 : player.x - 10;
+        spawnParticles(tipX, player.y + player.h * 0.45, '#ffe066', 3, 45);
+      }
+      return;
+    }
+
+    const topTargetRow = Math.min(...targetRows);
+    if (player.power >= 1) {
+      for (const r of targetRows) {
+        setTileAt(targetCol, r, '.');
+        spawnParticles(targetCol * TILE + 8, r * TILE + 8, '#a3adc7', 12, 130);
+        spawnParticles(targetCol * TILE + 8, r * TILE + 8, '#ffe066', 5, 95);
+        currentRecord().score += 100;
+      }
+      window.SoundFX.blockBreak();
+      screenShake = 0.14;
+      addPopup(targetCol * TILE + 8, topTargetRow * TILE - 4, 'SMASH!', '#ffe033', true);
+    } else {
+      const destroyedRows = [];
+      const crackedRows = [];
+      for (const r of targetRows) {
+        const ch = tileAt(targetCol, r);
+        if (ch === 'C') {
+          setTileAt(targetCol, r, 'c');
+          bumpedTiles.set(`${targetCol},${r}`, -3);
+          spawnParticles(targetCol * TILE + 8, r * TILE + 8, '#a3adc7', 5, 65);
+          crackedRows.push(r);
+        } else if (ch === 'c') {
+          setTileAt(targetCol, r, '.');
+          spawnParticles(targetCol * TILE + 8, r * TILE + 8, '#a3adc7', 12, 130);
+          spawnParticles(targetCol * TILE + 8, r * TILE + 8, '#ffe066', 5, 95);
+          currentRecord().score += 100;
+          destroyedRows.push(r);
+        }
+      }
+      if (destroyedRows.length > 0) {
+        window.SoundFX.blockBreak();
+        screenShake = 0.12;
+        addPopup(targetCol * TILE + 8, Math.min(...destroyedRows) * TILE - 4, 'SMASH!', '#ffe033', true);
+      } else if (crackedRows.length > 0) {
+        window.SoundFX.wallCrack();
+        screenShake = 0.08;
+        addPopup(targetCol * TILE + 8, Math.min(...crackedRows) * TILE - 4, 'CRACK!', '#ffe066', true, '#5a6278');
+      }
+    }
   }
 
   // --- Player Abilities ---
@@ -444,6 +527,8 @@
   function hurtPlayer() {
     if (player.invulnTimer > 0 || player.starTimer > 0 || player.dashTimer > 0) return;
     player.climbState = null;
+    player.punchTimer = 0;
+    player.punchHitDone = false;
     if (player.power >= 1) {
       setPlayerPower(player.power - 1);
       player.invulnTimer = 1.6;
@@ -462,6 +547,8 @@
     mode = 'dying';
     stateTimer = 1.25;
     player.climbState = null;
+    player.punchTimer = 0;
+    player.punchHitDone = false;
     player.vy = -270;
     player.vx = 0;
     window.SoundFX.stopMusic();
@@ -603,6 +690,7 @@
     if (player.invulnTimer > 0) player.invulnTimer = Math.max(0, player.invulnTimer - dt);
     if (player.doubleJumpSpin > 0) player.doubleJumpSpin = Math.max(0, player.doubleJumpSpin - dt);
     if (player.dashCooldown > 0) player.dashCooldown = Math.max(0, player.dashCooldown - dt);
+    if (player.punchCooldown > 0) player.punchCooldown = Math.max(0, player.punchCooldown - dt);
     if (player.climbCooldown > 0) player.climbCooldown = Math.max(0, player.climbCooldown - dt);
     if (player.fireCooldown > 0) player.fireCooldown = Math.max(0, player.fireCooldown - dt);
     if (player.starTimer > 0) {
@@ -660,13 +748,22 @@
       player.coyoteTimer = Math.max(0, player.coyoteTimer - dt);
     }
 
-    // Horizontal movement (unless currently in Bro B's dash burst)
+    // Horizontal movement (unless currently in Bro B's dash burst or Bro A's planted punch)
     if (player.dashTimer > 0) {
       player.dashTimer = Math.max(0, player.dashTimer - dt);
       player.vx = player.facing * stats.dashSpeed;
       player.vy = 0; // Crisp horizontal air/ground dash!
       if (Math.random() < 0.7) {
         spawnParticles(player.x + (player.facing > 0 ? 0 : player.w), player.y + player.h / 2, '#ffe066', 1, 35);
+      }
+    } else if (player.punchTimer > 0) {
+      player.punchTimer = Math.max(0, player.punchTimer - dt);
+      player.vx = 0;
+      player.vy = Math.min(520, player.vy + stats.gravity * dt);
+      const punchU = 1 - player.punchTimer / (player.punchDuration || 0.20);
+      if (punchU >= 0.22 && !player.punchHitDone) {
+        player.punchHitDone = true;
+        resolveBroAPunchHit();
       }
     } else {
       const maxSpd = inp.run ? stats.maxRunSpeed : stats.maxWalkSpeed;
@@ -689,7 +786,7 @@
     }
 
     // Jump & Bro A's Double Jump!
-    if (player.jumpBuffer > 0 && player.coyoteTimer > 0) {
+    if (player.punchTimer <= 0 && player.jumpBuffer > 0 && player.coyoteTimer > 0) {
       player.vy = stats.jumpVelocity;
       player.onGround = false;
       player.coyoteTimer = 0;
@@ -717,16 +814,30 @@
       player.vy += stats.gravity * 1.15 * dt;
     }
 
-    // Dash button (Xbox X / Keyboard Shift, X, J): Bro B Forward Dash only
-    if (inp.dashPressed && charCfg.id === 'broB') {
-      const canDash = player.dashCooldown <= 0 && (player.onGround || player.airDashAvailable);
-      if (canDash) {
-        player.dashTimer = stats.dashDuration;
-        player.dashCooldown = stats.dashCooldown;
-        if (!player.onGround) player.airDashAvailable = false;
-        window.SoundFX.dash();
-        spawnParticles(player.x + player.w / 2, player.y + player.h / 2, '#7bf088', 7, 90);
-        spawnFartGag('dash');
+    // Ability button (Xbox X / Keyboard X, J): Bro A Ground Punch / Bro B Forward Dash
+    if (inp.abilityPressed) {
+      if (charCfg.id === 'broB') {
+        const canDash = player.dashCooldown <= 0 && (player.onGround || player.airDashAvailable);
+        if (canDash) {
+          player.dashTimer = stats.dashDuration;
+          player.dashCooldown = stats.dashCooldown;
+          if (!player.onGround) player.airDashAvailable = false;
+          window.SoundFX.dash();
+          spawnParticles(player.x + player.w / 2, player.y + player.h / 2, '#7bf088', 7, 90);
+          spawnFartGag('dash');
+        }
+      } else if (
+        charCfg.id === 'broA' &&
+        player.onGround &&
+        player.punchTimer <= 0 &&
+        player.punchCooldown <= 0
+      ) {
+        player.punchDuration = stats.punchDuration || 0.20;
+        player.punchTimer = player.punchDuration;
+        player.punchCooldown = stats.punchCooldown || 0.28;
+        player.punchHitDone = false;
+        player.vx = 0;
+        window.SoundFX.punch(player.power >= 1);
       }
     }
 
@@ -831,7 +942,7 @@
       const rightCol = Math.floor((player.x + player.w) / TILE);
       for (let r = topRow; r <= botRow; r++) {
         const ch = tileAt(rightCol, r);
-        if (ch === 'C' && player.dashTimer > 0) {
+        if ((ch === 'C' || ch === 'c') && player.dashTimer > 0) {
           smashCrackedBlock(rightCol, r);
           continue;
         }
@@ -846,7 +957,7 @@
       const leftCol = Math.floor(player.x / TILE);
       for (let r = topRow; r <= botRow; r++) {
         const ch = tileAt(leftCol, r);
-        if (ch === 'C' && player.dashTimer > 0) {
+        if ((ch === 'C' || ch === 'c') && player.dashTimer > 0) {
           smashCrackedBlock(leftCol, r);
           continue;
         }
@@ -1399,8 +1510,8 @@
     }
 
     // Show both brothers standing proudly on the title screen!
-    const demoA = { x: Math.round(viewW / 2 - 136), y: VIEW_H - 58, w: 13, h: 26, vx: 0, vy: 0, facing: 1, onGround: true, power: 2, invulnTimer: 0, starTimer: 0, dashTimer: 0, doubleJumpSpin: 0 };
-    const demoB = { x: Math.round(viewW / 2 + 123), y: VIEW_H - 58, w: 13, h: 26, vx: 0, vy: 0, facing: -1, onGround: true, power: 2, invulnTimer: 0, starTimer: 0, dashTimer: 0, doubleJumpSpin: 0 };
+    const demoA = { x: Math.round(viewW / 2 - 136), y: VIEW_H - 58, w: 13, h: 26, vx: 0, vy: 0, facing: 1, onGround: true, power: 2, invulnTimer: 0, starTimer: 0, dashTimer: 0, punchTimer: 0, doubleJumpSpin: 0 };
+    const demoB = { x: Math.round(viewW / 2 + 123), y: VIEW_H - 58, w: 13, h: 26, vx: 0, vy: 0, facing: -1, onGround: true, power: 2, invulnTimer: 0, starTimer: 0, dashTimer: 0, punchTimer: 0, doubleJumpSpin: 0 };
     window.Sprites.drawPlayer(ctx, demoA, window.CHARACTERS[0], globalTime);
     window.Sprites.drawPlayer(ctx, demoB, window.CHARACTERS[1], globalTime);
 
@@ -1428,7 +1539,7 @@
     // Menu options (centered)
     const options = [
       '2 PLAYERS — CLASSIC ALTERNATING TURNS',
-      '1 PLAYER  — BRO A (Double Jump + Waterpolo)',
+      '1 PLAYER  — BRO A (2x Jump + Punch + Waterpolo)',
       '1 PLAYER  — BRO B (Dash + Climb + Comic Ant)'
     ];
     const menuW = Math.min(284, viewW - 20);
@@ -1478,7 +1589,7 @@
     const preview = {
       x: viewW / 2 - 7, y: 112, w: 13, h: 26,
       vx: 0, vy: 0, facing: 1, onGround: true,
-      power: rec.power, invulnTimer: 0, starTimer: 0, dashTimer: 0, doubleJumpSpin: 0
+      power: rec.power, invulnTimer: 0, starTimer: 0, dashTimer: 0, punchTimer: 0, doubleJumpSpin: 0
     };
     window.Sprites.drawPlayer(ctx, preview, cfg, globalTime);
 

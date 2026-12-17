@@ -131,6 +131,22 @@ window.Sprites = (function () {
       px(ctx, x + 6, ty + 5, 4, 2, '#262936');
       px(ctx, x + 9, ty + 7, 2, 5, '#262936');
       px(ctx, x + 5, ty + 10, 4, 2, '#ffe066'); // subtle gold glint inside
+    } else if (type === 'c') {
+      // Heavily cracked stone block (1 punch away from shattering!)
+      px(ctx, x, ty, 16, 16, '#383d4d');
+      px(ctx, x + 1, ty + 1, 14, 14, '#666f87');
+      px(ctx, x + 1, ty + 1, 14, 2, '#8b95b0');
+      // Deep jagged fracture web
+      px(ctx, x + 3, ty + 1, 3, 5, '#191b24');
+      px(ctx, x + 5, ty + 5, 6, 3, '#191b24');
+      px(ctx, x + 9, ty + 7, 3, 7, '#191b24');
+      px(ctx, x + 2, ty + 9, 5, 2, '#191b24');
+      px(ctx, x + 11, ty + 3, 3, 3, '#191b24');
+      // Bright amber/gold stress glow inside cracks
+      px(ctx, x + 4, ty + 3, 1, 3, '#ffe066');
+      px(ctx, x + 6, ty + 6, 4, 1, '#ff9f1c');
+      px(ctx, x + 10, ty + 9, 1, 4, '#ffe066');
+      px(ctx, x + 4, ty + 10, 3, 1, '#ffe066');
     } else if (type === '?' || type === 'P' || type === 'S') {
       // Animated golden ? block
       const shimmer = Math.floor(time * 6) % 4;
@@ -296,20 +312,24 @@ window.Sprites = (function () {
     ctx.translate(cx, bottomY);
     if (p.facing < 0) ctx.scale(-1, 1);
 
-    // Subtle double-jump spin / dash lean / ledge climb lean
+    // Subtle double-jump spin / dash lean / punch lean / ledge climb lean
     const isClimbing = !!p.climbState;
     const climbT = isClimbing ? p.climbState.progress : 0;
+    const isPunching = p.punchTimer > 0;
+    const punchU = isPunching ? Math.max(0, Math.min(1, 1 - p.punchTimer / (p.punchDuration || 0.20))) : 0;
     if (isClimbing) {
       ctx.rotate(climbT < 0.5 ? -0.10 : 0.22);
     } else if (p.dashTimer > 0) {
       ctx.rotate(0.14);
+    } else if (isPunching) {
+      ctx.rotate(punchU < 0.22 ? -0.10 : 0.14);
     } else if (p.doubleJumpSpin > 0) {
       ctx.translate(0, -p.h / 2);
       ctx.rotate((1 - p.doubleJumpSpin / 0.25) * Math.PI * 2);
       ctx.translate(0, p.h / 2);
     }
 
-    const walkFrame = !isClimbing && p.onGround && Math.abs(p.vx) > 12 ? Math.floor(time * 12) % 3 : 0;
+    const walkFrame = !isClimbing && !isPunching && p.onGround && Math.abs(p.vx) > 12 ? Math.floor(time * 12) % 3 : 0;
     const hScale = isBig ? 1 : 0; // +6px height when Super/Powered
 
     // Fluttering superhero cape for Bro B when Comic Ant Hero powered!
@@ -319,7 +339,7 @@ window.Sprites = (function () {
       px(ctx, -10, -16 - hScale * 5 + wave * 0.5, 4, 8 + hScale * 2, '#ff595e');
     }
 
-    // Boots (animated walk, jump, or climb)
+    // Boots (animated walk, jump, punch stance, or climb)
     if (isClimbing && climbT < 0.5) {
       // Legs bent/kicking dynamically while pulling up
       const kick = Math.floor(climbT * 10) % 2 === 0 ? 0 : 1;
@@ -328,6 +348,10 @@ window.Sprites = (function () {
     } else if (isClimbing) {
       // Feet tuck forward onto platform rim during vault
       px(ctx, -3, -5, 5, 4, pal.shoes);
+      px(ctx, 2, -4, 5, 4, pal.shoes);
+    } else if (isPunching) {
+      // Sturdy planted wide stance for ground punch
+      px(ctx, -7, -4, 5, 4, pal.shoes);
       px(ctx, 2, -4, 5, 4, pal.shoes);
     } else {
       const legL = !p.onGround ? -2 : (walkFrame === 1 ? -2 : walkFrame === 2 ? 2 : 0);
@@ -347,7 +371,7 @@ window.Sprites = (function () {
     px(ctx, -4, -4 - bodyH + 2, 2, 2, accent);
     px(ctx, 2, -4 - bodyH + 2, 2, 2, accent);
 
-    // Hands (climb grip/push, raised jump, or walk)
+    // Hands (climb grip/push, cartoon punch, raised jump, or walk)
     if (isClimbing && climbT < 0.5) {
       const gripY = -18 - hScale * 5;
       px(ctx, 6, gripY, 3, 3, pal.skin);
@@ -360,6 +384,45 @@ window.Sprites = (function () {
       const pushY = -6 - hScale * 2;
       px(ctx, 4, pushY, 3, 3, pal.skin);
       px(ctx, -7, pushY, 3, 3, pal.skin);
+    } else if (isPunching) {
+      // Back arm pulled back for leverage
+      px(ctx, -9, -9 - hScale * 3, 3, 3, pal.skin);
+      if (punchU < 0.22) {
+        // Brief wind-up fist coiled near chest
+        px(ctx, 2, -10 - hScale * 4, 4, 4, '#1a1a24');
+        px(ctx, 3, -9 - hScale * 4, 2, 2, pal.skin);
+      } else {
+        const ext = punchU < 0.72 ? 1 : 0.65;
+        const armY = -11 - hScale * 4;
+        if (isBig) {
+          const fistX = Math.round(9 + ext * 3);
+          px(ctx, 4, armY + 1, fistX - 4, 4, shirt);
+          // Bigger cartoon fist when Mushroom-powered
+          px(ctx, fistX, armY - 1, 8, 7, '#1a1a24');
+          px(ctx, fistX + 1, armY, 6, 5, pal.skin);
+          px(ctx, fistX + 5, armY, 2, 2, '#fff5d6');
+          // Glowing golden/white comic impact flash ahead of knuckles
+          if (punchU <= 0.72) {
+            const fx = fistX + 9;
+            px(ctx, fx, armY - 2, 3, 9, '#ffe033');
+            px(ctx, fx - 2, armY + 1, 7, 3, '#ffe033');
+            px(ctx, fx, armY + 1, 3, 3, '#ffffff');
+            px(ctx, fx + 4, armY - 3, 2, 2, '#ffffff');
+            px(ctx, fx + 4, armY + 6, 2, 2, '#ffffff');
+          }
+        } else {
+          const fistX = Math.round(8 + ext * 2);
+          px(ctx, 4, armY + 1, fistX - 4, 3, shirt);
+          // Crisp small cartoon fist
+          px(ctx, fistX, armY, 6, 5, '#1a1a24');
+          px(ctx, fistX + 1, armY + 1, 4, 3, pal.skin);
+          px(ctx, fistX + 4, armY + 1, 1, 2, '#fff5d6');
+          if (punchU <= 0.72) {
+            px(ctx, fistX + 7, armY + 1, 2, 1, '#ffffff');
+            px(ctx, fistX + 7, armY + 3, 2, 1, '#ffffff');
+          }
+        }
+      }
     } else {
       const armY = !p.onGround ? -14 - hScale * 4 : -8 - hScale * 3;
       px(ctx, 6, armY, 3, 3, pal.skin);
