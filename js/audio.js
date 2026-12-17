@@ -310,6 +310,10 @@ window.SoundFX = (function () {
       const f = 420 + (digit % 10) * 48;
       tone(f, 0.065, 'square', 0.07, 0, f * 1.15);
     },
+    mathReset() {
+      tone(520, 0.06, 'square', 0.07, 0, 240);
+      tone(320, 0.08, 'triangle', 0.07, 0.055, 180);
+    },
     puzzleSolved() {
       [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, 0.14, 'square', 0.085, i * 0.075));
       tone(1568, 0.28, 'triangle', 0.08, 0.38);

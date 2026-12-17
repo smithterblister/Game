@@ -356,6 +356,7 @@ window.LEVEL_1_V2 = (function () {
         signCol: 29,
         signRow: 14,
         blockCols: [34, 36, 38, 40],
+        resetCol: 42,
         blockRow: 11,
         revealTiles: [
           { col: 17, row: 14, tile: '=' },

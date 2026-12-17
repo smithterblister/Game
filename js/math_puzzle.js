@@ -68,6 +68,7 @@
   function create(cfg, ctxApi) {
     const eq = generateEquation(ctxApi.charCfg, ctxApi.gameOptions);
     const blockCols = cfg.blockCols.slice();
+    const resetCol = typeof cfg.resetCol === 'number' ? cfg.resetCol : null;
     const digits = blockCols.map(() => 0);
     const revealTiles = (cfg.revealTiles || []).map((rt) => ({
       col: rt.col,
@@ -78,6 +79,9 @@
     // Register solid bumpable digit blocks ('M') in the level grid
     for (const col of blockCols) {
       ctxApi.setTileAt(col, cfg.blockRow, 'M');
+    }
+    if (resetCol !== null) {
+      ctxApi.setTileAt(resetCol, cfg.blockRow, 'M');
     }
 
     const fireworks = [];
@@ -122,6 +126,24 @@
 
       tryBumpBlock(c, r) {
         if (r !== cfg.blockRow) return false;
+
+        if (resetCol !== null && c === resetCol) {
+          if (instance.solved) {
+            ctxApi.sound?.bump?.();
+            return true;
+          }
+          for (let i = 0; i < digits.length; i++) {
+            if (digits[i] !== 0) {
+              ctxApi.spawnParticles?.(blockCols[i] * TILE + 8, cfg.blockRow * TILE + 4, '#f87171', 4, 50);
+            }
+            digits[i] = 0;
+          }
+          ctxApi.sound?.mathReset?.();
+          ctxApi.spawnParticles?.(resetCol * TILE + 8, cfg.blockRow * TILE + 4, '#fca5a5', 6, 55);
+          ctxApi.addPopup?.(resetCol * TILE + 8, cfg.blockRow * TILE - 8, 'RESET!', '#fca5a5');
+          return true;
+        }
+
         const idx = blockCols.indexOf(c);
         if (idx === -1) return false;
 
@@ -319,6 +341,56 @@
             ctx.textBaseline = 'middle';
             ctx.fillStyle = instance.solved ? '#422006' : '#ffffff';
             ctx.fillText(String(digits[i]), x + TILE / 2, y + TILE / 2 + 1);
+            ctx.restore();
+          }
+        }
+
+        // 2b. Draw Crimson-Red Reset Box ('R') if configured
+        if (resetCol !== null) {
+          const bumpY = bumpedTiles ? (bumpedTiles.get(`${resetCol},${cfg.blockRow}`) || 0) : 0;
+          const x = Math.round(resetCol * TILE);
+          const y = Math.round(cfg.blockRow * TILE + bumpY);
+
+          if (instance.solved) {
+            ctx.fillStyle = '#a16207';
+            ctx.fillRect(x, y, TILE, TILE);
+            ctx.fillStyle = '#ca8a04';
+            ctx.fillRect(x + 1, y + 1, TILE - 2, TILE - 2);
+            ctx.fillStyle = '#eab308';
+            ctx.fillRect(x + 1, y + 1, TILE - 2, 2);
+            ctx.fillRect(x + 1, y + 1, 2, TILE - 2);
+          } else {
+            ctx.fillStyle = '#7f1d1d';
+            ctx.fillRect(x, y, TILE, TILE);
+            ctx.fillStyle = '#dc2626';
+            ctx.fillRect(x + 1, y + 1, TILE - 2, TILE - 2);
+            ctx.fillStyle = '#f87171';
+            ctx.fillRect(x + 1, y + 1, TILE - 2, 2);
+            ctx.fillRect(x + 1, y + 1, 2, TILE - 2);
+          }
+
+          // Corner rivets
+          ctx.fillStyle = instance.solved ? '#713f12' : '#450a0a';
+          ctx.fillRect(x + 2, y + 2, 1, 1);
+          ctx.fillRect(x + TILE - 3, y + 2, 1, 1);
+          ctx.fillRect(x + 2, y + TILE - 3, 1, 1);
+          ctx.fillRect(x + TILE - 3, y + TILE - 3, 1, 1);
+
+          if (spr && spr.drawPixelText) {
+            spr.drawPixelText(ctx, 'R', x + 8, y + 8, {
+              align: 'center',
+              baseline: 'middle',
+              scale: 1,
+              color: instance.solved ? '#713f12' : '#ffffff',
+              shadow: instance.solved ? '#fef08a' : '#450a0a'
+            });
+          } else {
+            ctx.save();
+            ctx.font = 'bold 10px monospace';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillStyle = instance.solved ? '#713f12' : '#ffffff';
+            ctx.fillText('R', x + TILE / 2, y + TILE / 2 + 1);
             ctx.restore();
           }
         }
