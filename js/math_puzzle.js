@@ -229,9 +229,12 @@
         // 1. Draw Ledge Equation Sign at (signCol, signRow)
         const sx = Math.round(cfg.signCol * TILE);
         const sy = Math.round(cfg.signRow * TILE);
-        const boardW = 66;
+        const label = instance.solved ? `${eq.text} = ${eq.answer}` : `${eq.text} = ?`;
+        const spr = (typeof window !== 'undefined' && window.Sprites) ? window.Sprites : null;
+        const textW = (spr && spr.measurePixelText) ? spr.measurePixelText(label, 1) : label.length * 6;
+        const boardW = Math.max(68, textW + 12);
         const boardH = 22;
-        const bx = sx - 18;
+        const bx = Math.round(sx + 8 - boardW / 2);
         const by = sy - 16;
 
         // Wooden post anchored onto row (signRow + 1)
@@ -249,15 +252,24 @@
         ctx.lineWidth = 1;
         ctx.strokeRect(bx + 2.5, by + 2.5, boardW - 5, boardH - 5);
 
-        // Equation text
-        ctx.save();
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.font = 'bold 9px monospace';
-        ctx.fillStyle = instance.solved ? '#15803d' : '#f8fafc';
-        const label = instance.solved ? `${eq.text} = ${eq.answer}` : `${eq.text} = ?`;
-        ctx.fillText(label, bx + boardW / 2, by + boardH / 2 + 0.5);
-        ctx.restore();
+        // Crisp 16-bit Pixel Equation Text
+        if (spr && spr.drawPixelText) {
+          spr.drawPixelText(ctx, label, bx + Math.round(boardW / 2), by + Math.round(boardH / 2), {
+            align: 'center',
+            baseline: 'middle',
+            scale: 1,
+            color: instance.solved ? '#15803d' : '#f8fafc',
+            shadow: instance.solved ? '#fde68a' : '#0f172a'
+          });
+        } else {
+          ctx.save();
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.font = 'bold 9px monospace';
+          ctx.fillStyle = instance.solved ? '#15803d' : '#f8fafc';
+          ctx.fillText(label, bx + boardW / 2, by + boardH / 2 + 0.5);
+          ctx.restore();
+        }
 
         // 2. Draw 4 Bumpable Digit Blocks
         for (let i = 0; i < blockCols.length; i++) {
@@ -291,14 +303,24 @@
           ctx.fillRect(x + 2, y + TILE - 3, 1, 1);
           ctx.fillRect(x + TILE - 3, y + TILE - 3, 1, 1);
 
-          // Centered digit
-          ctx.save();
-          ctx.font = 'bold 10px monospace';
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'middle';
-          ctx.fillStyle = instance.solved ? '#422006' : '#ffffff';
-          ctx.fillText(String(digits[i]), x + TILE / 2, y + TILE / 2 + 1);
-          ctx.restore();
+          // Crisp centered pixel digit
+          if (spr && spr.drawPixelText) {
+            spr.drawPixelText(ctx, String(digits[i]), x + 8, y + 8, {
+              align: 'center',
+              baseline: 'middle',
+              scale: 1,
+              color: instance.solved ? '#422006' : '#ffffff',
+              shadow: instance.solved ? '#fef08a' : '#172554'
+            });
+          } else {
+            ctx.save();
+            ctx.font = 'bold 10px monospace';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillStyle = instance.solved ? '#422006' : '#ffffff';
+            ctx.fillText(String(digits[i]), x + TILE / 2, y + TILE / 2 + 1);
+            ctx.restore();
+          }
         }
 
         // 3. Draw Golden Shimmer on Revealed Secret Bridge Tiles
