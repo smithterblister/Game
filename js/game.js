@@ -1273,7 +1273,8 @@
     // Check Mid-Level Checkpoint
     if (!rec.checkpointReached) {
       const cpX = level.checkpoint.col * TILE;
-      if (player.x + player.w >= cpX) {
+      const cpY = (level.checkpoint.row + 1) * TILE;
+      if (player.x + player.w >= cpX && Math.abs((player.y + player.h) - cpY) <= 96) {
         rec.checkpointReached = true;
         window.SoundFX.checkpoint();
         addPopup(cpX + 8, level.checkpoint.row * TILE - 34, 'CHECKPOINT!', '#7bf075', true);
@@ -1283,7 +1284,8 @@
 
     // Check Finish Flagpole!
     const poleX = level.flagpoleCol * TILE;
-    if (player.x + player.w >= poleX - 2) {
+    const poleBaseY = level.groundRow * TILE;
+    if (player.x + player.w >= poleX - 2 && Math.abs((player.y + player.h) - poleBaseY) <= 160) {
       mode = 'flagpole';
       stateTimer = 0;
       player.x = poleX - player.w + 2;
