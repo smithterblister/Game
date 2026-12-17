@@ -7,7 +7,8 @@ window.InputManager = (function () {
   const keys = Object.create(null);
   let prev = {
     jump: false,
-    action: false,
+    dash: false,
+    special: false,
     pause: false,
     confirm: false,
     left: false,
@@ -20,8 +21,11 @@ window.InputManager = (function () {
     down: false,
     jump: false,
     jumpPressed: false,
-    action: false,
-    actionPressed: false,
+    dash: false,
+    dashPressed: false,
+    special: false,
+    specialPressed: false,
+    run: false,
     pausePressed: false,
     confirmPressed: false,
     leftPressed: false,
@@ -106,10 +110,13 @@ window.InputManager = (function () {
     const up = !!(keys['ArrowUp'] || keys['KeyW'] || btn(pad, 12) || axisY < -0.45);
     const down = !!(keys['ArrowDown'] || keys['KeyS'] || btn(pad, 13) || axisY > 0.45);
 
-    // Jump: Space / Z / Up-W? (keep W/Up optional or dedicated? Let's keep Space/Z/A button so kids don't accidentally jump while pushing stick up-right!)
+    // Jump: Space / Z / K / Xbox A(0) (keep W/Up separate so kids don't accidentally jump while pushing stick up-right!)
     const jump = !!(keys['Space'] || keys['KeyZ'] || keys['KeyK'] || btn(pad, 0));
-    // Action (Run + Dash for Bro B + Signature Power-Up): Shift / X / J / Xbox X(2) / B(1) / Y(3)
-    const action = !!(keys['ShiftLeft'] || keys['ShiftRight'] || keys['KeyX'] || keys['KeyJ'] || btn(pad, 1) || btn(pad, 2) || btn(pad, 3));
+    // Dash (Bro B) + Hold to Run: Shift / X / J / Xbox X(2)
+    const dash = !!(keys['ShiftLeft'] || keys['ShiftRight'] || keys['KeyX'] || keys['KeyJ'] || btn(pad, 2));
+    // Special Power-Up (Waterpolo Ball / Comic Ant): C / L / Xbox B(1)
+    const special = !!(keys['KeyC'] || keys['KeyL'] || btn(pad, 1));
+    const run = !!(dash || special);
     const pause = !!(keys['KeyP'] || keys['Escape'] || btn(pad, 9));
     const confirm = !!(keys['Enter'] || keys['Space'] || btn(pad, 0) || btn(pad, 9));
 
@@ -120,15 +127,18 @@ window.InputManager = (function () {
       down,
       jump,
       jumpPressed: jump && !prev.jump,
-      action,
-      actionPressed: action && !prev.action,
+      dash,
+      dashPressed: dash && !prev.dash,
+      special,
+      specialPressed: special && !prev.special,
+      run,
       pausePressed: pause && !prev.pause,
       confirmPressed: confirm && !prev.confirm,
       leftPressed: left && !prev.left,
       rightPressed: right && !prev.right
     };
 
-    prev = { jump, action, pause, confirm, left, right };
+    prev = { jump, dash, special, pause, confirm, left, right };
     return state;
   }
 

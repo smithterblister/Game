@@ -669,7 +669,7 @@
         spawnParticles(player.x + (player.facing > 0 ? 0 : player.w), player.y + player.h / 2, '#ffe066', 1, 35);
       }
     } else {
-      const maxSpd = inp.action ? stats.maxRunSpeed : stats.maxWalkSpeed;
+      const maxSpd = inp.run ? stats.maxRunSpeed : stats.maxWalkSpeed;
       const accel = player.onGround ? 980 : 640;
       const decel = player.onGround ? 860 : 240;
 
@@ -717,24 +717,22 @@
       player.vy += stats.gravity * 1.15 * dt;
     }
 
-    // Action button: Bro B Forward Dash + Signature Power-Ups!
-    if (inp.actionPressed) {
-      if (charCfg.id === 'broB') {
-        const canDash = player.dashCooldown <= 0 && (player.onGround || player.airDashAvailable);
-        if (canDash) {
-          player.dashTimer = stats.dashDuration;
-          player.dashCooldown = stats.dashCooldown;
-          if (!player.onGround) player.airDashAvailable = false;
-          window.SoundFX.dash();
-          spawnParticles(player.x + player.w / 2, player.y + player.h / 2, '#7bf088', 7, 90);
-          spawnFartGag('dash');
-        }
-        if (player.power === 2) {
-          triggerSignatureAttack(charCfg);
-        }
-      } else if (charCfg.id === 'broA' && player.power === 2) {
-        triggerSignatureAttack(charCfg);
+    // Dash button (Xbox X / Keyboard Shift, X, J): Bro B Forward Dash only
+    if (inp.dashPressed && charCfg.id === 'broB') {
+      const canDash = player.dashCooldown <= 0 && (player.onGround || player.airDashAvailable);
+      if (canDash) {
+        player.dashTimer = stats.dashDuration;
+        player.dashCooldown = stats.dashCooldown;
+        if (!player.onGround) player.airDashAvailable = false;
+        window.SoundFX.dash();
+        spawnParticles(player.x + player.w / 2, player.y + player.h / 2, '#7bf088', 7, 90);
+        spawnFartGag('dash');
       }
+    }
+
+    // Special button (Xbox B / Keyboard C, L): Signature Power-Ups (Waterpolo Ball / Comic Ant)
+    if (inp.specialPressed && player.power === 2) {
+      triggerSignatureAttack(charCfg);
     }
 
     // --- Move & Collide X ---
