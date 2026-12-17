@@ -350,6 +350,23 @@ window.LEVEL_1_V2 = (function () {
       { col: 67, row: 23, targetRow: 11, landCol: 73 }
     ];
 
+    const mathPuzzles = [
+      {
+        signCol: 29,
+        signRow: 14,
+        blockCols: [34, 36, 38, 40],
+        blockRow: 11,
+        revealTiles: [
+          { col: 17, row: 14, tile: '=' },
+          { col: 18, row: 14, tile: '=' },
+          { col: 19, row: 14, tile: '=' },
+          { col: 20, row: 14, tile: '=' },
+          { col: 21, row: 14, tile: '=' }
+        ],
+        rewardExtraLife: true
+      }
+    ];
+
     return {
       name: 'WORLD 1-1',
       tileSize: 16,
@@ -363,6 +380,7 @@ window.LEVEL_1_V2 = (function () {
       roadworksSigns: [],
       warpPipes,
       pizzaLaunchers,
+      mathPuzzles,
       spawn: { col: 3, row: 30 },
       checkpoint: { col: 103, row: 31 },
       flagpoleCol: 181,

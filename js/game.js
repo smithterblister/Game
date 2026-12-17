@@ -34,6 +34,7 @@
   let enemies = [];
   let pickups = [];
   let pizzaLaunchers = [];
+  let mathPuzzles = [];
   let projectiles = []; // waterpolo balls & comic ants
   let fartClouds = [];
   let particles = [];
@@ -340,6 +341,18 @@
       h: 15,
       respawnTimer: 0
     }));
+    mathPuzzles = (window.MathPuzzle && level.mathPuzzles)
+      ? level.mathPuzzles.map((cfg) => window.MathPuzzle.create(cfg, {
+          setTileAt,
+          addPopup,
+          spawnParticles,
+          grantScore: (pts) => { rec.score += pts; },
+          grantLife: (amt) => { rec.lives += amt; },
+          charCfg: rec.charCfg,
+          gameOptions,
+          sound: window.SoundFX
+        }))
+      : [];
     projectiles = [];
     fartClouds = [];
     particles = [];
@@ -443,7 +456,7 @@
   function isSolidTile(ch) {
     return ch === 'G' || ch === 'D' || ch === 'B' || ch === 'C' || ch === 'c' ||
       ch === 'T' || ch === 't' || ch === 'A' || ch === 'a' ||
-      ch === '?' || ch === 'P' || ch === 'S' || ch === 'U' ||
+      ch === '?' || ch === 'P' || ch === 'S' || ch === 'U' || ch === 'M' ||
       ch === 'H' || ch === '[' || ch === ']' || ch === 'L' || ch === 'R';
   }
 
@@ -588,6 +601,12 @@
     const ch = tileAt(c, r);
     const key = `${c},${r}`;
     bumpedTiles.set(key, -5);
+
+    if (ch === 'M') {
+      for (const mp of mathPuzzles) {
+        if (mp.tryBumpBlock(c, r)) return;
+      }
+    }
 
     if (ch === '?') {
       setTileAt(c, r, 'U');
@@ -1361,6 +1380,9 @@
     updateProjectiles(dt);
     updateEnemies(dt);
     updateBumpedTiles(dt);
+    for (const mp of mathPuzzles) {
+      mp.update(dt);
+    }
     updateParticlesAndPopups(dt);
 
     // Smooth camera with lookahead & smooth floor-band Y transitions
@@ -1829,6 +1851,11 @@
     // Draw Comic Fart Clouds behind Player
     for (const fc of fartClouds) {
       window.Sprites.drawFartCloud(ctx, fc, globalTime);
+    }
+
+    // Draw Math Puzzles (sign, digit blocks, bridge highlights, fireworks)
+    for (const mp of mathPuzzles) {
+      mp.draw(ctx, globalTime, bumpedTiles);
     }
 
     // Draw Player (and foreground pipe tiles on top if sliding through a warp pipe!)

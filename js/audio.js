@@ -305,6 +305,18 @@ window.SoundFX = (function () {
     splash() {
       noiseBurst(0.18, 0.11);
       tone(280, 0.14, 'sine', 0.08, 0, 95);
+    },
+    mathClick(digit = 0) {
+      const f = 420 + (digit % 10) * 48;
+      tone(f, 0.065, 'square', 0.07, 0, f * 1.15);
+    },
+    puzzleSolved() {
+      [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, 0.14, 'square', 0.085, i * 0.075));
+      tone(1568, 0.28, 'triangle', 0.08, 0.38);
+    },
+    fireworkPop() {
+      noiseBurst(0.14, 0.09);
+      tone(740, 0.11, 'sine', 0.07, 0, 260);
     }
   };
 })();
