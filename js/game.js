@@ -33,7 +33,7 @@
   let camX = 0;
   let flagDropY = 0;
 
-  // UI Floating Toolbar Elements
+  // UI Floating Toolbar & Title Screen Elements
   const stageEl = document.querySelector('.game-stage');
   const toolbarEl = document.getElementById('floating-toolbar');
   const btnToot = document.getElementById('btn-toot');
@@ -41,6 +41,106 @@
   const btnHelp = document.getElementById('btn-help');
   const btnFullscreen = document.getElementById('btn-fullscreen');
   const controlsPopover = document.getElementById('controls-popover');
+  const titleScreenEl = document.getElementById('title-screen');
+  const titleCompEl = document.getElementById('title-composition');
+  const menuBtns = Array.from(document.querySelectorAll('#title-screen .menu-btn'));
+  const marciBlinkEl = document.getElementById('marci-blink');
+  const miksaBlinkEl = document.getElementById('miksa-blink');
+  const titleAntEl = document.getElementById('title-ant');
+
+  const titleAnim = {
+    marciWait: 2.2,
+    marciBlink: 0,
+    marciDouble: false,
+    miksaWait: 3.4,
+    miksaBlink: 0,
+    miksaDouble: false,
+    antVisible: true,
+    antTimer: 3.4
+  };
+
+  function syncTitleScreenUI() {
+    if (titleScreenEl) {
+      titleScreenEl.classList.toggle('hidden', mode !== 'title');
+    }
+    if (titleCompEl) {
+      titleCompEl.classList.toggle('focus-miksa', menuOption === 1);
+      titleCompEl.classList.toggle('focus-marci', menuOption === 2);
+    }
+    menuBtns.forEach((btn, idx) => {
+      btn.classList.toggle('active', idx === menuOption);
+    });
+  }
+
+  function stepBlink(dt, waitKey, blinkKey, doubleKey, el) {
+    if (titleAnim[blinkKey] > 0) {
+      titleAnim[blinkKey] = Math.max(0, titleAnim[blinkKey] - dt);
+      if (el) el.classList.toggle('is-blinking', titleAnim[blinkKey] > 0);
+      if (titleAnim[blinkKey] === 0) {
+        if (titleAnim[doubleKey]) {
+          titleAnim[doubleKey] = false;
+          titleAnim[waitKey] = 0.11;
+        } else {
+          titleAnim[waitKey] = 2.4 + Math.random() * 2.8;
+        }
+      }
+    } else {
+      titleAnim[waitKey] -= dt;
+      if (titleAnim[waitKey] <= 0) {
+        titleAnim[blinkKey] = 0.13;
+        titleAnim[doubleKey] = !titleAnim[doubleKey] && Math.random() < 0.25;
+        if (el) el.classList.add('is-blinking');
+      }
+    }
+  }
+
+  function updateTitleAnimations(dt) {
+    stepBlink(dt, 'marciWait', 'marciBlink', 'marciDouble', marciBlinkEl);
+    stepBlink(dt, 'miksaWait', 'miksaBlink', 'miksaDouble', miksaBlinkEl);
+
+    if (menuOption === 2) {
+      titleAnim.antVisible = true;
+      titleAnim.antTimer = 3.2;
+    } else {
+      titleAnim.antTimer -= dt;
+      if (titleAnim.antTimer <= 0) {
+        titleAnim.antVisible = !titleAnim.antVisible;
+        titleAnim.antTimer = titleAnim.antVisible
+          ? (3.0 + Math.random() * 0.8)
+          : (5.0 + Math.random() * 2.0);
+      }
+    }
+    if (titleAntEl) {
+      titleAntEl.classList.toggle('ant-visible', titleAnim.antVisible);
+      titleAntEl.classList.toggle('ant-hidden', !titleAnim.antVisible);
+    }
+  }
+
+  menuBtns.forEach((btn, idx) => {
+    btn.addEventListener('mouseenter', () => {
+      if (mode === 'title' && menuOption !== idx) {
+        menuOption = idx;
+        syncTitleScreenUI();
+      }
+    });
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (mode !== 'title') return;
+      menuOption = idx;
+      window.SoundFX.unlock();
+      window.SoundFX.coin();
+      startNewGame(menuOption);
+      syncTitleScreenUI();
+    });
+  });
+
+  if (titleScreenEl && controlsPopover) {
+    titleScreenEl.addEventListener('click', () => {
+      if (!controlsPopover.classList.contains('hidden')) {
+        controlsPopover.classList.add('hidden');
+      }
+    });
+  }
 
   function resizeViewport() {
     const stageW = stageEl ? stageEl.clientWidth : window.innerWidth;
@@ -1301,7 +1401,6 @@
     }
 
     if (mode === 'title') {
-      renderTitle();
       ctx.restore();
       return;
     }
@@ -1583,7 +1682,7 @@
 
     ctx.font = 'bold 22px monospace';
     ctx.fillStyle = cfg.palette.cap;
-    ctx.fillText(`GET READY, ${cfg.name}!`, viewW / 2, 92);
+    ctx.fillText(`Get Ready, ${cfg.name}!`, viewW / 2, 92);
 
     // Preview sprite
     const preview = {
@@ -1659,6 +1758,7 @@
     const inp = window.InputManager.poll(activeCharSlot);
 
     if (mode === 'title') {
+      updateTitleAnimations(dt);
       if ((inp.up || inp.leftPressed) && titleNavCooldown <= 0) {
         menuOption = (menuOption + 2) % 3;
         titleNavCooldown = 0.18;
@@ -1709,9 +1809,11 @@
       }
     }
 
+    syncTitleScreenUI();
     render();
     requestAnimationFrame(tick);
   }
 
+  syncTitleScreenUI();
   requestAnimationFrame(tick);
 })();

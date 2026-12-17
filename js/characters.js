@@ -6,28 +6,29 @@ window.CHARACTERS = [
   {
     id: 'broA',
     slot: 0,
-    name: 'BRO A',
+    name: 'Miksa',
     title: 'Splash Jumper',
     baselineName: '2x Jump + Punch',
     powerupName: 'Waterpolo Ball',
     powerupKey: 'waterpolo',
-    // 16-bit palette (swap colors anytime!)
+    noCap: true,
+    // 16-bit palette matching Miksa (red "M" shirt + blue jeans + dark-brown hair)
     palette: {
-      cap: '#e63946',
+      cap: '#ff4d5a',
       capDark: '#a31b27',
       shirt: '#e63946',
-      overalls: '#276fbf',
-      overallsDark: '#194a85',
+      overalls: '#2b6cb0',
+      overallsDark: '#1d4c85',
       skin: '#ffd1a9',
       skinShade: '#e6a57e',
-      hair: '#5c3317',
-      shoes: '#6b3e26',
-      accent: '#ffd166',
-      // Powered-up Waterpolo look (blue/yellow swim cap & goggles!)
+      hair: '#4a2c16',
+      shoes: '#d62839',
+      accent: '#ffffff',
+      // Powered-up Waterpolo look (blue/yellow swim accents & goggles!)
       powerCap: '#1d9bf0',
       powerCapDark: '#0f5c9e',
-      powerShirt: '#f9f9fb',
-      powerOveralls: '#1d9bf0',
+      powerShirt: '#e63946',
+      powerOveralls: '#2b6cb0',
       powerAccent: '#ffe033'
     },
     stats: {
@@ -43,28 +44,29 @@ window.CHARACTERS = [
   {
     id: 'broB',
     slot: 1,
-    name: 'BRO B',
+    name: 'Marci',
     title: 'Comic Dasher',
     baselineName: 'Dash + Climb',
     powerupName: 'Comic Ant Hero',
     powerupKey: 'antHero',
-    // 16-bit palette (swap colors anytime!)
+    noCap: true,
+    // 16-bit palette matching Marci (blue "M" shirt + black trousers + warm-brown hair)
     palette: {
-      cap: '#2ec45c',
-      capDark: '#19873b',
-      shirt: '#2ec45c',
-      overalls: '#334ea8',
-      overallsDark: '#1f3273',
+      cap: '#4da3ff',
+      capDark: '#1d4ed8',
+      shirt: '#2563eb',
+      overalls: '#272a36',
+      overallsDark: '#161822',
       skin: '#ffd1a9',
       skinShade: '#e6a57e',
-      hair: '#3d2314',
-      shoes: '#5a321e',
-      accent: '#ffe46b',
-      // Powered-up Comic Ant Hero look (heroic crimson/gold comic style!)
+      hair: '#8c6239',
+      shoes: '#2563eb',
+      accent: '#ffffff',
+      // Powered-up Comic Ant Hero look (heroic cape + blue M shirt + black trousers!)
       powerCap: '#ff9f1c',
       powerCapDark: '#c96a00',
-      powerShirt: '#fff7d6',
-      powerOveralls: '#d62839',
+      powerShirt: '#2563eb',
+      powerOveralls: '#272a36',
       powerAccent: '#ffe033'
     },
     stats: {

@@ -360,16 +360,31 @@ window.Sprites = (function () {
       px(ctx, 1 + legR, -4, 5, 4, pal.shoes);
     }
 
-    // Legs / Overalls
+    // Legs / Pants & Shirt
     const bodyH = isBig ? 10 : 6;
-    px(ctx, -6, -4 - bodyH, 12, bodyH, overalls);
-    // Shirt sleeves + chest
-    px(ctx, -7, -4 - bodyH - 2, 14, 5, shirt);
-    // Overall straps & gold buttons
-    px(ctx, -4, -4 - bodyH - 1, 2, 4, overalls);
-    px(ctx, 2, -4 - bodyH - 1, 2, 4, overalls);
-    px(ctx, -4, -4 - bodyH + 2, 2, 2, accent);
-    px(ctx, 2, -4 - bodyH + 2, 2, 2, accent);
+    if (charCfg.noCap) {
+      const pantsH = Math.ceil(bodyH * 0.55);
+      const shirtTop = -4 - bodyH - 3;
+      const shirtH = bodyH - pantsH + 4;
+      px(ctx, -6, -4 - pantsH, 12, pantsH, overalls);
+      px(ctx, -7, shirtTop, 14, shirtH, shirt);
+      // Tiny white "M" chest emblem on t-shirt
+      const mY = shirtTop + (isBig ? 2 : 1);
+      px(ctx, -2, mY, 1, 3, accent);
+      px(ctx, 2, mY, 1, 3, accent);
+      px(ctx, -1, mY, 1, 2, accent);
+      px(ctx, 1, mY, 1, 2, accent);
+      px(ctx, 0, mY + 1, 1, 2, accent);
+    } else {
+      px(ctx, -6, -4 - bodyH, 12, bodyH, overalls);
+      // Shirt sleeves + chest
+      px(ctx, -7, -4 - bodyH - 2, 14, 5, shirt);
+      // Overall straps & gold buttons
+      px(ctx, -4, -4 - bodyH - 1, 2, 4, overalls);
+      px(ctx, 2, -4 - bodyH - 1, 2, 4, overalls);
+      px(ctx, -4, -4 - bodyH + 2, 2, 2, accent);
+      px(ctx, 2, -4 - bodyH + 2, 2, 2, accent);
+    }
 
     // Hands (climb grip/push, cartoon punch, raised jump, or walk)
     if (isClimbing && climbT < 0.5) {
@@ -438,10 +453,19 @@ window.Sprites = (function () {
     px(ctx, 2, headY + 2, 2, 3, '#1a1a24');
     px(ctx, 2, headY + 2, 1, 1, '#ffffff');
 
-    // Cap / Helmet
-    px(ctx, -6, headY - 3, 12, 4, cap);
-    px(ctx, -4, headY - 4, 9, 2, cap);
-    px(ctx, 2, headY - 1, 6, 2, capDark); // cap brim
+    // Hair (no cap) or Mario-style Cap
+    if (charCfg.noCap) {
+      px(ctx, -6, headY - 3, 12, 4, pal.hair);
+      px(ctx, -4, headY - 4, 8, 2, pal.hair);
+      // Neat bangs along the forehead
+      px(ctx, -1, headY, 2, 2, pal.hair);
+      px(ctx, 2, headY, 2, 2, pal.hair);
+      px(ctx, 5, headY, 1, 2, pal.hair);
+    } else {
+      px(ctx, -6, headY - 3, 12, 4, cap);
+      px(ctx, -4, headY - 4, 9, 2, cap);
+      px(ctx, 2, headY - 1, 6, 2, capDark); // cap brim
+    }
 
     // Signature powered-up headgear!
     if (isPowered && charCfg.powerupKey === 'waterpolo') {
