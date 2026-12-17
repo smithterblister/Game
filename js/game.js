@@ -1,0 +1,1608 @@
+/**
+ * Super Bros. Adventure — Main 16-bit Platformer Engine & Classic 2-Player Turn Loop
+ */
+(function () {
+  const canvas = document.getElementById('game-canvas');
+  const ctx = canvas.getContext('2d');
+  ctx.imageSmoothingEnabled = false;
+
+  const VIEW_H = 272; // Locked to exact 17 * 16 tile height
+  const TILE = 16;
+  let viewW = 480;
+  let tootMode = true;
+
+  // --- Game State ---
+  let mode = 'title'; // 'title' | 'ready' | 'playing' | 'paused' | 'flagpole' | 'dying' | 'summary'
+  let menuOption = 0; // 0 = 2P Alternating, 1 = 1P Bro A, 2 = 1P Bro B
+  let numPlayers = 2;
+  let activeSlot = 0;
+  let globalTime = 0;
+  let stateTimer = 0;
+  let screenShake = 0;
+
+  let playersData = [];
+  let level = null;
+  let player = null;
+  let enemies = [];
+  let pickups = [];
+  let projectiles = []; // waterpolo balls & comic ants
+  let fartClouds = [];
+  let particles = [];
+  let popups = []; // floating score / comic POW! bursts
+  let bumpedTiles = new Map(); // "c,r" -> bump offset
+  let camX = 0;
+  let flagDropY = 0;
+
+  // UI Floating Toolbar Elements
+  const stageEl = document.querySelector('.game-stage');
+  const toolbarEl = document.getElementById('floating-toolbar');
+  const btnToot = document.getElementById('btn-toot');
+  const btnMute = document.getElementById('btn-mute');
+  const btnHelp = document.getElementById('btn-help');
+  const btnFullscreen = document.getElementById('btn-fullscreen');
+  const controlsPopover = document.getElementById('controls-popover');
+
+  function resizeViewport() {
+    const stageW = stageEl ? stageEl.clientWidth : window.innerWidth;
+    const stageH = stageEl ? stageEl.clientHeight : window.innerHeight;
+    const aspect = Math.max(0.95, Math.min(3.2, stageW / Math.max(1, stageH)));
+    const nextW = Math.max(304, Math.min(864, Math.round((VIEW_H * aspect) / 2) * 2));
+    if (nextW !== viewW || canvas.width !== nextW || canvas.height !== VIEW_H) {
+      viewW = nextW;
+      canvas.width = viewW;
+      canvas.height = VIEW_H;
+      ctx.imageSmoothingEnabled = false;
+      if (level) {
+        const maxCamX = Math.max(0, level.cols * TILE - viewW);
+        camX = Math.max(0, Math.min(maxCamX, camX));
+      }
+    }
+  }
+
+  resizeViewport();
+  window.addEventListener('resize', resizeViewport);
+  document.addEventListener('fullscreenchange', resizeViewport);
+
+  if (btnToot) {
+    btnToot.addEventListener('click', () => {
+      tootMode = !tootMode;
+      btnToot.textContent = tootMode ? '💨 Toot ON' : '💨 Toot OFF';
+      btnToot.classList.toggle('active', tootMode);
+    });
+  }
+  if (btnMute) {
+    btnMute.addEventListener('click', () => {
+      const m = window.SoundFX.toggleMute();
+      btnMute.textContent = m ? '🔇' : '🔊';
+    });
+  }
+  if (btnHelp && controlsPopover) {
+    btnHelp.addEventListener('click', () => {
+      controlsPopover.classList.toggle('hidden');
+    });
+    canvas.addEventListener('click', () => {
+      if (!controlsPopover.classList.contains('hidden')) {
+        controlsPopover.classList.add('hidden');
+      }
+    });
+  }
+  if (btnFullscreen) {
+    btnFullscreen.addEventListener('click', () => {
+      const el = stageEl || canvas;
+      if (!document.fullscreenElement) {
+        el.requestFullscreen?.().catch(() => {});
+      } else {
+        document.exitFullscreen?.().catch(() => {});
+      }
+    });
+  }
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'KeyT' && btnToot) btnToot.click();
+    if (e.code === 'KeyM' && btnMute) btnMute.click();
+    if (e.code === 'KeyH' && btnHelp) btnHelp.click();
+    if (e.code === 'KeyF' && btnFullscreen) btnFullscreen.click();
+  });
+
+  function makePlayerRecord(slot) {
+    return {
+      slot,
+      charCfg: window.CHARACTERS[slot],
+      lives: 5,
+      score: 0,
+      coins: 0,
+      power: 0, // 0 = small, 1 = super, 2 = signature power-up
+      checkpointReached: false,
+      cleared: false
+    };
+  }
+
+  function startNewGame(option) {
+    if (option === 0) {
+      numPlayers = 2;
+      playersData = [makePlayerRecord(0), makePlayerRecord(1)];
+      activeSlot = 0;
+    } else if (option === 1) {
+      numPlayers = 1;
+      playersData = [makePlayerRecord(0)];
+      activeSlot = 0;
+    } else {
+      numPlayers = 1;
+      playersData = [makePlayerRecord(1)];
+      activeSlot = 0;
+    }
+    beginTurn();
+  }
+
+  function currentRecord() {
+    return playersData[activeSlot];
+  }
+
+  function beginTurn() {
+    const rec = currentRecord();
+    level = window.LEVEL_1.build();
+    bumpedTiles.clear();
+    pickups = [];
+    projectiles = [];
+    fartClouds = [];
+    particles = [];
+    popups = [];
+    flagDropY = 0;
+
+    // Spawn enemies from level definition
+    enemies = level.enemies.map((e) => ({
+      kind: e.kind,
+      x: e.col * TILE,
+      y: e.row * TILE,
+      w: 16,
+      h: 16,
+      vx: e.kind === 'hopper' ? -36 : -44,
+      vy: 0,
+      alive: true,
+      squished: false,
+      squishTimer: 0,
+      inShell: false,
+      shellSliding: false,
+      hopTimer: 0.8 + Math.random() * 0.6
+    }));
+
+    // Spawn player at checkpoint if reached, else level start
+    const spawnCol = rec.checkpointReached ? level.checkpoint.col : level.spawn.col;
+    const spawnRow = rec.checkpointReached ? level.checkpoint.row - 1 : level.spawn.row;
+    const isBig = rec.power >= 1;
+    const ph = isBig ? 26 : 19;
+
+    player = {
+      x: spawnCol * TILE,
+      y: (spawnRow + 1) * TILE - ph,
+      w: 13,
+      h: ph,
+      vx: 0,
+      vy: 0,
+      facing: 1,
+      onGround: false,
+      coyoteTimer: 0,
+      jumpBuffer: 0,
+      doubleJumpAvailable: true,
+      doubleJumpSpin: 0,
+      dashTimer: 0,
+      dashCooldown: 0,
+      airDashAvailable: true,
+      climbState: null,
+      climbCooldown: 0,
+      fireCooldown: 0,
+      power: rec.power,
+      invulnTimer: 0,
+      starTimer: 0,
+      deadTimer: 0
+    };
+
+    const maxCamX = Math.max(0, level.cols * TILE - viewW);
+    camX = Math.max(0, Math.min(maxCamX, player.x - viewW * 0.3));
+    mode = 'ready';
+    stateTimer = 2.0;
+    window.SoundFX.stopMusic();
+    window.SoundFX.turnReady();
+  }
+
+  function switchToNextTurn() {
+    if (numPlayers === 2) {
+      const other = activeSlot === 0 ? 1 : 0;
+      const otherRec = playersData[other];
+      const curRec = playersData[activeSlot];
+
+      if (!otherRec.cleared && otherRec.lives > 0) {
+        activeSlot = other;
+        beginTurn();
+        return;
+      }
+      if (!curRec.cleared && curRec.lives > 0) {
+        beginTurn();
+        return;
+      }
+    } else {
+      const curRec = playersData[0];
+      if (!curRec.cleared && curRec.lives > 0) {
+        beginTurn();
+        return;
+      }
+    }
+    // All players cleared or out of lives -> Victory/Summary screen!
+    mode = 'summary';
+    stateTimer = 0;
+    window.SoundFX.stopMusic();
+    window.SoundFX.flagpole();
+  }
+
+  // --- Helpers ---
+  function isSolidTile(ch) {
+    return ch === 'G' || ch === 'D' || ch === 'B' || ch === 'C' ||
+      ch === '?' || ch === 'P' || ch === 'S' || ch === 'U' ||
+      ch === 'H' || ch === '[' || ch === ']' || ch === 'L' || ch === 'R';
+  }
+
+  function tileAt(c, r) {
+    if (!level || c < 0 || c >= level.cols || r < 0 || r >= level.rows) return '.';
+    return level.grid[r][c];
+  }
+
+  function setTileAt(c, r, ch) {
+    if (level && c >= 0 && c < level.cols && r >= 0 && r < level.rows) {
+      level.grid[r][c] = ch;
+    }
+  }
+
+  function aabb(a, b) {
+    return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+  }
+
+  function spawnParticles(x, y, color, count = 6, speed = 85) {
+    for (let i = 0; i < count; i++) {
+      const ang = Math.random() * Math.PI * 2;
+      const sp = speed * (0.4 + Math.random() * 0.7);
+      particles.push({
+        x, y,
+        vx: Math.cos(ang) * sp,
+        vy: Math.sin(ang) * sp - 45,
+        life: 0.3 + Math.random() * 0.25,
+        maxLife: 0.55,
+        size: 2 + Math.floor(Math.random() * 3),
+        color
+      });
+    }
+  }
+
+  function addPopup(x, y, text, color = '#ffffff', comic = false, bgColor = '#e63946') {
+    popups.push({
+      x, y, text, color, comic, bgColor,
+      life: comic ? 0.65 : 0.75,
+      vy: comic ? -34 : -28
+    });
+  }
+
+  function spawnFartGag(kind) {
+    if (!tootMode) return;
+    if (kind === 'jump') {
+      const words = ['TOOT!', 'POOT!', 'PRRT!', 'PFFFT!'];
+      const word = words[Math.floor(Math.random() * words.length)];
+      window.SoundFX.fart('jump');
+      fartClouds.push({
+        x: player.x + player.w / 2 - player.facing * 2,
+        y: player.y + player.h - 2,
+        vx: -player.facing * 18,
+        vy: 22,
+        life: 0.55,
+        maxLife: 0.55
+      });
+      spawnParticles(player.x + player.w / 2, player.y + player.h, '#7ae82e', 5, 55);
+      spawnParticles(player.x + player.w / 2, player.y + player.h, '#c8ff6b', 3, 45);
+      addPopup(player.x + player.w / 2 - player.facing * 6, player.y + player.h + 4, word, '#fff7a8', true, '#43a822');
+    } else if (kind === 'dash') {
+      const words = ['BRAAAP!', 'PRRRT!', 'TOOT!', 'PFFFT!'];
+      const word = words[Math.floor(Math.random() * words.length)];
+      window.SoundFX.fart('dash');
+      fartClouds.push({
+        x: player.x + (player.facing > 0 ? -4 : player.w + 4),
+        y: player.y + player.h - 9,
+        vx: -player.facing * 42,
+        vy: -8,
+        life: 0.58,
+        maxLife: 0.58
+      });
+      spawnParticles(player.x + (player.facing > 0 ? 0 : player.w), player.y + player.h - 8, '#7ae82e', 6, 70);
+      spawnParticles(player.x + (player.facing > 0 ? 0 : player.w), player.y + player.h - 8, '#c8ff6b', 4, 55);
+      addPopup(player.x + (player.facing > 0 ? -12 : player.w + 12), player.y + 4, word, '#fff7a8', true, '#43a822');
+    }
+  }
+
+  function addCoins(n = 1) {
+    const rec = currentRecord();
+    rec.coins += n;
+    rec.score += n * 100;
+    if (rec.coins >= 50) {
+      rec.coins -= 50;
+      rec.lives++;
+      window.SoundFX.powerupCollect();
+      addPopup(player.x + 6, player.y - 10, '1-UP!', '#7bf075', true);
+    }
+  }
+
+  function setPlayerPower(newPower) {
+    const rec = currentRecord();
+    const oldBottom = player.y + player.h;
+    player.power = newPower;
+    rec.power = newPower;
+    player.h = newPower >= 1 ? 26 : 19;
+    player.y = oldBottom - player.h;
+  }
+
+  // --- Block Interaction ---
+  function hitBlockFromBelow(c, r) {
+    const ch = tileAt(c, r);
+    const key = `${c},${r}`;
+    bumpedTiles.set(key, -5);
+
+    if (ch === '?') {
+      setTileAt(c, r, 'U');
+      addCoins(1);
+      window.SoundFX.coin();
+      spawnParticles(c * TILE + 8, r * TILE, '#ffe033', 6, 70);
+      addPopup(c * TILE + 8, r * TILE - 8, '+100', '#ffe033');
+    } else if (ch === 'P') {
+      setTileAt(c, r, 'U');
+      window.SoundFX.powerupAppear();
+      const rec = currentRecord();
+      const kind = player.power === 0 ? 'mushroom' : rec.charCfg.powerupKey;
+      pickups.push({
+        kind,
+        x: c * TILE + 1,
+        y: r * TILE - 14,
+        w: 14,
+        h: 14,
+        vx: kind === 'mushroom' ? 48 : 0,
+        vy: -70,
+        alive: true
+      });
+    } else if (ch === 'S') {
+      setTileAt(c, r, 'U');
+      window.SoundFX.powerupAppear();
+      pickups.push({
+        kind: 'star',
+        x: c * TILE + 1,
+        y: r * TILE - 14,
+        w: 14,
+        h: 14,
+        vx: 62,
+        vy: -150,
+        alive: true
+      });
+    } else if (ch === 'B' || ch === 'C') {
+      if (player.power >= 1) {
+        setTileAt(c, r, '.');
+        window.SoundFX.blockBreak();
+        screenShake = 0.09;
+        spawnParticles(c * TILE + 8, r * TILE + 8, ch === 'C' ? '#9aa3bd' : '#d96b27', 10, 120);
+        currentRecord().score += 50;
+      } else {
+        window.SoundFX.bump();
+      }
+    } else {
+      window.SoundFX.bump();
+    }
+  }
+
+  function smashCrackedBlock(c, r) {
+    setTileAt(c, r, '.');
+    window.SoundFX.blockBreak();
+    screenShake = 0.12;
+    spawnParticles(c * TILE + 8, r * TILE + 8, '#a3adc7', 12, 130);
+    spawnParticles(c * TILE + 8, r * TILE + 8, '#ffe066', 5, 95);
+    addPopup(c * TILE + 8, r * TILE - 6, 'SMASH!', '#ffe033', true);
+    currentRecord().score += 100;
+  }
+
+  // --- Player Abilities ---
+  function triggerSignatureAttack(charCfg) {
+    if (player.fireCooldown > 0) return;
+    if (charCfg.powerupKey === 'waterpolo') {
+      const existing = projectiles.filter((p) => p.kind === 'waterpolo').length;
+      if (existing >= 2) return;
+      player.fireCooldown = 0.26;
+      window.SoundFX.waterpoloThrow();
+      projectiles.push({
+        kind: 'waterpolo',
+        x: player.facing > 0 ? player.x + player.w : player.x - 8,
+        y: player.y + 6,
+        w: 8,
+        h: 8,
+        vx: player.facing * 215,
+        vy: -55,
+        bounces: 0,
+        life: 2.2,
+        alive: true
+      });
+      spawnParticles(player.x + (player.facing > 0 ? player.w : 0), player.y + 8, '#72d8ff', 4, 55);
+    } else if (charCfg.powerupKey === 'antHero') {
+      const existing = projectiles.filter((p) => p.kind === 'antHero').length;
+      if (existing >= 2) return;
+      player.fireCooldown = 0.42;
+      window.SoundFX.antSummon();
+      projectiles.push({
+        kind: 'antHero',
+        x: player.facing > 0 ? player.x + player.w : player.x - 14,
+        y: player.y + player.h - 12,
+        w: 14,
+        h: 11,
+        vx: player.facing * 120,
+        vy: -40,
+        life: 3.4,
+        alive: true
+      });
+      addPopup(player.x + 6, player.y - 8, 'GO ANT!', '#ffe033', false);
+    }
+  }
+
+  function hurtPlayer() {
+    if (player.invulnTimer > 0 || player.starTimer > 0 || player.dashTimer > 0) return;
+    player.climbState = null;
+    if (player.power >= 1) {
+      setPlayerPower(player.power - 1);
+      player.invulnTimer = 1.6;
+      window.SoundFX.hurt();
+      screenShake = 0.14;
+      spawnParticles(player.x + 6, player.y + 10, '#ffffff', 10, 90);
+    } else {
+      killPlayer();
+    }
+  }
+
+  function killPlayer() {
+    const rec = currentRecord();
+    rec.lives--;
+    rec.power = 0;
+    mode = 'dying';
+    stateTimer = 1.25;
+    player.climbState = null;
+    player.vy = -270;
+    player.vx = 0;
+    window.SoundFX.stopMusic();
+    window.SoundFX.hurt();
+  }
+
+  function canStandOnClimbLedge(endX, ledgeTopY) {
+    const topY = ledgeTopY - player.h;
+    const leftC = Math.floor((endX + 1) / TILE);
+    const rightC = Math.floor((endX + player.w - 1) / TILE);
+    const headR = Math.floor((topY + 2) / TILE);
+    const waistR = Math.floor((ledgeTopY - 3) / TILE);
+    for (let r = headR; r <= waistR; r++) {
+      for (let c = leftC; c <= rightC; c++) {
+        if (isSolidTile(tileAt(c, r))) return false;
+      }
+    }
+    return true;
+  }
+
+  function tryStartLedgeClimb(inp, charCfg) {
+    if (charCfg.id !== 'broB' || player.onGround || player.climbState || player.climbCooldown > 0 || inp.down) {
+      return false;
+    }
+    if (player.vy <= -230 && player.dashTimer <= 0) {
+      return false;
+    }
+
+    const dir = inp.left && !inp.right ? -1 : (inp.right && !inp.left ? 1 : player.facing);
+    const probeCol = dir > 0
+      ? Math.floor((player.x + player.w + 4) / TILE)
+      : Math.floor((player.x - 4) / TILE);
+    const minRow = Math.floor((player.y - 7) / TILE);
+    const maxRow = Math.floor((player.y + 12) / TILE);
+    const ownCol = Math.floor((player.x + player.w / 2) / TILE);
+
+    // Check 1: Side ledge grab (solid tiles or one-way '=' platforms)
+    for (let r = minRow; r <= maxRow; r++) {
+      const ch = tileAt(probeCol, r);
+      if (!isSolidTile(ch) && ch !== '=') continue;
+      const ledgeTopY = r * TILE;
+      if (ledgeTopY < player.y - 7 || ledgeTopY > player.y + 12) continue;
+      if (player.y + player.h <= ledgeTopY + 4) continue;
+
+      const nearFace = dir > 0
+        ? (player.x + player.w >= probeCol * TILE - 5 && player.x + player.w <= probeCol * TILE + 5)
+        : (player.x <= (probeCol + 1) * TILE + 5 && player.x >= (probeCol + 1) * TILE - 5);
+      if (!nearFace) continue;
+
+      if (isSolidTile(tileAt(probeCol, r - 1))) continue;
+      if (player.h > 20 && isSolidTile(tileAt(probeCol, r - 2))) continue;
+      if (isSolidTile(tileAt(ownCol, r - 1))) continue;
+
+      const endX = dir > 0 ? probeCol * TILE + 2 : (probeCol + 1) * TILE - player.w - 2;
+      const endY = ledgeTopY - player.h;
+      if (!canStandOnClimbLedge(endX, ledgeTopY)) continue;
+
+      const midX = dir > 0 ? probeCol * TILE - player.w + 2 : (probeCol + 1) * TILE - 2;
+      const midY = endY + 4;
+
+      player.dashTimer = 0;
+      player.vx = 0;
+      player.vy = 0;
+      player.facing = dir;
+      player.climbState = {
+        startX: player.x,
+        startY: player.y,
+        midX,
+        midY,
+        endX,
+        endY,
+        progress: 0,
+        duration: 0.24
+      };
+      window.SoundFX.ledgeGrab();
+      spawnParticles(dir > 0 ? probeCol * TILE : (probeCol + 1) * TILE, ledgeTopY, '#eef4ff', 4, 45);
+      return true;
+    }
+
+    // Check 2: Under/edge floating one-way '=' platform grab near jump peak or falling
+    if (player.vy >= -55) {
+      const checkCols = [
+        Math.floor((player.x + player.w / 2) / TILE),
+        Math.floor(player.x / TILE),
+        Math.floor((player.x + player.w) / TILE)
+      ];
+      const rStart = Math.floor((player.y - 7) / TILE);
+      const rEnd = Math.floor((player.y + 10) / TILE);
+      for (const c of checkCols) {
+        for (let r = rStart; r <= rEnd; r++) {
+          if (tileAt(c, r) !== '=') continue;
+          const ledgeTopY = r * TILE;
+          if (ledgeTopY < player.y - 7 || ledgeTopY > player.y + 10) continue;
+          if (player.y + player.h <= ledgeTopY + 4) continue;
+          if (isSolidTile(tileAt(c, r - 1))) continue;
+          if (player.h > 20 && isSolidTile(tileAt(c, r - 2))) continue;
+
+          const endX = Math.max(c * TILE, Math.min((c + 1) * TILE - player.w, player.x));
+          const endY = ledgeTopY - player.h;
+          if (!canStandOnClimbLedge(endX, ledgeTopY)) continue;
+
+          player.dashTimer = 0;
+          player.vx = 0;
+          player.vy = 0;
+          player.facing = dir;
+          player.climbState = {
+            startX: player.x,
+            startY: player.y,
+            midX: player.x,
+            midY: endY + 4,
+            endX,
+            endY,
+            progress: 0,
+            duration: 0.24
+          };
+          window.SoundFX.ledgeGrab();
+          spawnParticles(endX + player.w / 2, ledgeTopY, '#eef4ff', 4, 45);
+          return true;
+        }
+      }
+    }
+
+    return false;
+  }
+
+  // --- Physics & Update ---
+  function updatePlaying(dt, inp) {
+    const rec = currentRecord();
+    const charCfg = rec.charCfg;
+    const stats = charCfg.stats;
+
+    if (inp.pausePressed) {
+      mode = 'paused';
+      window.SoundFX.stopMusic();
+      return;
+    }
+
+    // Timers
+    if (player.invulnTimer > 0) player.invulnTimer = Math.max(0, player.invulnTimer - dt);
+    if (player.doubleJumpSpin > 0) player.doubleJumpSpin = Math.max(0, player.doubleJumpSpin - dt);
+    if (player.dashCooldown > 0) player.dashCooldown = Math.max(0, player.dashCooldown - dt);
+    if (player.climbCooldown > 0) player.climbCooldown = Math.max(0, player.climbCooldown - dt);
+    if (player.fireCooldown > 0) player.fireCooldown = Math.max(0, player.fireCooldown - dt);
+    if (player.starTimer > 0) {
+      player.starTimer = Math.max(0, player.starTimer - dt);
+      if (player.starTimer === 0) window.SoundFX.startMusic('normal');
+    }
+
+    // Active Ledge Climb Animation (Bro B)
+    if (player.climbState) {
+      const cs = player.climbState;
+      cs.progress += dt / cs.duration;
+      if (cs.progress >= 1) {
+        player.x = cs.endX;
+        player.y = cs.endY;
+        player.vx = 0;
+        player.vy = 0;
+        player.onGround = true;
+        player.airDashAvailable = true;
+        player.climbState = null;
+        player.climbCooldown = 0.16;
+        spawnParticles(player.x + player.w / 2, player.y + player.h, '#ffffff', 3, 38);
+      } else if (cs.progress < 0.5) {
+        const u = cs.progress / 0.5;
+        const ease = 1 - Math.pow(1 - u, 2);
+        player.x = cs.startX + (cs.midX - cs.startX) * ease;
+        player.y = cs.startY + (cs.midY - cs.startY) * ease;
+      } else {
+        const u = (cs.progress - 0.5) / 0.5;
+        const ease = u * u * (3 - 2 * u);
+        player.x = cs.midX + (cs.endX - cs.midX) * ease;
+        player.y = cs.midY + (cs.endY - cs.midY) * ease;
+      }
+
+      updatePickups(dt);
+      updateProjectiles(dt);
+      updateEnemies(dt);
+      updateBumpedTiles(dt);
+      updateParticlesAndPopups(dt);
+
+      const targetCamX = player.x - viewW * 0.36 + player.facing * 26;
+      const maxCamX = Math.max(0, level.cols * TILE - viewW);
+      camX += (Math.max(0, Math.min(maxCamX, targetCamX)) - camX) * Math.min(1, dt * 8);
+      return;
+    }
+
+    // Jump buffer & coyote time
+    if (inp.jumpPressed) player.jumpBuffer = 0.12;
+    else if (player.jumpBuffer > 0) player.jumpBuffer = Math.max(0, player.jumpBuffer - dt);
+
+    if (player.onGround) {
+      player.coyoteTimer = 0.11;
+      player.doubleJumpAvailable = true;
+      player.airDashAvailable = true;
+    } else if (player.coyoteTimer > 0) {
+      player.coyoteTimer = Math.max(0, player.coyoteTimer - dt);
+    }
+
+    // Horizontal movement (unless currently in Bro B's dash burst)
+    if (player.dashTimer > 0) {
+      player.dashTimer = Math.max(0, player.dashTimer - dt);
+      player.vx = player.facing * stats.dashSpeed;
+      player.vy = 0; // Crisp horizontal air/ground dash!
+      if (Math.random() < 0.7) {
+        spawnParticles(player.x + (player.facing > 0 ? 0 : player.w), player.y + player.h / 2, '#ffe066', 1, 35);
+      }
+    } else {
+      const maxSpd = inp.action ? stats.maxRunSpeed : stats.maxWalkSpeed;
+      const accel = player.onGround ? 980 : 640;
+      const decel = player.onGround ? 860 : 240;
+
+      if (inp.left && !inp.right) {
+        player.facing = -1;
+        player.vx = Math.max(-maxSpd, player.vx - accel * dt);
+      } else if (inp.right && !inp.left) {
+        player.facing = 1;
+        player.vx = Math.min(maxSpd, player.vx + accel * dt);
+      } else {
+        if (Math.abs(player.vx) <= decel * dt) player.vx = 0;
+        else player.vx -= Math.sign(player.vx) * decel * dt;
+      }
+
+      // Gravity
+      player.vy = Math.min(520, player.vy + stats.gravity * dt);
+    }
+
+    // Jump & Bro A's Double Jump!
+    if (player.jumpBuffer > 0 && player.coyoteTimer > 0) {
+      player.vy = stats.jumpVelocity;
+      player.onGround = false;
+      player.coyoteTimer = 0;
+      player.jumpBuffer = 0;
+      player.dashTimer = 0;
+      window.SoundFX.jump();
+      spawnParticles(player.x + player.w / 2, player.y + player.h, '#ffffff', 4, 45);
+    } else if (
+      inp.jumpPressed &&
+      !player.onGround &&
+      charCfg.id === 'broA' &&
+      player.doubleJumpAvailable
+    ) {
+      player.vy = stats.doubleJumpVelocity;
+      player.doubleJumpAvailable = false;
+      player.doubleJumpSpin = 0.25;
+      player.jumpBuffer = 0;
+      window.SoundFX.doubleJump();
+      spawnParticles(player.x + player.w / 2, player.y + player.h, '#c8f0ff', 7, 70);
+      spawnFartGag('jump');
+    }
+
+    // Variable jump height (release Jump early for gentle hop)
+    if (!inp.jump && player.vy < -130 && player.dashTimer <= 0) {
+      player.vy += stats.gravity * 1.15 * dt;
+    }
+
+    // Action button: Bro B Forward Dash + Signature Power-Ups!
+    if (inp.actionPressed) {
+      if (charCfg.id === 'broB') {
+        const canDash = player.dashCooldown <= 0 && (player.onGround || player.airDashAvailable);
+        if (canDash) {
+          player.dashTimer = stats.dashDuration;
+          player.dashCooldown = stats.dashCooldown;
+          if (!player.onGround) player.airDashAvailable = false;
+          window.SoundFX.dash();
+          spawnParticles(player.x + player.w / 2, player.y + player.h / 2, '#7bf088', 7, 90);
+          spawnFartGag('dash');
+        }
+        if (player.power === 2) {
+          triggerSignatureAttack(charCfg);
+        }
+      } else if (charCfg.id === 'broA' && player.power === 2) {
+        triggerSignatureAttack(charCfg);
+      }
+    }
+
+    // --- Move & Collide X ---
+    player.x += player.vx * dt;
+    if (player.x < 0) {
+      player.x = 0;
+      player.vx = 0;
+    }
+    resolvePlayerHorizontal();
+
+    // --- Move & Collide Y ---
+    const prevBottom = player.y + player.h;
+    player.y += player.vy * dt;
+    player.onGround = false;
+    resolvePlayerVertical(prevBottom);
+
+    // Bro B Auto Ledge Grab & Climb
+    tryStartLedgeClimb(inp, charCfg);
+
+    // Check bouncy springs ('^')
+    const footCol = Math.floor((player.x + player.w / 2) / TILE);
+    const footRow = Math.floor((player.y + player.h - 1) / TILE);
+    if (tileAt(footCol, footRow) === '^' && player.vy >= 0) {
+      player.vy = -445;
+      player.onGround = false;
+      player.doubleJumpAvailable = true;
+      player.airDashAvailable = true;
+      window.SoundFX.spring();
+      spawnParticles(footCol * TILE + 8, footRow * TILE + 4, '#ff7582', 6, 80);
+    }
+
+    // Collect floating coins
+    for (let i = level.coins.length - 1; i >= 0; i--) {
+      const [cc, cr] = level.coins[i];
+      const coinBox = { x: cc * TILE + 3, y: cr * TILE + 2, w: 10, h: 12 };
+      if (aabb(player, coinBox)) {
+        level.coins.splice(i, 1);
+        addCoins(1);
+        window.SoundFX.coin();
+        spawnParticles(cc * TILE + 8, cr * TILE + 8, '#ffe033', 5, 65);
+      }
+    }
+
+    // Check Mid-Level Checkpoint
+    if (!rec.checkpointReached) {
+      const cpX = level.checkpoint.col * TILE;
+      if (player.x + player.w >= cpX) {
+        rec.checkpointReached = true;
+        window.SoundFX.checkpoint();
+        addPopup(cpX + 8, level.checkpoint.row * TILE - 34, 'CHECKPOINT!', '#7bf075', true);
+        spawnParticles(cpX + 10, level.checkpoint.row * TILE - 20, '#ffe033', 12, 95);
+      }
+    }
+
+    // Check Finish Flagpole!
+    const poleX = level.flagpoleCol * TILE;
+    if (player.x + player.w >= poleX - 2) {
+      mode = 'flagpole';
+      stateTimer = 0;
+      player.x = poleX - player.w + 2;
+      player.vx = 0;
+      player.vy = 0;
+      rec.cleared = true;
+      rec.score += 1000;
+      window.SoundFX.stopMusic();
+      window.SoundFX.flagpole();
+      addPopup(poleX, player.y - 10, 'COURSE CLEAR!', '#ffe033', true);
+      spawnParticles(poleX, player.y, '#ffe033', 18, 120);
+      return;
+    }
+
+    // Pit fall
+    if (player.y > VIEW_H + 28) {
+      killPlayer();
+      return;
+    }
+
+    // Update Pickups, Projectiles, Enemies
+    updatePickups(dt);
+    updateProjectiles(dt);
+    updateEnemies(dt);
+    updateBumpedTiles(dt);
+    updateParticlesAndPopups(dt);
+
+    // Smooth camera with lookahead
+    const targetCamX = player.x - viewW * 0.36 + player.facing * 26;
+    const maxCamX = Math.max(0, level.cols * TILE - viewW);
+    camX += (Math.max(0, Math.min(maxCamX, targetCamX)) - camX) * Math.min(1, dt * 8);
+  }
+
+  function resolvePlayerHorizontal() {
+    const topRow = Math.floor((player.y + 2) / TILE);
+    const botRow = Math.floor((player.y + player.h - 2) / TILE);
+
+    if (player.vx > 0) {
+      const rightCol = Math.floor((player.x + player.w) / TILE);
+      for (let r = topRow; r <= botRow; r++) {
+        const ch = tileAt(rightCol, r);
+        if (ch === 'C' && player.dashTimer > 0) {
+          smashCrackedBlock(rightCol, r);
+          continue;
+        }
+        if (isSolidTile(ch)) {
+          player.x = rightCol * TILE - player.w;
+          player.vx = 0;
+          player.dashTimer = 0;
+          break;
+        }
+      }
+    } else if (player.vx < 0) {
+      const leftCol = Math.floor(player.x / TILE);
+      for (let r = topRow; r <= botRow; r++) {
+        const ch = tileAt(leftCol, r);
+        if (ch === 'C' && player.dashTimer > 0) {
+          smashCrackedBlock(leftCol, r);
+          continue;
+        }
+        if (isSolidTile(ch)) {
+          player.x = (leftCol + 1) * TILE;
+          player.vx = 0;
+          player.dashTimer = 0;
+          break;
+        }
+      }
+    }
+  }
+
+  function resolvePlayerVertical(prevBottom) {
+    const leftCol = Math.floor((player.x + 2) / TILE);
+    const rightCol = Math.floor((player.x + player.w - 2) / TILE);
+
+    if (player.vy >= 0) {
+      const botRow = Math.floor((player.y + player.h) / TILE);
+      for (let c = leftCol; c <= rightCol; c++) {
+        const ch = tileAt(c, botRow);
+        if (isSolidTile(ch)) {
+          player.y = botRow * TILE - player.h;
+          player.vy = 0;
+          player.onGround = true;
+          break;
+        }
+        // One-way cloud/wooden platform ('=')
+        if (ch === '=' && prevBottom <= botRow * TILE + 4) {
+          player.y = botRow * TILE - player.h;
+          player.vy = 0;
+          player.onGround = true;
+          break;
+        }
+      }
+    } else if (player.vy < 0) {
+      const topRow = Math.floor(player.y / TILE);
+      for (let c = leftCol; c <= rightCol; c++) {
+        const ch = tileAt(c, topRow);
+        if (isSolidTile(ch)) {
+          player.y = (topRow + 1) * TILE;
+          player.vy = 0;
+          hitBlockFromBelow(c, topRow);
+          break;
+        }
+      }
+    }
+  }
+
+  function updatePickups(dt) {
+    for (let i = pickups.length - 1; i >= 0; i--) {
+      const p = pickups[i];
+      if (!p.alive) {
+        pickups.splice(i, 1);
+        continue;
+      }
+      p.vy = Math.min(420, p.vy + 750 * dt);
+      p.x += p.vx * dt;
+      // Horizontal bounce
+      const col = p.vx >= 0 ? Math.floor((p.x + p.w) / TILE) : Math.floor(p.x / TILE);
+      const midR = Math.floor((p.y + p.h / 2) / TILE);
+      if (isSolidTile(tileAt(col, midR))) {
+        p.vx = -p.vx;
+      }
+      p.y += p.vy * dt;
+      const botR = Math.floor((p.y + p.h) / TILE);
+      const midC = Math.floor((p.x + p.w / 2) / TILE);
+      if (p.vy > 0 && (isSolidTile(tileAt(midC, botR)) || tileAt(midC, botR) === '=')) {
+        p.y = botR * TILE - p.h;
+        p.vy = p.kind === 'star' ? -220 : 0;
+      }
+
+      if (aabb(player, p)) {
+        p.alive = false;
+        window.SoundFX.powerupCollect();
+        currentRecord().score += 500;
+        if (p.kind === 'mushroom') {
+          if (player.power < 1) setPlayerPower(1);
+          addPopup(p.x + 7, p.y - 6, 'SUPER!', '#ff7582', true);
+        } else if (p.kind === 'waterpolo') {
+          setPlayerPower(2);
+          addPopup(p.x + 7, p.y - 8, 'WATERPOLO!', '#72d8ff', true);
+        } else if (p.kind === 'antHero') {
+          setPlayerPower(2);
+          addPopup(p.x + 7, p.y - 8, 'COMIC ANT!', '#ffe033', true);
+        } else if (p.kind === 'star') {
+          player.starTimer = 9.0;
+          window.SoundFX.startMusic('star');
+          addPopup(p.x + 7, p.y - 8, 'SUPER STAR!', '#ffe033', true);
+        }
+        spawnParticles(p.x + 7, p.y + 7, '#ffe033', 10, 95);
+      }
+    }
+  }
+
+  function updateProjectiles(dt) {
+    const comicWords = ['POW!', 'BONK!', 'WHAM!', 'ZAP!'];
+
+    for (let i = projectiles.length - 1; i >= 0; i--) {
+      const pr = projectiles[i];
+      pr.life -= dt;
+      if (!pr.alive || pr.life <= 0 || pr.y > VIEW_H + 30) {
+        projectiles.splice(i, 1);
+        continue;
+      }
+
+      pr.vy = Math.min(440, pr.vy + (pr.kind === 'waterpolo' ? 880 : 820) * dt);
+      pr.x += pr.vx * dt;
+
+      // Wall check
+      const frontCol = pr.vx > 0 ? Math.floor((pr.x + pr.w) / TILE) : Math.floor(pr.x / TILE);
+      const midRow = Math.floor((pr.y + pr.h / 2) / TILE);
+      if (isSolidTile(tileAt(frontCol, midRow))) {
+        if (pr.kind === 'waterpolo') {
+          // Splash pop on wall!
+          pr.alive = false;
+          spawnParticles(pr.x + 4, pr.y + 4, '#72d8ff', 7, 80);
+          window.SoundFX.waterpoloBounce();
+          continue;
+        } else {
+          // Comic Ant Hero climbs 1-tile ledges, or reverses on tall walls!
+          if (!isSolidTile(tileAt(frontCol, midRow - 1))) {
+            pr.y -= TILE;
+            pr.vy = -80;
+          } else {
+            pr.vx = -pr.vx;
+          }
+        }
+      }
+
+      pr.y += pr.vy * dt;
+      const botRow = Math.floor((pr.y + pr.h) / TILE);
+      const midCol = Math.floor((pr.x + pr.w / 2) / TILE);
+      if (pr.vy >= 0 && (isSolidTile(tileAt(midCol, botRow)) || tileAt(midCol, botRow) === '=')) {
+        pr.y = botRow * TILE - pr.h;
+        if (pr.kind === 'waterpolo') {
+          pr.vy = -195; // Classic Mario-style bouncy waterpolo ball!
+          pr.bounces++;
+          window.SoundFX.waterpoloBounce();
+          spawnParticles(pr.x + 4, pr.y + pr.h, '#72d8ff', 4, 55);
+          if (pr.bounces > 5) pr.alive = false;
+        } else {
+          pr.vy = 0;
+        }
+      }
+
+      // Hit enemies!
+      for (const e of enemies) {
+        if (!e.alive || e.squished) continue;
+        if (aabb(pr, e)) {
+          e.alive = false;
+          currentRecord().score += 200;
+          if (pr.kind === 'waterpolo') {
+            pr.alive = false;
+            window.SoundFX.waterpoloBounce();
+            spawnParticles(e.x + 8, e.y + 8, '#72d8ff', 10, 110);
+            spawnParticles(e.x + 8, e.y + 8, '#ffe033', 6, 90);
+            addPopup(e.x + 8, e.y - 6, 'SPLASH!', '#72d8ff', true);
+          } else {
+            // Comic Ant Hero bonks with POW!/BONK! and keeps marching (1 bonk per ant or 2!)
+            pr.alive = false;
+            window.SoundFX.comicBonk();
+            const word = comicWords[Math.floor(Math.random() * comicWords.length)];
+            spawnParticles(e.x + 8, e.y + 8, '#ffe033', 10, 120);
+            spawnParticles(e.x + 8, e.y + 8, '#ff595e', 6, 95);
+            addPopup(e.x + 8, e.y - 8, word, '#ffe033', true);
+          }
+          break;
+        }
+      }
+    }
+  }
+
+  function updateEnemies(dt) {
+    for (let i = enemies.length - 1; i >= 0; i--) {
+      const e = enemies[i];
+      if (!e.alive) {
+        enemies.splice(i, 1);
+        continue;
+      }
+      if (e.squished) {
+        e.squishTimer -= dt;
+        if (e.squishTimer <= 0) e.alive = false;
+        continue;
+      }
+
+      // Only wake enemies near camera
+      if (Math.abs(e.x - player.x) > Math.max(360, viewW * 0.85)) continue;
+
+      e.vy = Math.min(440, e.vy + 820 * dt);
+      e.x += e.vx * dt;
+
+      // Wall turn-around
+      const frontCol = e.vx > 0 ? Math.floor((e.x + e.w) / TILE) : Math.floor(e.x / TILE);
+      const midRow = Math.floor((e.y + e.h / 2) / TILE);
+      if (isSolidTile(tileAt(frontCol, midRow))) {
+        e.vx = -e.vx;
+      }
+
+      e.y += e.vy * dt;
+      const botRow = Math.floor((e.y + e.h) / TILE);
+      const midCol = Math.floor((e.x + e.w / 2) / TILE);
+      if (e.vy >= 0 && (isSolidTile(tileAt(midCol, botRow)) || tileAt(midCol, botRow) === '=')) {
+        e.y = botRow * TILE - e.h;
+        e.vy = 0;
+
+        // Avoid walking blindly into pits (except sliding shells)
+        if (!e.shellSliding) {
+          const aheadCol = e.vx > 0 ? Math.floor((e.x + e.w + 2) / TILE) : Math.floor((e.x - 2) / TILE);
+          if (!isSolidTile(tileAt(aheadCol, botRow)) && tileAt(aheadCol, botRow) !== '=') {
+            e.vx = -e.vx;
+          }
+        }
+
+        if (e.kind === 'hopper') {
+          e.hopTimer -= dt;
+          if (e.hopTimer <= 0) {
+            e.vy = -225;
+            e.hopTimer = 1.05;
+          }
+        }
+      }
+
+      if (e.y > VIEW_H + 40) {
+        e.alive = false;
+        continue;
+      }
+
+      // Sliding shell hits other enemies
+      if (e.shellSliding) {
+        for (const other of enemies) {
+          if (other === e || !other.alive || other.squished) continue;
+          if (aabb(e, other)) {
+            other.alive = false;
+            currentRecord().score += 200;
+            window.SoundFX.stomp();
+            spawnParticles(other.x + 8, other.y + 8, '#ffe033', 8, 95);
+          }
+        }
+      }
+
+      // Player vs Enemy collision
+      if (aabb(player, e)) {
+        // Super Star or Bro B Dash bowls right through!
+        if (player.starTimer > 0 || player.dashTimer > 0) {
+          e.alive = false;
+          currentRecord().score += 200;
+          window.SoundFX.comicBonk();
+          spawnParticles(e.x + 8, e.y + 8, '#ffe033', 10, 110);
+          addPopup(e.x + 8, e.y - 6, player.dashTimer > 0 ? 'DASH!' : 'STAR!', '#ffe033', true);
+          continue;
+        }
+
+        // Generous kid-friendly stomp check!
+        const playerBottom = player.y + player.h;
+        const isStomp = player.vy > -10 && playerBottom - player.vy * dt <= e.y + e.h * 0.65;
+
+        if (isStomp) {
+          player.vy = -255;
+          player.doubleJumpAvailable = true;
+          player.airDashAvailable = true;
+          window.SoundFX.stomp();
+          currentRecord().score += 200;
+          spawnParticles(e.x + 8, e.y + 8, '#ffffff', 6, 75);
+
+          if (e.kind === 'shell' && !e.inShell) {
+            e.inShell = true;
+            e.shellSliding = false;
+            e.vx = 0;
+            addPopup(e.x + 8, e.y - 6, '200', '#ffffff');
+          } else if (e.kind === 'shell' && e.inShell && !e.shellSliding) {
+            e.shellSliding = true;
+            e.vx = player.x < e.x ? 220 : -220;
+          } else {
+            e.squished = true;
+            e.squishTimer = 0.35;
+            e.vx = 0;
+            addPopup(e.x + 8, e.y - 6, '200', '#ffffff');
+          }
+        } else if (e.kind === 'shell' && e.inShell && !e.shellSliding) {
+          // Kick stationary shell!
+          e.shellSliding = true;
+          e.vx = player.x < e.x ? 220 : -220;
+          window.SoundFX.stomp();
+        } else {
+          hurtPlayer();
+        }
+      }
+    }
+  }
+
+  function updateBumpedTiles(dt) {
+    for (const [k, offset] of bumpedTiles.entries()) {
+      const next = offset + 28 * dt;
+      if (next >= 0) bumpedTiles.delete(k);
+      else bumpedTiles.set(k, next);
+    }
+  }
+
+  function updateParticlesAndPopups(dt) {
+    for (let i = fartClouds.length - 1; i >= 0; i--) {
+      const fc = fartClouds[i];
+      fc.life -= dt;
+      if (fc.life <= 0) {
+        fartClouds.splice(i, 1);
+        continue;
+      }
+      fc.vx *= Math.max(0, 1 - 4.5 * dt);
+      fc.vy *= Math.max(0, 1 - 3.5 * dt);
+      fc.x += fc.vx * dt;
+      fc.y += fc.vy * dt;
+    }
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const pt = particles[i];
+      pt.life -= dt;
+      if (pt.life <= 0) {
+        particles.splice(i, 1);
+        continue;
+      }
+      pt.vy += 420 * dt;
+      pt.x += pt.vx * dt;
+      pt.y += pt.vy * dt;
+    }
+    for (let i = popups.length - 1; i >= 0; i--) {
+      const pp = popups[i];
+      pp.life -= dt;
+      if (pp.life <= 0) {
+        popups.splice(i, 1);
+        continue;
+      }
+      pp.y += pp.vy * dt;
+    }
+  }
+
+  // --- Render ---
+  function render() {
+    ctx.save();
+    if (screenShake > 0) {
+      const mag = screenShake * 18;
+      ctx.translate((Math.random() - 0.5) * mag, (Math.random() - 0.5) * mag);
+    }
+
+    if (mode === 'title') {
+      renderTitle();
+      ctx.restore();
+      return;
+    }
+
+    if (mode === 'ready') {
+      renderReadyScreen();
+      ctx.restore();
+      return;
+    }
+
+    if (mode === 'summary') {
+      renderSummaryScreen();
+      ctx.restore();
+      return;
+    }
+
+    // World background
+    window.Sprites.drawBackground(ctx, camX, viewW, VIEW_H, globalTime);
+
+    ctx.save();
+    ctx.translate(-Math.round(camX), 0);
+
+    // Draw visible tiles
+    const startCol = Math.max(0, Math.floor(camX / TILE) - 1);
+    const endCol = Math.min(level.cols - 1, Math.ceil((camX + viewW) / TILE) + 1);
+    for (let r = 0; r < level.rows; r++) {
+      for (let c = startCol; c <= endCol; c++) {
+        const ch = level.grid[r][c];
+        if (ch !== '.') {
+          const bump = bumpedTiles.get(`${c},${r}`) || 0;
+          window.Sprites.drawTile(ctx, ch, c * TILE, r * TILE, globalTime, bump);
+        }
+      }
+    }
+
+    // Draw Roadworks fork markers!
+    for (const sign of level.roadworksSigns) {
+      window.Sprites.drawRoadworksSign(
+        ctx,
+        sign.col * TILE,
+        sign.row * TILE,
+        sign.label,
+        sign.direction,
+        globalTime
+      );
+    }
+
+    // Draw Checkpoint Flag
+    window.Sprites.drawCheckpoint(
+      ctx,
+      level.checkpoint.col * TILE,
+      level.checkpoint.row * TILE,
+      currentRecord().checkpointReached,
+      globalTime
+    );
+
+    // Draw Flagpole & Castle
+    window.Sprites.drawFlagpoleAndCastle(
+      ctx,
+      level.flagpoleCol * TILE,
+      level.groundRow * TILE,
+      flagDropY
+    );
+
+    // Draw floating coins
+    for (const [cc, cr] of level.coins) {
+      if (cc >= startCol && cc <= endCol) {
+        window.Sprites.drawCoin(ctx, cc * TILE, cr * TILE, globalTime);
+      }
+    }
+
+    // Draw pickups
+    for (const p of pickups) window.Sprites.drawPickup(ctx, p, globalTime);
+
+    // Draw enemies
+    for (const e of enemies) window.Sprites.drawEnemy(ctx, e, globalTime);
+
+    // Draw projectiles (Waterpolo Ball & Comic Ant Hero!)
+    for (const pr of projectiles) {
+      if (pr.kind === 'waterpolo') window.Sprites.drawWaterpoloBall(ctx, pr, globalTime);
+      else window.Sprites.drawComicAnt(ctx, pr, globalTime);
+    }
+
+    // Draw Comic Fart Clouds behind Player
+    for (const fc of fartClouds) {
+      window.Sprites.drawFartCloud(ctx, fc, globalTime);
+    }
+
+    // Draw Player
+    window.Sprites.drawPlayer(ctx, player, currentRecord().charCfg, globalTime);
+
+    // Draw Particles
+    for (const pt of particles) {
+      ctx.fillStyle = pt.color;
+      ctx.fillRect(Math.round(pt.x), Math.round(pt.y), pt.size, pt.size);
+    }
+
+    // Draw Floating Score / Comic POW! Bursts
+    for (const pp of popups) {
+      ctx.save();
+      ctx.textAlign = 'center';
+      if (pp.comic) {
+        ctx.font = 'bold 9px monospace';
+        const tw = ctx.measureText(pp.text).width + 10;
+        // Comic starburst pill
+        ctx.fillStyle = '#1a1a24';
+        ctx.fillRect(Math.round(pp.x - tw / 2 - 1), Math.round(pp.y - 10), Math.round(tw + 2), 13);
+        ctx.fillStyle = pp.bgColor || '#e63946';
+        ctx.fillRect(Math.round(pp.x - tw / 2), Math.round(pp.y - 9), Math.round(tw), 11);
+        ctx.fillStyle = pp.color;
+        ctx.fillText(pp.text, Math.round(pp.x), Math.round(pp.y - 1));
+      } else {
+        ctx.font = 'bold 8px monospace';
+        ctx.fillStyle = '#1a1a24';
+        ctx.fillText(pp.text, Math.round(pp.x + 1), Math.round(pp.y + 1));
+        ctx.fillStyle = pp.color;
+        ctx.fillText(pp.text, Math.round(pp.x), Math.round(pp.y));
+      }
+      ctx.restore();
+    }
+
+    ctx.restore();
+
+    // Draw SNES HUD
+    renderHUD();
+
+    if (mode === 'paused') {
+      ctx.fillStyle = 'rgba(10, 14, 28, 0.65)';
+      ctx.fillRect(0, 0, viewW, VIEW_H);
+      ctx.textAlign = 'center';
+      ctx.font = 'bold 20px monospace';
+      ctx.fillStyle = '#ffe46b';
+      ctx.fillText('PAUSED', viewW / 2, VIEW_H / 2 - 6);
+      ctx.font = 'bold 9px monospace';
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText('Press START or P to Resume', viewW / 2, VIEW_H / 2 + 16);
+    }
+
+    ctx.restore();
+  }
+
+  function renderHUD() {
+    const rec = currentRecord();
+    const cfg = rec.charCfg;
+
+    let rightSafePad = 10;
+    if (toolbarEl && canvas.clientWidth > 0) {
+      rightSafePad = Math.ceil((toolbarEl.offsetWidth + 16) * (viewW / canvas.clientWidth));
+    }
+    const hudRight = Math.max(220, viewW - rightSafePad);
+
+    // Top translucent bar
+    ctx.fillStyle = 'rgba(12, 18, 36, 0.65)';
+    ctx.fillRect(0, 0, viewW, 24);
+
+    ctx.font = 'bold 9px monospace';
+    ctx.textAlign = 'left';
+    ctx.fillStyle = cfg.palette.cap;
+    ctx.fillText(`${cfg.name}`, 10, 10);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText(`♥x${rec.lives}`, 10, 20);
+
+    // Score & Coins
+    const scoreX = hudRight < 280 ? 58 : 76;
+    ctx.fillStyle = '#ffe46b';
+    ctx.fillText(`SCORE ${String(rec.score).padStart(6, '0')}`, scoreX, 10);
+    ctx.fillStyle = '#ffd166';
+    ctx.fillText(`COINS ${String(rec.coins).padStart(2, '0')}`, scoreX, 20);
+
+    // World label (shown when there is ample horizontal space between score and right abilities)
+    const spanAfterScore = hudRight - (scoreX + 78);
+    if (spanAfterScore >= 235) {
+      const midX = Math.round(scoreX + 78 + (spanAfterScore - 140) / 2);
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#99e9ff';
+      ctx.fillText('WORLD 1-1', midX, 10);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText(rec.checkpointReached ? 'CHECKPOINT ★' : 'SUNNY MEADOW', midX, 20);
+    }
+
+    // Active Abilities Badge (safely left of the floating toolbar!)
+    if (hudRight >= 280) {
+      ctx.textAlign = 'right';
+      ctx.fillStyle = '#8bf5b5';
+      ctx.fillText(`SPECIAL: ${cfg.baselineName.toUpperCase()}`, hudRight, 10);
+      if (player.power === 2) {
+        ctx.fillStyle = '#ffe033';
+        ctx.fillText(`POWER: ${cfg.powerupName.toUpperCase()}!`, hudRight, 20);
+      } else if (player.power === 1) {
+        ctx.fillStyle = '#ff99a8';
+        ctx.fillText('SIZE: SUPER', hudRight, 20);
+      } else {
+        ctx.fillStyle = '#cbd5f5';
+        ctx.fillText('HIT ? BLOCKS FOR POWER!', hudRight, 20);
+      }
+    }
+  }
+
+  function renderTitle() {
+    window.Sprites.drawBackground(ctx, globalTime * 22, viewW, VIEW_H, globalTime);
+    // Ground strip across full parametric width
+    const tilesAcross = Math.ceil(viewW / TILE) + 1;
+    for (let c = 0; c < tilesAcross; c++) {
+      window.Sprites.drawTile(ctx, 'G', c * TILE, VIEW_H - 32, globalTime);
+      window.Sprites.drawTile(ctx, 'D', c * TILE, VIEW_H - 16, globalTime);
+    }
+
+    // Show both brothers standing proudly on the title screen!
+    const demoA = { x: Math.round(viewW / 2 - 136), y: VIEW_H - 58, w: 13, h: 26, vx: 0, vy: 0, facing: 1, onGround: true, power: 2, invulnTimer: 0, starTimer: 0, dashTimer: 0, doubleJumpSpin: 0 };
+    const demoB = { x: Math.round(viewW / 2 + 123), y: VIEW_H - 58, w: 13, h: 26, vx: 0, vy: 0, facing: -1, onGround: true, power: 2, invulnTimer: 0, starTimer: 0, dashTimer: 0, doubleJumpSpin: 0 };
+    window.Sprites.drawPlayer(ctx, demoA, window.CHARACTERS[0], globalTime);
+    window.Sprites.drawPlayer(ctx, demoB, window.CHARACTERS[1], globalTime);
+
+    // Retro 16-bit Logo Plaque (centered)
+    const plaqueW = Math.min(304, viewW - 24);
+    const px = Math.round(viewW / 2 - plaqueW / 2);
+    ctx.fillStyle = '#1a1e33';
+    ctx.fillRect(px, 22, plaqueW, 62);
+    ctx.fillStyle = '#d62839';
+    ctx.fillRect(px + 3, 25, plaqueW - 6, 56);
+    ctx.fillStyle = '#ff5964';
+    ctx.fillRect(px + 3, 25, plaqueW - 6, 6);
+
+    ctx.textAlign = 'center';
+    ctx.font = 'bold 21px monospace';
+    ctx.fillStyle = '#3b0a0f';
+    ctx.fillText('SUPER BROS. ADVENTURE', viewW / 2 + 2, 53);
+    ctx.fillStyle = '#ffe46b';
+    ctx.fillText('SUPER BROS. ADVENTURE', viewW / 2, 51);
+
+    ctx.font = 'bold 9px monospace';
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText('16-BIT LEVEL 1 PROTOTYPE • WATERPOLO & COMIC ANT EDITION', viewW / 2, 71);
+
+    // Menu options (centered)
+    const options = [
+      '2 PLAYERS — CLASSIC ALTERNATING TURNS',
+      '1 PLAYER  — BRO A (Double Jump + Waterpolo)',
+      '1 PLAYER  — BRO B (Dash + Climb + Comic Ant)'
+    ];
+    const menuW = Math.min(284, viewW - 20);
+    const mx = Math.round(viewW / 2 - menuW / 2);
+    ctx.fillStyle = 'rgba(12, 18, 36, 0.82)';
+    ctx.fillRect(mx, 102, menuW, 76);
+
+    options.forEach((label, idx) => {
+      const y = 122 + idx * 22;
+      const selected = idx === menuOption;
+      if (selected) {
+        ctx.fillStyle = '#ffe46b';
+        ctx.fillText('▶ ' + label + ' ◀', viewW / 2, y);
+      } else {
+        ctx.fillStyle = '#c4d2f5';
+        ctx.fillText(label, viewW / 2, y);
+      }
+    });
+
+    // Blinking Start prompt
+    if (Math.floor(globalTime * 2.5) % 2 === 0) {
+      ctx.font = 'bold 10px monospace';
+      ctx.fillStyle = '#1a1e33';
+      ctx.fillText('PRESS [A] ON XBOX CONTROLLER OR [ENTER / SPACE] TO PLAY', viewW / 2 + 1, 204);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText('PRESS [A] ON XBOX CONTROLLER OR [ENTER / SPACE] TO PLAY', viewW / 2, 203);
+    }
+  }
+
+  function renderReadyScreen() {
+    const rec = currentRecord();
+    const cfg = rec.charCfg;
+
+    ctx.fillStyle = '#101628';
+    ctx.fillRect(0, 0, viewW, VIEW_H);
+
+    ctx.textAlign = 'center';
+    ctx.font = 'bold 12px monospace';
+    ctx.fillStyle = '#99e9ff';
+    ctx.fillText('WORLD 1-1 — SUNNY MEADOW', viewW / 2, 56);
+
+    ctx.font = 'bold 22px monospace';
+    ctx.fillStyle = cfg.palette.cap;
+    ctx.fillText(`GET READY, ${cfg.name}!`, viewW / 2, 92);
+
+    // Preview sprite
+    const preview = {
+      x: viewW / 2 - 7, y: 112, w: 13, h: 26,
+      vx: 0, vy: 0, facing: 1, onGround: true,
+      power: rec.power, invulnTimer: 0, starTimer: 0, dashTimer: 0, doubleJumpSpin: 0
+    };
+    window.Sprites.drawPlayer(ctx, preview, cfg, globalTime);
+
+    ctx.font = 'bold 11px monospace';
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText(`LIVES: ♥ x ${rec.lives}    SCORE: ${rec.score}`, viewW / 2, 166);
+
+    ctx.font = 'bold 9px monospace';
+    ctx.fillStyle = '#8bf5b5';
+    ctx.fillText(`SPECIAL: ${cfg.baselineName}   •   POWER-UP: ${cfg.powerupName}`, viewW / 2, 192);
+
+    if (rec.checkpointReached) {
+      ctx.fillStyle = '#ffe46b';
+      ctx.fillText('★ STARTING FROM CHECKPOINT ★', viewW / 2, 214);
+    }
+
+    ctx.fillStyle = '#94a3c8';
+    ctx.fillText('Press [A] or [SPACE] to start immediately', viewW / 2, 244);
+  }
+
+  function renderSummaryScreen() {
+    ctx.fillStyle = '#101628';
+    ctx.fillRect(0, 0, viewW, VIEW_H);
+
+    ctx.textAlign = 'center';
+    ctx.font = 'bold 20px monospace';
+    ctx.fillStyle = '#ffe46b';
+    ctx.fillText('★ LEVEL 1 COMPLETE! ★', viewW / 2, 54);
+
+    const cardW = Math.min(340, viewW - 36);
+    const cardX = Math.round((viewW - cardW) / 2);
+
+    playersData.forEach((rec, i) => {
+      const y = 104 + i * 52;
+      ctx.fillStyle = 'rgba(255,255,255,0.08)';
+      ctx.fillRect(cardX, y - 22, cardW, 38);
+      ctx.textAlign = 'left';
+      ctx.font = 'bold 12px monospace';
+      ctx.fillStyle = rec.charCfg.palette.cap;
+      ctx.fillText(rec.charCfg.name, cardX + 16, y);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText(`SCORE: ${rec.score}   COINS: ${rec.coins}`, cardX + 86, y);
+      ctx.textAlign = 'right';
+      ctx.fillStyle = rec.cleared ? '#8bf5b5' : '#ff7582';
+      ctx.fillText(rec.cleared ? 'CLEARED!' : 'NICE TRY!', cardX + cardW - 14, y);
+    });
+
+    ctx.textAlign = 'center';
+    ctx.font = 'bold 10px monospace';
+    ctx.fillStyle = '#99e9ff';
+    ctx.fillText('Press [A] or [ENTER / SPACE] to return to Title Screen', viewW / 2, 232);
+  }
+
+  // --- Main Fixed-Timestep Loop ---
+  let lastTs = 0;
+  let titleNavCooldown = 0;
+
+  function tick(ts) {
+    if (!lastTs) lastTs = ts;
+    const dt = Math.min(0.04, (ts - lastTs) / 1000);
+    lastTs = ts;
+    globalTime += dt;
+    if (screenShake > 0) screenShake = Math.max(0, screenShake - dt);
+    if (titleNavCooldown > 0) titleNavCooldown = Math.max(0, titleNavCooldown - dt);
+
+    const activeCharSlot = playersData[activeSlot] ? playersData[activeSlot].slot : 0;
+    const inp = window.InputManager.poll(activeCharSlot);
+
+    if (mode === 'title') {
+      if ((inp.up || inp.leftPressed) && titleNavCooldown <= 0) {
+        menuOption = (menuOption + 2) % 3;
+        titleNavCooldown = 0.18;
+        window.SoundFX.coin();
+      } else if ((inp.down || inp.rightPressed) && titleNavCooldown <= 0) {
+        menuOption = (menuOption + 1) % 3;
+        titleNavCooldown = 0.18;
+        window.SoundFX.coin();
+      }
+      if (inp.confirmPressed || inp.jumpPressed) {
+        startNewGame(menuOption);
+      }
+    } else if (mode === 'ready') {
+      stateTimer -= dt;
+      if (stateTimer <= 0 || inp.confirmPressed || inp.jumpPressed) {
+        mode = 'playing';
+        window.SoundFX.startMusic('normal');
+      }
+    } else if (mode === 'playing') {
+      updatePlaying(dt, inp);
+    } else if (mode === 'paused') {
+      if (inp.pausePressed || inp.confirmPressed) {
+        mode = 'playing';
+        window.SoundFX.startMusic(player.starTimer > 0 ? 'star' : 'normal');
+      }
+    } else if (mode === 'flagpole') {
+      stateTimer += dt;
+      const groundY = level.groundRow * TILE;
+      if (player.y + player.h < groundY) {
+        player.y = Math.min(groundY - player.h, player.y + 130 * dt);
+      }
+      flagDropY = Math.min(108, flagDropY + 120 * dt);
+      updateParticlesAndPopups(dt);
+      if (stateTimer > 2.2) {
+        switchToNextTurn();
+      }
+    } else if (mode === 'dying') {
+      stateTimer -= dt;
+      player.vy += 820 * dt;
+      player.y += player.vy * dt;
+      if (stateTimer <= 0) {
+        switchToNextTurn();
+      }
+    } else if (mode === 'summary') {
+      stateTimer += dt;
+      if (stateTimer > 0.7 && (inp.confirmPressed || inp.jumpPressed)) {
+        mode = 'title';
+      }
+    }
+
+    render();
+    requestAnimationFrame(tick);
+  }
+
+  requestAnimationFrame(tick);
+})();

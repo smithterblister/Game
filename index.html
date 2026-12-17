@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Super Bros. Adventure — Level 1 Prototype</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div class="game-stage">
+    <canvas id="game-canvas" width="480" height="272" aria-label="Super Bros Adventure Game Screen"></canvas>
+
+    <div class="floating-toolbar" id="floating-toolbar">
+      <div id="gamepad-status" class="pill-chip" title="No Xbox/Gamepad detected — Keyboard Active">⌨️ KB</div>
+      <button id="btn-toot" class="chip-btn active" type="button" title="Toggle Double-Jump / Dash Toot Gag (T)">💨 Toot ON</button>
+      <button id="btn-mute" class="chip-btn" type="button" title="Toggle Music & SFX (M)">🔊</button>
+      <button id="btn-help" class="chip-btn" type="button" title="Controls Guide (H)">? Controls</button>
+      <button id="btn-fullscreen" class="chip-btn" type="button" title="Fullscreen (F)">⛶</button>
+    </div>
+
+    <div id="controls-popover" class="controls-popover hidden" role="dialog" aria-label="Game Controls">
+      <div class="popover-header">
+        <strong>CONTROLS &amp; ABILITIES</strong>
+        <span>Press H to close</span>
+      </div>
+      <div class="popover-section">
+        <div class="popover-title">🎮 Xbox Controller</div>
+        <div><b>D-Pad / Left Stick</b> Move</div>
+        <div><b>A</b> Jump &amp; Double Jump (Bro A)</div>
+        <div><b>X / B / Y</b> Run, Dash (Bro B) &amp; Power-Up</div>
+        <div><b>Start</b> Pause</div>
+      </div>
+      <div class="popover-section">
+        <div class="popover-title">⌨️ Keyboard</div>
+        <div><b>Arrows / WASD</b> Move</div>
+        <div><b>Space / Z / K</b> Jump</div>
+        <div><b>Shift / X / J</b> Run, Dash &amp; Power-Up</div>
+        <div><b>P / Esc</b> Pause</div>
+      </div>
+      <div class="popover-section">
+        <div class="popover-title">⭐ Brothers</div>
+        <div><b>Bro A</b> Double Jump + Waterpolo Ball</div>
+        <div><b>Bro B</b> Turbo Dash + <b>Auto Ledge Climb</b> + Comic Ant Hero</div>
+      </div>
+      <div class="popover-shortcuts">
+        Shortcuts: <b>T</b> Toot Gag • <b>M</b> Sound • <b>H</b> Controls • <b>F</b> Fullscreen
+      </div>
+    </div>
+  </div>
+
+  <!-- Classic script tags so the game runs even by double-clicking index.html offline! -->
+  <script src="js/characters.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/input.js"></script>
+  <script src="js/sprites.js"></script>
+  <script src="js/level1.js"></script>
+  <script src="js/game.js"></script>
+</body>
+</html>

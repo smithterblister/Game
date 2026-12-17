@@ -1,0 +1,16 @@
+# Windows & Google Drive metadata
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+desktop.ini
+
+# macOS metadata
+.DS_Store
+
+# Temporary & backup files
+*.tmp
+*.bak
+*~
+
+# Editor settings
+.vscode/
