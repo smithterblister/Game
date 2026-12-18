@@ -2,6 +2,19 @@
   'use strict';
 
   const TILE = 16;
+  const hubCache = new Map();
+  const fireCache = new Map();
+  const sawCache = new Map();
+
+  function makeOffscreen(w, h) {
+    if (typeof document === 'undefined' || !document.createElement) return null;
+    const c = document.createElement('canvas');
+    c.width = w;
+    c.height = h;
+    const octx = c.getContext('2d');
+    if (octx) octx.imageSmoothingEnabled = false;
+    return { c, octx };
+  }
 
   /**
    * Checks whether a circle { x, y, r } intersects an axis-aligned rectangle { x, y, w, h }.
@@ -63,114 +76,168 @@
       return nodes;
     }
 
+    function renderHubTo(tctx, hx, hy) {
+      if (kind === 'firebar') {
+        tctx.fillStyle = '#2d3345';
+        tctx.fillRect(hx, hy, 16, 16);
+        tctx.fillStyle = '#4b5563';
+        tctx.fillRect(hx + 1, hy + 1, 14, 14);
+        tctx.fillStyle = '#6b7280';
+        tctx.fillRect(hx + 1, hy + 1, 14, 2);
+        tctx.fillRect(hx + 1, hy + 1, 2, 14);
+        tctx.fillStyle = '#111827';
+        tctx.fillRect(hx + 2, hy + 2, 2, 2);
+        tctx.fillRect(hx + 12, hy + 2, 2, 2);
+        tctx.fillRect(hx + 2, hy + 12, 2, 2);
+        tctx.fillRect(hx + 12, hy + 12, 2, 2);
+        tctx.fillStyle = '#f97316';
+        tctx.fillRect(hx + 5, hy + 5, 6, 6);
+        tctx.fillStyle = '#fde047';
+        tctx.fillRect(hx + 6, hy + 6, 4, 4);
+      } else {
+        tctx.fillStyle = '#1f2937';
+        tctx.fillRect(hx, hy, 16, 16);
+        tctx.fillStyle = '#475569';
+        tctx.fillRect(hx + 1, hy + 1, 14, 14);
+        tctx.fillStyle = '#facc15';
+        tctx.fillRect(hx + 2, hy + 2, 12, 2);
+        tctx.fillStyle = '#111827';
+        tctx.fillRect(hx + 4, hy + 2, 2, 2);
+        tctx.fillRect(hx + 8, hy + 2, 2, 2);
+        tctx.fillRect(hx + 12, hy + 2, 2, 2);
+        tctx.fillStyle = '#94a3b8';
+        tctx.fillRect(hx + 5, hy + 5, 6, 6);
+        tctx.fillStyle = '#e2e8f0';
+        tctx.fillRect(hx + 6, hy + 6, 4, 4);
+      }
+    }
+
     function drawHub(ctx) {
       const hx = Math.round(cx - 8);
       const hy = Math.round(cy - 8);
-      if (kind === 'firebar') {
-        ctx.fillStyle = '#2d3345';
-        ctx.fillRect(hx, hy, 16, 16);
-        ctx.fillStyle = '#4b5563';
-        ctx.fillRect(hx + 1, hy + 1, 14, 14);
-        ctx.fillStyle = '#6b7280';
-        ctx.fillRect(hx + 1, hy + 1, 14, 2);
-        ctx.fillRect(hx + 1, hy + 1, 2, 14);
-        // Corner rivets
-        ctx.fillStyle = '#111827';
-        ctx.fillRect(hx + 2, hy + 2, 2, 2);
-        ctx.fillRect(hx + 12, hy + 2, 2, 2);
-        ctx.fillRect(hx + 2, hy + 12, 2, 2);
-        ctx.fillRect(hx + 12, hy + 12, 2, 2);
-        // Glowing ember center
-        ctx.fillStyle = '#f97316';
-        ctx.fillRect(hx + 5, hy + 5, 6, 6);
-        ctx.fillStyle = '#fde047';
-        ctx.fillRect(hx + 6, hy + 6, 4, 4);
-      } else {
-        ctx.fillStyle = '#1f2937';
-        ctx.fillRect(hx, hy, 16, 16);
-        ctx.fillStyle = '#475569';
-        ctx.fillRect(hx + 1, hy + 1, 14, 14);
-        // Yellow-black caution stripe along top
-        ctx.fillStyle = '#facc15';
-        ctx.fillRect(hx + 2, hy + 2, 12, 2);
-        ctx.fillStyle = '#111827';
-        ctx.fillRect(hx + 4, hy + 2, 2, 2);
-        ctx.fillRect(hx + 8, hy + 2, 2, 2);
-        ctx.fillRect(hx + 12, hy + 2, 2, 2);
-        // Steel center axle
-        ctx.fillStyle = '#94a3b8';
-        ctx.fillRect(hx + 5, hy + 5, 6, 6);
-        ctx.fillStyle = '#e2e8f0';
-        ctx.fillRect(hx + 6, hy + 6, 4, 4);
+      let off = hubCache.get(kind);
+      if (!off && typeof document !== 'undefined' && document.createElement) {
+        const created = makeOffscreen(16, 16);
+        if (created && created.octx) {
+          renderHubTo(created.octx, 0, 0);
+          hubCache.set(kind, created.c);
+          off = created.c;
+        }
       }
+      if (off) {
+        ctx.drawImage(off, hx, hy);
+        return;
+      }
+      renderHubTo(ctx, hx, hy);
+    }
+
+    function renderFireTo(tctx, px, py, pulse) {
+      const outerHalf = pulse ? 4 : 3;
+      tctx.fillStyle = '#dc2626';
+      tctx.fillRect(px - outerHalf, py - outerHalf, outerHalf * 2, outerHalf * 2);
+      tctx.fillStyle = '#f97316';
+      tctx.fillRect(px - 3, py - 3, 6, 6);
+      tctx.fillStyle = '#fde047';
+      tctx.fillRect(px - 2, py - 2, 4, 4);
+      tctx.fillStyle = '#fef08a';
+      const coreOff = pulse ? 0 : -1;
+      tctx.fillRect(px - 1 + coreOff, py - 1, 2, 2);
     }
 
     function drawFireNodes(ctx, nodes, time) {
       const flicker = Math.floor(time * 14);
+      const hasDoc = typeof document !== 'undefined' && document.createElement;
       for (let i = 0; i < nodes.length; i++) {
         const n = nodes[i];
         const px = Math.round(n.x);
         const py = Math.round(n.y);
-        const pulse = (flicker + i) % 2 === 0;
-        const outerHalf = pulse ? 4 : 3;
+        const pulse = (flicker + i) % 2 === 0 ? 1 : 0;
 
-        // Crisp 16-bit layered pixel fireball
-        ctx.fillStyle = '#dc2626';
-        ctx.fillRect(px - outerHalf, py - outerHalf, outerHalf * 2, outerHalf * 2);
-        ctx.fillStyle = '#f97316';
-        ctx.fillRect(px - 3, py - 3, 6, 6);
-        ctx.fillStyle = '#fde047';
-        ctx.fillRect(px - 2, py - 2, 4, 4);
-        ctx.fillStyle = '#fef08a';
-        const coreOff = pulse ? 0 : -1;
-        ctx.fillRect(px - 1 + coreOff, py - 1, 2, 2);
+        if (hasDoc) {
+          let off = fireCache.get(pulse);
+          if (!off) {
+            const created = makeOffscreen(8, 8);
+            if (created && created.octx) {
+              renderFireTo(created.octx, 4, 4, pulse);
+              fireCache.set(pulse, created.c);
+              off = created.c;
+            }
+          }
+          if (off) {
+            ctx.drawImage(off, px - 4, py - 4);
+            continue;
+          }
+        }
+        renderFireTo(ctx, px, py, pulse);
       }
     }
 
-    function drawSawDisc(ctx, x, y, outerR, teethCount, phase) {
-      ctx.save();
-      ctx.translate(x, y);
-      ctx.rotate(phase);
+    function renderSawDiscTo(tctx, ox, oy, outerR, teethCount, phase) {
+      tctx.save();
+      tctx.translate(ox, oy);
+      tctx.rotate(phase);
 
-      // Serrated teeth ring
-      ctx.fillStyle = '#1e293b';
-      ctx.beginPath();
+      tctx.fillStyle = '#1e293b';
+      tctx.beginPath();
       for (let k = 0; k < teethCount * 2; k++) {
         const a = (Math.PI * k) / teethCount;
         const r = k % 2 === 0 ? outerR + 1.8 : outerR - 1.2;
         const tx = Math.cos(a) * r;
         const ty = Math.sin(a) * r;
-        if (k === 0) ctx.moveTo(tx, ty);
-        else ctx.lineTo(tx, ty);
+        if (k === 0) tctx.moveTo(tx, ty);
+        else tctx.lineTo(tx, ty);
       }
-      ctx.closePath();
-      ctx.fill();
+      tctx.closePath();
+      tctx.fill();
 
-      // Metallic silver blade face
-      ctx.fillStyle = '#e2e8f0';
-      ctx.beginPath();
+      tctx.fillStyle = '#e2e8f0';
+      tctx.beginPath();
       for (let k = 0; k < teethCount * 2; k++) {
         const a = (Math.PI * k) / teethCount;
         const r = k % 2 === 0 ? outerR + 0.7 : outerR - 1.7;
         const tx = Math.cos(a) * r;
         const ty = Math.sin(a) * r;
-        if (k === 0) ctx.moveTo(tx, ty);
-        else ctx.lineTo(tx, ty);
+        if (k === 0) tctx.moveTo(tx, ty);
+        else tctx.lineTo(tx, ty);
       }
-      ctx.closePath();
-      ctx.fill();
+      tctx.closePath();
+      tctx.fill();
 
-      // Inner dark ring & red center cap
-      ctx.fillStyle = '#64748b';
-      ctx.beginPath();
-      ctx.arc(0, 0, Math.max(1.8, outerR * 0.45), 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = '#ef4444';
-      ctx.beginPath();
-      ctx.arc(0, 0, Math.max(1.1, outerR * 0.25), 0, Math.PI * 2);
-      ctx.fill();
+      tctx.fillStyle = '#64748b';
+      tctx.beginPath();
+      tctx.arc(0, 0, Math.max(1.8, outerR * 0.45), 0, Math.PI * 2);
+      tctx.fill();
+      tctx.fillStyle = '#ef4444';
+      tctx.beginPath();
+      tctx.arc(0, 0, Math.max(1.1, outerR * 0.25), 0, Math.PI * 2);
+      tctx.fill();
 
-      ctx.restore();
+      tctx.restore();
+    }
+
+    function drawSawDisc(ctx, x, y, outerR, teethCount, phase) {
+      if (typeof document !== 'undefined' && document.createElement) {
+        const pitch = (Math.PI * 2) / teethCount;
+        const norm = (((phase % pitch) + pitch) % pitch) / pitch;
+        const q = Math.floor(norm * 4) % 4;
+        const key = `${outerR}_${teethCount}_${q}`;
+        const size = Math.ceil((outerR + 3) * 2);
+        const half = size / 2;
+        let off = sawCache.get(key);
+        if (!off) {
+          const created = makeOffscreen(size, size);
+          if (created && created.octx) {
+            renderSawDiscTo(created.octx, half, half, outerR, teethCount, (pitch * q) / 4);
+            sawCache.set(key, created.c);
+            off = created.c;
+          }
+        }
+        if (off) {
+          ctx.drawImage(off, Math.round(x - half), Math.round(y - half));
+          return;
+        }
+      }
+      renderSawDiscTo(ctx, x, y, outerR, teethCount, phase);
     }
 
     function drawCutterArm(ctx, nodes) {
@@ -210,10 +277,21 @@
       }
     }
 
+    const reach = segments * spacing + 14;
+
     return {
       cfg: { col, row, kind, segments, spacing, speed, radius, doubleEnded, solidHub },
       getAngle: () => angle,
       getNodes,
+
+      isVisible(camX, camY, viewW, viewH) {
+        return (
+          cx + reach >= camX &&
+          cx - reach <= camX + viewW &&
+          cy + reach >= camY &&
+          cy - reach <= camY + viewH
+        );
+      },
 
       update(dt) {
         angle = (angle + speed * dt) % (Math.PI * 2);

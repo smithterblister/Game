@@ -525,7 +525,7 @@ window.Sprites16Bit = (function () {
 
   function drawCloud(ctx, x, y, scale) {
     const s = scale;
-    const off = getCachedSprite('cloud_base', 40, 18, (c) => {
+    const base = getCachedSprite('cloud_base', 40, 18, (c) => {
       px(c, 6, 0, 26, 12, '#6cb0e8');
       px(c, 0, 4, 38, 13, '#6cb0e8');
       px(c, 7, 1, 24, 10, '#ffffff');
@@ -535,8 +535,17 @@ window.Sprites16Bit = (function () {
       px(c, 14, 6, 2, 3, '#3f76ba');
       px(c, 21, 6, 2, 3, '#3f76ba');
     });
-    if (off) {
-      ctx.drawImage(off, Math.round(x - s), Math.round(y - s), Math.round(40 * s), Math.round(18 * s));
+    if (base) {
+      const sw = Math.round(40 * s);
+      const sh = Math.round(18 * s);
+      const scaled = getCachedSprite(`cloud_s_${Math.round(s * 100)}`, sw, sh, (c) => {
+        c.drawImage(base, 0, 0, sw, sh);
+      });
+      if (scaled) {
+        ctx.drawImage(scaled, Math.round(x - s), Math.round(y - s));
+        return;
+      }
+      ctx.drawImage(base, Math.round(x - s), Math.round(y - s), sw, sh);
       return;
     }
     px(ctx, x + 5 * s, y - 1 * s, 26 * s, 12 * s, '#6cb0e8');

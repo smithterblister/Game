@@ -1940,6 +1940,10 @@
     const endCol = Math.min(level.cols - 1, Math.ceil((camX + viewW) / TILE) + 1);
     const startRow = Math.max(0, Math.floor(camY / TILE) - 1);
     const endRow = Math.min(level.rows - 1, Math.ceil((camY + VIEW_H) / TILE) + 1);
+    const visLeft = camX - 24;
+    const visRight = camX + viewW + 24;
+    const visTop = camY - 24;
+    const visBottom = camY + VIEW_H + 24;
     const isPiping = !!player.pipeState;
     for (let r = startRow; r <= endRow; r++) {
       for (let c = startCol; c <= endCol; c++) {
@@ -1955,6 +1959,10 @@
     if (level.woodenGates && window.Sprites.drawWoodenGateHeader) {
       const solvedMap = currentRecord().solvedPuzzles;
       for (const gate of level.woodenGates) {
+        if (
+          gate.col < startCol - 2 || gate.col > endCol + 2 ||
+          gate.lockRow < startRow - 2 || gate.lockRow > endRow + 2
+        ) continue;
         const isOpen = Boolean(solvedMap && solvedMap[gate.id] && solvedMap[gate.id].solved);
         window.Sprites.drawWoodenGateHeader(ctx, gate, isOpen, globalTime);
       }
@@ -1963,12 +1971,20 @@
     // Draw Pipe Destination & Two-Way Signs (Level 2)
     if (level.pipeSigns && window.Sprites.drawPipeSign) {
       for (const ps of level.pipeSigns) {
+        if (
+          ps.col < startCol - 2 || ps.col > endCol + 2 ||
+          ps.row < startRow - 2 || ps.row > endRow + 2
+        ) continue;
         window.Sprites.drawPipeSign(ctx, ps, globalTime);
       }
     }
 
     // Draw Roadworks fork markers!
     for (const sign of level.roadworksSigns) {
+      if (
+        sign.col < startCol - 3 || sign.col > endCol + 3 ||
+        sign.row < startRow - 4 || sign.row > endRow + 3
+      ) continue;
       window.Sprites.drawRoadworksSign(
         ctx,
         sign.col * TILE,
@@ -1980,37 +1996,59 @@
     }
 
     // Draw Checkpoint Flag
-    window.Sprites.drawCheckpoint(
-      ctx,
-      level.checkpoint.col * TILE,
-      level.checkpoint.row * TILE,
-      currentRecord().checkpointReached,
-      globalTime
-    );
+    if (
+      level.checkpoint.col >= startCol - 2 && level.checkpoint.col <= endCol + 2 &&
+      level.checkpoint.row >= startRow - 3 && level.checkpoint.row <= endRow + 3
+    ) {
+      window.Sprites.drawCheckpoint(
+        ctx,
+        level.checkpoint.col * TILE,
+        level.checkpoint.row * TILE,
+        currentRecord().checkpointReached,
+        globalTime
+      );
+    }
 
     // Draw Flagpole & Castle
-    window.Sprites.drawFlagpoleAndCastle(
-      ctx,
-      level.flagpoleCol * TILE,
-      level.groundRow * TILE,
-      flagDropY
-    );
+    const poleX = level.flagpoleCol * TILE;
+    const poleGroundY = level.groundRow * TILE;
+    if (
+      poleX + 120 >= camX && poleX - 32 <= camX + viewW &&
+      poleGroundY >= camY - 24 && poleGroundY - 150 <= camY + VIEW_H
+    ) {
+      window.Sprites.drawFlagpoleAndCastle(
+        ctx,
+        poleX,
+        poleGroundY,
+        flagDropY
+      );
+    }
 
     // Draw floating coins
     for (const [cc, cr] of level.coins) {
-      if (cc >= startCol && cc <= endCol) {
+      if (cc >= startCol && cc <= endCol && cr >= startRow && cr <= endRow) {
         window.Sprites.drawCoin(ctx, cc * TILE, cr * TILE, globalTime);
       }
     }
 
     // Draw pickups & active Pizza Slice launchers
-    for (const p of pickups) window.Sprites.drawPickup(ctx, p, globalTime);
+    for (const p of pickups) {
+      if (p.x + p.w >= visLeft && p.x <= visRight && p.y + p.h >= visTop && p.y <= visBottom) {
+        window.Sprites.drawPickup(ctx, p, globalTime);
+      }
+    }
     for (const pl of pizzaLaunchers) {
-      if (pl.respawnTimer <= 0) window.Sprites.drawPizzaSlice(ctx, pl, globalTime);
+      if (pl.respawnTimer <= 0 && pl.x + pl.w >= visLeft && pl.x <= visRight && pl.y + pl.h >= visTop && pl.y <= visBottom) {
+        window.Sprites.drawPizzaSlice(ctx, pl, globalTime);
+      }
     }
 
     // Draw enemies
-    for (const e of enemies) window.Sprites.drawEnemy(ctx, e, globalTime);
+    for (const e of enemies) {
+      if (e.x + e.w >= visLeft && e.x <= visRight && e.y + e.h >= visTop && e.y <= visBottom) {
+        window.Sprites.drawEnemy(ctx, e, globalTime);
+      }
+    }
 
     // Draw projectiles (Waterpolo Ball & Comic Ant Hero!)
     for (const pr of projectiles) {
@@ -2025,12 +2063,28 @@
 
     // Draw Math Puzzles (sign, digit blocks, bridge highlights, fireworks)
     for (const mp of mathPuzzles) {
+      const cfg = mp.cfg;
+      const hasFx = (mp.fireworks && mp.fireworks.length > 0) || (mp.sparks && mp.sparks.length > 0);
+      if (!hasFx && cfg) {
+        const minC = Math.min(cfg.signCol, ...(cfg.blockCols || [cfg.signCol]));
+        const maxC = Math.max(cfg.signCol, ...(cfg.blockCols || [cfg.signCol]), typeof cfg.resetCol === 'number' ? cfg.resetCol : cfg.signCol);
+        const minR = Math.min(cfg.signRow, cfg.blockRow);
+        const maxR = Math.max(cfg.signRow, cfg.blockRow);
+        const revealVisible = (cfg.revealTiles || []).some(
+          (rt) => rt.col >= startCol - 1 && rt.col <= endCol + 1 && rt.row >= startRow - 1 && rt.row <= endRow + 1
+        );
+        if (!revealVisible && (maxC < startCol - 4 || minC > endCol + 4 || maxR < startRow - 3 || minR > endRow + 3)) {
+          continue;
+        }
+      }
       mp.draw(ctx, globalTime, bumpedTiles);
     }
 
     // Draw Rotating Hazards (360-deg firebars & treetop cutters)
     for (const rh of rotatingHazards) {
-      rh.draw(ctx, globalTime);
+      if (!rh.isVisible || rh.isVisible(camX, camY, viewW, VIEW_H)) {
+        rh.draw(ctx, globalTime);
+      }
     }
 
     // Draw Player (and foreground pipe tiles on top if sliding through a warp pipe!)
