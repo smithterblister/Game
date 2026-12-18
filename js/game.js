@@ -44,6 +44,7 @@
   let particles = [];
   let popups = []; // floating score / comic POW! bursts
   let bumpedTiles = new Map(); // "c,r" -> bump offset
+  let springStates = new Map(); // "c,r" -> remaining bounce animation timer
   let camX = 0;
   let camY = 0;
   let flagDropY = 0;
@@ -449,6 +450,7 @@
       level = window.LEVEL_1_V2.build();
     }
     bumpedTiles.clear();
+    springStates.clear();
     pickups = [];
     pizzaLaunchers = (level.pizzaLaunchers || []).map((pl) => ({
       ...pl,
@@ -1442,6 +1444,7 @@
       player.onGround = false;
       player.doubleJumpAvailable = true;
       player.airDashAvailable = true;
+      springStates.set(`${footCol},${footRow}`, 0.32);
       window.SoundFX.spring();
       spawnParticles(footCol * TILE + 8, footRow * TILE + 4, '#ff7582', 6, 80);
     }
@@ -1888,6 +1891,11 @@
       if (next >= 0) bumpedTiles.delete(k);
       else bumpedTiles.set(k, next);
     }
+    for (const [k, timer] of springStates.entries()) {
+      const next = timer - dt;
+      if (next <= 0) springStates.delete(k);
+      else springStates.set(k, next);
+    }
   }
 
   function updateParticlesAndPopups(dt) {
@@ -1973,7 +1981,15 @@
         const ch = level.grid[r][c];
         if (ch !== '.' && (!isPiping || (ch !== '[' && ch !== ']' && ch !== 'L' && ch !== 'R'))) {
           const bump = bumpedTiles.get(`${c},${r}`) || 0;
-          window.Sprites.drawTile(ctx, ch, c * TILE, r * TILE, globalTime, bump);
+          let meta = null;
+          if (ch === '^') {
+            meta = { springTimer: springStates.get(`${c},${r}`) || 0 };
+          } else if (ch === 'T') {
+            meta = { leftEdge: tileAt(c - 1, r) !== 'T', rightEdge: tileAt(c + 1, r) !== 'T' };
+          } else if (ch === 'a') {
+            meta = { isBurrowWall: tileAt(c, r - 1) !== 'A' };
+          }
+          window.Sprites.drawTile(ctx, ch, c * TILE, r * TILE, globalTime, bump, meta);
         }
       }
     }

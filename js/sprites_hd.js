@@ -51,6 +51,10 @@ window.SpritesHD = (function () {
       v: loadImg('assets/hd/tile_lava_fill.png')
     },
     lock: loadImg('assets/hd/tile_lock.png'),
+    springCompressed: loadImg('assets/hd/tile_spring_compressed.png'),
+    springLaunch: loadImg('assets/hd/tile_spring_launch.png'),
+    canopyCorner: loadImg('assets/hd/tile_canopy_corner.png'),
+    burrowWall: loadImg('assets/hd/tile_burrow_wall.png'),
     pipeTop: loadImg('assets/hd/pipe_top.png'),
     pipeBody: loadImg('assets/hd/pipe_body.png'),
     castle: loadImg('assets/hd/castle.png'),
@@ -279,7 +283,7 @@ window.SpritesHD = (function () {
 
   // --- HD Tiles (16x16 logical cells rendered at 3x HD) ---
 
-  function drawTile(ctx, type, x, y, time, bumpY = 0) {
+  function drawTile(ctx, type, x, y, time, bumpY = 0, meta = null) {
     const ty = y + bumpY;
 
     // Warp pipe halves: sleek overhanging lip (40px wide) over a flush 32px shaft
@@ -317,14 +321,56 @@ window.SpritesHD = (function () {
         ctx.drawImage(grassImg, x - 1.5, ty - 0.5, 19, 16.8);
         return;
       }
-    } else if (type === 'D' || type === 't' || type === 'a' || type === 'w' || type === 'v') {
+    } else if (type === '^') {
+      const st = (meta && meta.springTimer) || 0;
+      let img = assets.tiles['^'];
+      let drawH = 16;
+      if (st > 0.23 && ready(assets.springCompressed)) {
+        img = assets.springCompressed;
+        drawH = 12;
+      } else if (st > 0.06 && ready(assets.springLaunch)) {
+        img = assets.springLaunch;
+        drawH = 24;
+      }
+      if (ready(img)) {
+        const drawW = drawH * (img.naturalWidth / img.naturalHeight);
+        ctx.drawImage(img, x + 8 - drawW / 2, ty + 16 - drawH, drawW, drawH);
+        return;
+      }
+    } else if (type === 'a') {
+      const img = (meta && meta.isBurrowWall && ready(assets.burrowWall))
+        ? assets.burrowWall
+        : assets.tiles.a;
+      if (ready(img)) {
+        ctx.drawImage(img, x - 0.3, ty - 0.3, 16.6, 16.6);
+        return;
+      }
+    } else if (type === 'D' || type === 't' || type === 'w' || type === 'v') {
       const img = assets.tiles[type];
       if (ready(img)) {
         ctx.drawImage(img, x - 0.3, ty - 0.3, 16.6, 16.6);
         return;
       }
-    } else if (type === 'T' || type === 'A') {
-      const img = assets.tiles[type];
+    } else if (type === 'T') {
+      if (meta && meta.rightEdge && !meta.leftEdge && ready(assets.canopyCorner)) {
+        ctx.drawImage(assets.canopyCorner, x - 0.3, ty, 16.6, 16.4);
+        return;
+      }
+      if (meta && meta.leftEdge && !meta.rightEdge && ready(assets.canopyCorner)) {
+        ctx.save();
+        ctx.translate(x + 16.3, ty);
+        ctx.scale(-1, 1);
+        ctx.drawImage(assets.canopyCorner, 0, 0, 16.6, 16.4);
+        ctx.restore();
+        return;
+      }
+      const img = assets.tiles.T;
+      if (ready(img)) {
+        ctx.drawImage(img, x - 0.3, ty, 16.6, 16.4);
+        return;
+      }
+    } else if (type === 'A') {
+      const img = assets.tiles.A;
       if (ready(img)) {
         ctx.drawImage(img, x - 0.3, ty, 16.6, 16.4);
         return;
@@ -619,10 +665,10 @@ window.SpritesHD = (function () {
     if (e.kind === 'stomper') {
       if (e.squished) {
         img = assets.goomba.squished;
-        drawH = 11;
+        drawH = 13;
       } else {
         img = Math.floor(time * 9) % 2 === 0 ? assets.goomba.walk1 : assets.goomba.walk2;
-        drawH = 19;
+        drawH = 23;
       }
     } else if (e.kind === 'shell') {
       if (e.inShell) {
