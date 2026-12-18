@@ -191,7 +191,37 @@ window.SpritesHD = (function () {
     ctx.restore();
   }
 
-  // --- Mirror-Tiled 3-Floor Parallax Backgrounds (Zero Overdraw!) ---
+  // --- Seamless Pre-Baked Mirrored 3-Floor Parallax Backgrounds (Zero Seam, Zero Overdraw!) ---
+
+  const bgStripCache = {};
+
+  function getMirroredBgStrip(img, viewH) {
+    const key = `${img.src || ''}|${viewH}`;
+    if (bgStripCache[key]) return bgStripCache[key];
+
+    const trim = 6;
+    const srcW = Math.max(16, img.naturalWidth - trim * 2);
+    const srcH = img.naturalHeight;
+    const spanW = Math.round(viewH * (srcW / srcH));
+    const stripW = spanW * 2;
+
+    if (typeof document === 'undefined' || !document.createElement) return null;
+    const off = document.createElement('canvas');
+    off.width = stripW;
+    off.height = viewH;
+    const octx = off.getContext('2d');
+    // Left half: trimmed normal image (1px overlap across center join)
+    octx.drawImage(img, trim, 0, srcW, srcH, 0, 0, spanW + 1, viewH);
+    // Right half: trimmed horizontally mirrored image
+    octx.save();
+    octx.translate(stripW, 0);
+    octx.scale(-1, 1);
+    octx.drawImage(img, trim, 0, srcW, srcH, 0, 0, spanW + 1, viewH);
+    octx.restore();
+
+    bgStripCache[key] = off;
+    return off;
+  }
 
   function drawMirroredBg(ctx, img, parallaxSpeed, camX, viewW, viewH, fallbackTop, fallbackBot) {
     if (!ready(img)) {
@@ -202,7 +232,19 @@ window.SpritesHD = (function () {
       ctx.fillRect(0, 0, viewW, viewH);
       return;
     }
-    const spanW = Math.round(viewH * (img.naturalWidth / img.naturalHeight));
+    const strip = getMirroredBgStrip(img, viewH);
+    if (strip) {
+      const stripW = strip.width;
+      const px = camX * parallaxSpeed;
+      const offset = ((px % stripW) + stripW) % stripW;
+      for (let dx = -offset; dx < viewW; dx += stripW) {
+        ctx.drawImage(strip, Math.round(dx), 0, stripW + 1, viewH);
+      }
+      return;
+    }
+    const trim = 6;
+    const srcW = Math.max(16, img.naturalWidth - trim * 2);
+    const spanW = Math.round(viewH * (srcW / img.naturalHeight));
     const px = camX * parallaxSpeed;
     const first = Math.floor(px / spanW);
     const last = Math.ceil((px + viewW) / spanW);
@@ -212,10 +254,10 @@ window.SpritesHD = (function () {
         ctx.save();
         ctx.translate(dx + spanW, 0);
         ctx.scale(-1, 1);
-        ctx.drawImage(img, 0, 0, spanW + 1, viewH);
+        ctx.drawImage(img, trim, 0, srcW, img.naturalHeight, 0, 0, spanW + 1, viewH);
         ctx.restore();
       } else {
-        ctx.drawImage(img, dx, 0, spanW + 1, viewH);
+        ctx.drawImage(img, trim, 0, srcW, img.naturalHeight, dx, 0, spanW + 1, viewH);
       }
     }
   }
@@ -253,13 +295,22 @@ window.SpritesHD = (function () {
   function drawTile(ctx, type, x, y, time, bumpY = 0) {
     const ty = y + bumpY;
 
-    // Warp pipe halves sliced from Warp Pipe 2 PNG
+    // Warp pipe halves: sleek overhanging lip (40px wide) over a flush 32px shaft
     if (type === '[' || type === ']') {
-      const img = assets.pipeTop;
-      if (ready(img)) {
-        const hw = img.naturalWidth / 2;
-        const sx = type === '[' ? 0 : hw;
-        ctx.drawImage(img, sx, 0, hw, img.naturalHeight, x, ty, 16, 16);
+      const topImg = assets.pipeTop;
+      const bodyImg = assets.pipeBody;
+      if (ready(topImg)) {
+        if (ready(bodyImg)) {
+          const bhw = bodyImg.naturalWidth / 2;
+          const bsx = type === '[' ? 0 : bhw;
+          ctx.drawImage(bodyImg, bsx, 0, bhw, bodyImg.naturalHeight, x, ty + 10, 16, 6.4);
+        }
+        const hw = topImg.naturalWidth / 2;
+        if (type === '[') {
+          ctx.drawImage(topImg, 0, 0, hw, topImg.naturalHeight, x - 4, ty, 20.1, 11.5);
+        } else {
+          ctx.drawImage(topImg, hw, 0, hw, topImg.naturalHeight, x - 0.1, ty, 20.1, 11.5);
+        }
         return;
       }
     } else if (type === 'L' || type === 'R') {
@@ -267,7 +318,28 @@ window.SpritesHD = (function () {
       if (ready(img)) {
         const hw = img.naturalWidth / 2;
         const sx = type === 'L' ? 0 : hw;
-        ctx.drawImage(img, sx, 0, hw, img.naturalHeight, x, ty, 16, 16);
+        ctx.drawImage(img, sx, 0, hw, img.naturalHeight, x, ty - 0.3, 16, 16.6);
+        return;
+      }
+    } else if (type === 'G') {
+      const grassImg = assets.tiles.G;
+      if (ready(grassImg)) {
+        if (ready(assets.tiles.D)) {
+          ctx.drawImage(assets.tiles.D, x - 0.3, ty + 4, 16.6, 12.4);
+        }
+        ctx.drawImage(grassImg, x - 1.5, ty - 0.5, 19, 16.8);
+        return;
+      }
+    } else if (type === 'D' || type === 't' || type === 'a' || type === 'w' || type === 'v') {
+      const img = assets.tiles[type];
+      if (ready(img)) {
+        ctx.drawImage(img, x - 0.3, ty - 0.3, 16.6, 16.6);
+        return;
+      }
+    } else if (type === 'T' || type === 'A') {
+      const img = assets.tiles[type];
+      if (ready(img)) {
+        ctx.drawImage(img, x - 0.3, ty, 16.6, 16.4);
         return;
       }
     } else if (type === '=') {
@@ -296,7 +368,7 @@ window.SpritesHD = (function () {
       const img = assets.tiles[type];
       if (ready(img)) {
         const bob = Math.sin(time * 5 + x * 0.15) * 0.9;
-        ctx.drawImage(img, x, ty + bob, 16, 16 - bob * 0.4);
+        ctx.drawImage(img, x - 0.3, ty + bob, 16.6, 16.4 - bob * 0.4);
         return;
       }
     } else {

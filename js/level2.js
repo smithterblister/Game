@@ -32,6 +32,17 @@
         setTile(c, r, 'L');
         setTile(c + 1, r, 'R');
       }
+      // Extend pipe body down through contiguous ground tiles on the same floor
+      const floorEnd = Math.min(ROWS - 1, Math.floor(baseBottomRow / 17) * 17 + 16);
+      const groundChars = 'GDTtAaH';
+      for (let r = baseBottomRow + 1; r <= floorEnd; r++) {
+        if (groundChars.includes(grid[r][c]) && groundChars.includes(grid[r][c + 1])) {
+          setTile(c, r, 'L');
+          setTile(c + 1, r, 'R');
+        } else {
+          break;
+        }
+      }
     }
 
     // =========================================================

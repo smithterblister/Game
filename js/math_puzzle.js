@@ -286,11 +286,76 @@
         const hdRed = isHd ? window.SpritesHD.getAsset('math_red') : null;
 
         if (hdReady(hdSign)) {
-          const sw = Math.max(76, textW + 18);
-          const sh = Math.round(sw * (hdSign.naturalHeight / hdSign.naturalWidth));
+          // Keep the HD wooden sign at a neat, regular size proportional to the players
+          const sw = 52;
+          const sh = Math.round(sw * 0.78);
           const sbx = Math.round(sx + 8 - sw / 2);
           const sby = sy + TILE - sh + 2;
           ctx.drawImage(hdSign, sbx, sby, sw, sh);
+
+          // Optional puzzle identifier (PZ0, PZ1, PZ2) floats neatly above the wooden sign
+          if (cfg.label) {
+            const lbl = String(cfg.label);
+            const lblTextW = (spr && spr.measurePixelText) ? spr.measurePixelText(lbl, 0.9) : lbl.length * 5.5;
+            const tabW = Math.max(26, lblTextW + 10);
+            const tabH = 11;
+            const tabX = Math.round(sx + 8 - tabW / 2);
+            const tabY = sby - tabH - 2;
+            ctx.save();
+            ctx.fillStyle = instance.solved ? '#15803d' : '#1e293b';
+            ctx.strokeStyle = instance.solved ? '#86efac' : '#facc15';
+            ctx.lineWidth = 1;
+            if (ctx.roundRect) {
+              ctx.beginPath();
+              ctx.roundRect(tabX + 0.5, tabY + 0.5, tabW - 1, tabH - 1, 3);
+              ctx.fill();
+              ctx.stroke();
+            } else {
+              ctx.fillRect(tabX, tabY, tabW, tabH);
+              ctx.strokeRect(tabX + 0.5, tabY + 0.5, tabW - 1, tabH - 1);
+            }
+            ctx.restore();
+            if (spr && spr.drawPixelText) {
+              spr.drawPixelText(ctx, lbl, sx + 8, tabY + tabH / 2, {
+                align: 'center',
+                baseline: 'middle',
+                scale: 0.9,
+                color: instance.solved ? '#dcfce7' : '#facc15',
+                shadow: '#0f172a'
+              });
+            } else {
+              ctx.save();
+              ctx.textAlign = 'center';
+              ctx.textBaseline = 'middle';
+              ctx.font = 'bold 8px monospace';
+              ctx.fillStyle = instance.solved ? '#dcfce7' : '#facc15';
+              ctx.fillText(lbl, sx + 8, tabY + tabH / 2 + 0.5);
+              ctx.restore();
+            }
+          }
+
+          // Center the equation text cleanly inside the wooden plank face
+          const eqCx = sx + 8;
+          const eqCy = sby + Math.round(sh * 0.39);
+          const baseTextW = (spr && spr.measurePixelText) ? spr.measurePixelText(label, 1) : label.length * 6;
+          const eqScale = Math.min(0.88, (sw - 10) / Math.max(1, baseTextW));
+          if (spr && spr.drawPixelText) {
+            spr.drawPixelText(ctx, label, eqCx, eqCy, {
+              align: 'center',
+              baseline: 'middle',
+              scale: eqScale,
+              color: instance.solved ? '#86efac' : '#fffbeb',
+              shadow: '#3b1d08'
+            });
+          } else {
+            ctx.save();
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.font = `bold ${Math.max(6, Math.round(8 * eqScale))}px monospace`;
+            ctx.fillStyle = instance.solved ? '#86efac' : '#fffbeb';
+            ctx.fillText(label, eqCx, eqCy + 0.5);
+            ctx.restore();
+          }
         } else {
           // Wooden post anchored onto row (signRow + 1)
           ctx.fillStyle = '#78350f';
@@ -306,56 +371,56 @@
           ctx.strokeStyle = instance.solved ? '#facc15' : '#f59e0b';
           ctx.lineWidth = 1;
           ctx.strokeRect(bx + 2.5, by + 2.5, boardW - 5, boardH - 5);
-        }
 
-        // Optional puzzle nameplate tab above equation sign (e.g. PZ0, PZ1, PZ2)
-        if (cfg.label) {
-          const lbl = String(cfg.label);
-          const lblTextW = (spr && spr.measurePixelText) ? spr.measurePixelText(lbl, 1) : lbl.length * 6;
-          const tabW = Math.max(28, lblTextW + 10);
-          const tabH = 11;
-          const tabX = Math.round(sx + 8 - tabW / 2);
-          const tabY = by - tabH;
-          ctx.fillStyle = '#facc15';
-          ctx.fillRect(tabX, tabY, tabW, tabH);
-          ctx.fillStyle = instance.solved ? '#15803d' : '#1e293b';
-          ctx.fillRect(tabX + 1, tabY + 1, tabW - 2, tabH - 1);
+          // Optional puzzle nameplate tab above equation sign (e.g. PZ0, PZ1, PZ2)
+          if (cfg.label) {
+            const lbl = String(cfg.label);
+            const lblTextW = (spr && spr.measurePixelText) ? spr.measurePixelText(lbl, 1) : lbl.length * 6;
+            const tabW = Math.max(28, lblTextW + 10);
+            const tabH = 11;
+            const tabX = Math.round(sx + 8 - tabW / 2);
+            const tabY = by - tabH;
+            ctx.fillStyle = '#facc15';
+            ctx.fillRect(tabX, tabY, tabW, tabH);
+            ctx.fillStyle = instance.solved ? '#15803d' : '#1e293b';
+            ctx.fillRect(tabX + 1, tabY + 1, tabW - 2, tabH - 1);
+            if (spr && spr.drawPixelText) {
+              spr.drawPixelText(ctx, lbl, tabX + Math.round(tabW / 2), tabY + Math.round(tabH / 2), {
+                align: 'center',
+                baseline: 'middle',
+                scale: 1,
+                color: instance.solved ? '#fef08a' : '#facc15',
+                shadow: '#0f172a'
+              });
+            } else {
+              ctx.save();
+              ctx.textAlign = 'center';
+              ctx.textBaseline = 'middle';
+              ctx.font = 'bold 8px monospace';
+              ctx.fillStyle = instance.solved ? '#fef08a' : '#facc15';
+              ctx.fillText(lbl, tabX + tabW / 2, tabY + tabH / 2 + 0.5);
+              ctx.restore();
+            }
+          }
+
+          // Crisp 16-bit Pixel Equation Text
           if (spr && spr.drawPixelText) {
-            spr.drawPixelText(ctx, lbl, tabX + Math.round(tabW / 2), tabY + Math.round(tabH / 2), {
+            spr.drawPixelText(ctx, label, bx + Math.round(boardW / 2), by + Math.round(boardH / 2), {
               align: 'center',
               baseline: 'middle',
               scale: 1,
-              color: instance.solved ? '#fef08a' : '#facc15',
-              shadow: '#0f172a'
+              color: instance.solved ? '#15803d' : '#f8fafc',
+              shadow: instance.solved ? '#fde68a' : '#0f172a'
             });
           } else {
             ctx.save();
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
-            ctx.font = 'bold 8px monospace';
-            ctx.fillStyle = instance.solved ? '#fef08a' : '#facc15';
-            ctx.fillText(lbl, tabX + tabW / 2, tabY + tabH / 2 + 0.5);
+            ctx.font = 'bold 9px monospace';
+            ctx.fillStyle = instance.solved ? '#15803d' : '#f8fafc';
+            ctx.fillText(label, bx + boardW / 2, by + boardH / 2 + 0.5);
             ctx.restore();
           }
-        }
-
-        // Crisp 16-bit Pixel Equation Text
-        if (spr && spr.drawPixelText) {
-          spr.drawPixelText(ctx, label, bx + Math.round(boardW / 2), by + Math.round(boardH / 2), {
-            align: 'center',
-            baseline: 'middle',
-            scale: 1,
-            color: instance.solved ? '#15803d' : '#f8fafc',
-            shadow: instance.solved ? '#fde68a' : '#0f172a'
-          });
-        } else {
-          ctx.save();
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'middle';
-          ctx.font = 'bold 9px monospace';
-          ctx.fillStyle = instance.solved ? '#15803d' : '#f8fafc';
-          ctx.fillText(label, bx + boardW / 2, by + boardH / 2 + 0.5);
-          ctx.restore();
         }
 
         // 2. Draw 4 Bumpable Digit Blocks

@@ -23,7 +23,7 @@ window.LEVEL_1 = (function () {
     function addPipe(c, topRow) {
       setTile(c, topRow, '[');
       setTile(c + 1, topRow, ']');
-      for (let r = topRow + 1; r <= 14; r++) {
+      for (let r = topRow + 1; r <= 16; r++) {
         setTile(c, r, 'L');
         setTile(c + 1, r, 'R');
       }
