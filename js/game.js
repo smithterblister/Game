@@ -515,8 +515,7 @@
     // Spawn player at checkpoint if reached, else level start
     const spawnCol = rec.checkpointReached ? level.checkpoint.col : level.spawn.col;
     const spawnRow = rec.checkpointReached ? level.checkpoint.row - 1 : level.spawn.row;
-    const isBig = rec.power >= 1;
-    const ph = isBig ? 26 : 19;
+    const ph = getStandingHeight(rec.power);
 
     player = {
       x: spawnCol * TILE,
@@ -731,13 +730,17 @@
     }
   }
 
+  function getStandingHeight(power) {
+    return (gameOptions.graphics === 'hd' || power >= 1) ? 26 : 19;
+  }
+
   function setPlayerPower(newPower) {
     const rec = currentRecord();
     const oldBottom = player.y + player.h;
     player.power = newPower;
     rec.power = newPower;
     player.crouching = false;
-    player.h = newPower >= 1 ? 26 : 19;
+    player.h = getStandingHeight(newPower);
     player.y = oldBottom - player.h;
   }
 
@@ -945,7 +948,7 @@
     player.punchHitDone = false;
     player.crouching = false;
     if (player.power >= 1) {
-      setPlayerPower(player.power - 1);
+      setPlayerPower(gameOptions.graphics === 'hd' ? 0 : player.power - 1);
       player.invulnTimer = 1.6;
       window.SoundFX.hurt();
       screenShake = 0.14;
@@ -1265,7 +1268,7 @@
       const wp = findWarpPipeAtPlayer();
       if (wp) {
         player.crouching = false;
-        const normalH = player.power >= 1 ? 26 : 19;
+        const normalH = getStandingHeight(player.power);
         const oldBot = player.y + player.h;
         player.h = normalH;
         player.y = oldBot - normalH;
@@ -1288,7 +1291,7 @@
         player.y = oldBot - 15;
       }
     } else if (player.crouching) {
-      const normalH = player.power >= 1 ? 26 : 19;
+      const normalH = getStandingHeight(player.power);
       if (canStandUp(normalH)) {
         const oldBot = player.y + player.h;
         player.crouching = false;

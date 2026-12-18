@@ -16,6 +16,15 @@ window.SpritesHD = (function () {
     return Boolean(img && img.complete && img.naturalWidth > 0);
   }
 
+  function loadPoseSet(prefix, poses) {
+    const out = {};
+    for (const pose of poses) out[pose] = loadImg(`assets/hd/${prefix}_${pose}.png`);
+    return out;
+  }
+
+  const MIKSA_POSES = ['idle', 'run1', 'run2', 'run3', 'run4', 'jump', 'fall', 'crouch', 'punch', 'throw', 'spin', 'hurt'];
+  const MARCI_POSES = ['idle', 'run1', 'run2', 'run3', 'run4', 'jump', 'fall', 'crouch', 'dash', 'climb', 'summon', 'hurt'];
+
   const assets = {
     bgCanopy: loadImg('assets/hd/bg_canopy.jpg'),
     bgMeadow: loadImg('assets/hd/bg_meadow.jpg'),
@@ -56,34 +65,12 @@ window.SpritesHD = (function () {
     hazardHub: loadImg('assets/hd/hazard_hub.png'),
     hazardFireball: loadImg('assets/hd/hazard_fireball.png'),
     hazardSawblade: loadImg('assets/hd/hazard_sawblade.png'),
-    miksa: {
-      idle: loadImg('assets/hd/miksa_idle.png'),
-      run1: loadImg('assets/hd/miksa_run1.png'),
-      run2: loadImg('assets/hd/miksa_run2.png'),
-      run3: loadImg('assets/hd/miksa_run3.png'),
-      run4: loadImg('assets/hd/miksa_run4.png'),
-      jump: loadImg('assets/hd/miksa_jump.png'),
-      fall: loadImg('assets/hd/miksa_fall.png'),
-      crouch: loadImg('assets/hd/miksa_crouch.png'),
-      punch: loadImg('assets/hd/miksa_punch.png'),
-      throw: loadImg('assets/hd/miksa_throw.png'),
-      spin: loadImg('assets/hd/miksa_spin.png'),
-      hurt: loadImg('assets/hd/miksa_hurt.png')
-    },
-    marci: {
-      idle: loadImg('assets/hd/marci_idle.png'),
-      run1: loadImg('assets/hd/marci_run1.png'),
-      run2: loadImg('assets/hd/marci_run2.png'),
-      run3: loadImg('assets/hd/marci_run3.png'),
-      run4: loadImg('assets/hd/marci_run4.png'),
-      jump: loadImg('assets/hd/marci_jump.png'),
-      fall: loadImg('assets/hd/marci_fall.png'),
-      crouch: loadImg('assets/hd/marci_crouch.png'),
-      dash: loadImg('assets/hd/marci_dash.png'),
-      climb: loadImg('assets/hd/marci_climb.png'),
-      summon: loadImg('assets/hd/marci_summon.png'),
-      hurt: loadImg('assets/hd/marci_hurt.png')
-    },
+    miksa: loadPoseSet('miksa', MIKSA_POSES),
+    miksaHelmet: loadPoseSet('miksa_helmet', MIKSA_POSES),
+    miksaWpcap: loadPoseSet('miksa_wpcap', MIKSA_POSES),
+    marci: loadPoseSet('marci', MARCI_POSES),
+    marciHelmet: loadPoseSet('marci_helmet', MARCI_POSES),
+    marciAnt: loadPoseSet('marci_ant', MARCI_POSES),
     goomba: {
       walk1: loadImg('assets/hd/goomba_walk1.png'),
       walk2: loadImg('assets/hd/goomba_walk2.png'),
@@ -487,9 +474,12 @@ window.SpritesHD = (function () {
     if (p.invulnTimer > 0 && Math.floor(time * 20) % 2 === 0 && p.invulnTimer <= 1.35) return;
 
     const isMiksa = charCfg.id === 'broA';
-    const set = isMiksa ? assets.miksa : assets.marci;
-    const isBig = p.power >= 1;
-    const isPowered = p.power === 2;
+    const powerTier = p.power || 0;
+    const baseSet = isMiksa ? assets.miksa : assets.marci;
+    const set = isMiksa
+      ? (powerTier >= 2 ? assets.miksaWpcap : (powerTier === 1 ? assets.miksaHelmet : assets.miksa))
+      : (powerTier >= 2 ? assets.marciAnt : (powerTier === 1 ? assets.marciHelmet : assets.marci));
+    const isBig = powerTier >= 1;
     const isStar = (p.starTimer || 0) > 0;
     const isHurt = (p.deadTimer || 0) > 0 || (p.invulnTimer || 0) > 1.30;
     const isClimbing = Boolean(p.climbState);
@@ -525,7 +515,8 @@ window.SpritesHD = (function () {
       poseKey = runFrames[Math.floor(time * fps) % 4];
     }
 
-    const img = set[poseKey] || set.idle;
+    const activeImg = set[poseKey] || set.idle;
+    const img = ready(activeImg) ? activeImg : (baseSet[poseKey] || baseSet.idle);
     if (!ready(img)) {
       if (window.Sprites16Bit) window.Sprites16Bit.drawPlayer(ctx, p, charCfg, time);
       return;
@@ -543,8 +534,10 @@ window.SpritesHD = (function () {
       ctx.translate(0, p.h / 2);
     }
 
-    // Match real pose heights naturally (crouch is shorter natively, no squishing!)
-    const standH = isBig ? 31 : 23;
+    // Always use the bigger character size in HD mode; slight crown compensation for helmets & antennas
+    let standH = 31;
+    if (powerTier === 1) standH = 32;
+    else if (powerTier >= 2) standH = isMiksa ? 31.5 : 34;
     let drawH = standH;
     if (poseKey === 'crouch') drawH = standH * 0.78;
     else if (poseKey === 'spin') drawH = standH * 0.74;
@@ -564,53 +557,7 @@ window.SpritesHD = (function () {
       ctx.restore();
     }
 
-    // Marci Comic Ant Hero fluttering cape behind sprite
-    if (isPowered && charCfg.powerupKey === 'antHero') {
-      const wave = Math.sin(time * 16) * 2.5;
-      ctx.save();
-      ctx.fillStyle = '#ff595e';
-      ctx.strokeStyle = '#ffe033';
-      ctx.lineWidth = 1.4;
-      ctx.beginPath();
-      ctx.moveTo(-drawW * 0.16, -drawH * 0.52);
-      ctx.quadraticCurveTo(-drawW * 0.78, -drawH * 0.36 + wave, -drawW * 0.85, -drawH * 0.12 + wave);
-      ctx.lineTo(-drawW * 0.22, -drawH * 0.22);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-      ctx.restore();
-    }
-
     ctx.drawImage(img, -drawW / 2, -drawH, drawW, drawH);
-
-    // Powered-up subtle signature accents
-    if (isPowered && charCfg.powerupKey === 'waterpolo') {
-      const gy = -drawH * 0.79;
-      roundedRectPath(ctx, -2.5, gy, 9.5, 3.6, 1.5);
-      ctx.fillStyle = '#ffe033';
-      ctx.fill();
-      ctx.strokeStyle = '#1e1624';
-      ctx.lineWidth = 0.8;
-      ctx.stroke();
-      ctx.fillStyle = '#7ce8ff';
-      ctx.fillRect(0, gy + 0.7, 3, 2.2);
-      ctx.fillRect(3.8, gy + 0.7, 3, 2.2);
-    } else if (isPowered && charCfg.powerupKey === 'antHero') {
-      const ay = -drawH * 0.96;
-      ctx.strokeStyle = '#22222c';
-      ctx.lineWidth = 1.1;
-      ctx.beginPath();
-      ctx.moveTo(-2, ay);
-      ctx.quadraticCurveTo(-4, ay - 5, -6, ay - 6);
-      ctx.moveTo(2, ay);
-      ctx.quadraticCurveTo(4, ay - 5, 6, ay - 6);
-      ctx.stroke();
-      ctx.fillStyle = '#ffe033';
-      ctx.beginPath();
-      ctx.arc(-6, ay - 6, 1.6, 0, Math.PI * 2);
-      ctx.arc(6, ay - 6, 1.6, 0, Math.PI * 2);
-      ctx.fill();
-    }
 
     // Punch impact starburst on peak frame for Miksa
     if (isMiksa && isPunching) {
