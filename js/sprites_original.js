@@ -258,6 +258,13 @@ window.SpritesOriginal = (function () {
       px(ctx, x, ty, 16, 7, '#6b3b14');
       px(ctx, x + 1, ty + 1, 14, 4, '#e39b4b');
       px(ctx, x + 1, ty + 1, 14, 1, '#ffd085');
+    } else if (type === 'K') {
+      px(ctx, x + 2, ty, 12, 16, '#42200a');
+      px(ctx, x + 3, ty, 4, 16, '#9c5625');
+      px(ctx, x + 9, ty, 4, 16, '#9c5625');
+      px(ctx, x + 1, ty + 6, 14, 4, '#6b3612');
+      px(ctx, x + 3, ty + 7, 2, 1, '#cbd5e1');
+      px(ctx, x + 11, ty + 7, 2, 1, '#cbd5e1');
     } else if (type === '^') {
       px(ctx, x + 2, ty + 10, 12, 6, '#d9d9e8');
       px(ctx, x + 4, ty + 11, 8, 2, '#8b95b0');
@@ -801,9 +808,71 @@ window.SpritesOriginal = (function () {
     }
   }
 
+  function drawWoodenGateHeader(ctx, gate, isOpen) {
+    const gx = Math.round(gate.col * 16);
+    const ly = Math.round(gate.lockRow * 16);
+    px(ctx, gx, ly, 16, 16, '#42200a');
+    px(ctx, gx + 1, ly + 1, 14, 14, isOpen ? '#15803d' : '#78350f');
+    px(ctx, gx + 5, ly + 5, 6, 6, isOpen ? '#86efac' : '#f59e0b');
+    const lbl = gate.label || gate.id || 'PZ';
+    ctx.save();
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(gx - 5, ly - 13, 26, 11);
+    ctx.fillStyle = isOpen ? '#166534' : '#7c2d12';
+    ctx.fillRect(gx - 4, ly - 12, 24, 9);
+    ctx.font = 'bold 8px monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = isOpen ? '#bbf7d0' : '#fde047';
+    ctx.fillText(lbl, gx + 8, ly - 7);
+    ctx.restore();
+  }
+
+  function drawPipeSign(ctx, sign, time) {
+    const cx = Math.round(sign.col * 16 + 8);
+    const groundY = Math.round((sign.row + 1) * 16);
+
+    if (sign.icon === 'twoWay') {
+      const boardW = 20;
+      const boardH = 22;
+      const bx = Math.round(cx - boardW / 2);
+      const by = groundY - 30;
+      px(ctx, cx - 2, by + boardH, 4, groundY - (by + boardH), '#5c3012');
+      px(ctx, bx, by, boardW, boardH, '#3b1d08');
+      px(ctx, bx + 2, by + 2, boardW - 4, boardH - 4, '#1e293b');
+      const col = Math.floor((time || 0) * 4) % 2 === 0 ? '#4ade80' : '#22c55e';
+      px(ctx, cx - 1, by + 4, 2, 2, '#fef08a');
+      px(ctx, cx - 3, by + 6, 6, 2, col);
+      px(ctx, cx - 5, by + 8, 10, 1, col);
+      px(ctx, cx - 1, by + 8, 2, 6, '#fef08a');
+      px(ctx, cx - 5, by + 13, 10, 1, col);
+      px(ctx, cx - 3, by + 14, 6, 2, col);
+      px(ctx, cx - 1, by + 16, 2, 2, '#fef08a');
+      return;
+    }
+
+    const label = String(sign.text || '');
+    const boardW = 28;
+    const boardH = 15;
+    const bx = Math.round(cx - boardW / 2);
+    const by = groundY - 24;
+    px(ctx, cx - 2, by + boardH, 4, groundY - (by + boardH), '#5c3012');
+    px(ctx, bx, by, boardW, boardH, '#3b1d08');
+    px(ctx, bx + 2, by + 2, boardW - 4, boardH - 4, '#1e293b');
+    ctx.save();
+    ctx.font = 'bold 8px monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#fde047';
+    ctx.fillText(label, cx, by + 8);
+    ctx.restore();
+  }
+
   return {
     drawBackground,
     drawTile,
+    drawWoodenGateHeader,
+    drawPipeSign,
     drawRoadworksSign,
     drawPlayer,
     drawFartCloud,

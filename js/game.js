@@ -104,9 +104,13 @@
       btn.classList.toggle('active', idx === optCursor);
     });
     if (optMapLabelEl) {
-      optMapLabelEl.textContent = gameOptions.map === 'original'
-        ? 'Map: Original map'
-        : 'Map: Level 1 (3 Floors)';
+      if (gameOptions.map === 'original') {
+        optMapLabelEl.textContent = 'Map: Original map';
+      } else if (gameOptions.map === 'level2') {
+        optMapLabelEl.textContent = 'Map: Level 2 (3 Floors)';
+      } else {
+        optMapLabelEl.textContent = 'Map: Level 1 (3 Floors)';
+      }
     }
     if (optGraphicsLabelEl) {
       optGraphicsLabelEl.textContent = gameOptions.graphics === 'original'
@@ -139,7 +143,9 @@
 
   function activateOptionItem(idx) {
     if (idx === 0) {
-      gameOptions.map = gameOptions.map === 'v2' ? 'original' : 'v2';
+      if (gameOptions.map === 'v2') gameOptions.map = 'level2';
+      else if (gameOptions.map === 'level2') gameOptions.map = 'original';
+      else gameOptions.map = 'v2';
     } else if (idx === 1) {
       gameOptions.graphics = gameOptions.graphics === '16bit' ? 'original' : '16bit';
     } else if (idx === 2) {
@@ -359,6 +365,9 @@
       score: 0,
       coins: 0,
       power: 0, // 0 = small, 1 = super, 2 = signature power-up
+      currentLevel: gameOptions.map === 'level2' ? 2 : 1,
+      pendingNextLevel: 0,
+      solvedPuzzles: Object.create(null),
       checkpointReached: false,
       cleared: false
     };
@@ -387,9 +396,13 @@
 
   function beginTurn() {
     const rec = currentRecord();
-    level = (gameOptions.map === 'original' || !window.LEVEL_1_V2)
-      ? window.LEVEL_1.build()
-      : window.LEVEL_1_V2.build();
+    if (gameOptions.map === 'original' || !window.LEVEL_1_V2) {
+      level = window.LEVEL_1.build();
+    } else if (rec.currentLevel === 2 && window.LEVEL_2) {
+      level = window.LEVEL_2.build();
+    } else {
+      level = window.LEVEL_1_V2.build();
+    }
     bumpedTiles.clear();
     pickups = [];
     pizzaLaunchers = (level.pizzaLaunchers || []).map((pl) => ({
@@ -401,16 +414,32 @@
       respawnTimer: 0
     }));
     mathPuzzles = (window.MathPuzzle && level.mathPuzzles)
-      ? level.mathPuzzles.map((cfg) => window.MathPuzzle.create(cfg, {
-          setTileAt,
-          addPopup,
-          spawnParticles,
-          grantScore: (pts) => { rec.score += pts; },
-          grantLife: (amt) => { rec.lives += amt; },
-          charCfg: rec.charCfg,
-          gameOptions,
-          sound: window.SoundFX
-        }))
+      ? level.mathPuzzles.map((cfg) => {
+          const savedState = (cfg.id && rec.solvedPuzzles) ? rec.solvedPuzzles[cfg.id] : null;
+          return window.MathPuzzle.create(cfg, {
+            setTileAt,
+            addPopup,
+            spawnParticles,
+            grantScore: (pts) => { rec.score += pts; },
+            grantLife: (amt) => { rec.lives += amt; },
+            charCfg: rec.charCfg,
+            gameOptions,
+            sound: window.SoundFX,
+            savedState,
+            isAlreadySolved: Boolean(savedState && savedState.solved),
+            onSolved: (inst) => {
+              if (!cfg.id) return;
+              rec.solvedPuzzles[cfg.id] = {
+                solved: true,
+                eq: inst.eq,
+                digits: inst.digits.slice()
+              };
+              if (level.woodenGates && level.woodenGates.some((g) => g.id === cfg.id)) {
+                addPopup(player.x + 6, player.y - 26, `${cfg.id} GATE OPEN!`, '#4ade80', true, '#14532d');
+              }
+            }
+          });
+        })
       : [];
     rotatingHazards = (window.RotatingHazard && level.rotatingHazards)
       ? window.RotatingHazard.createList(level.rotatingHazards, { setTileAt })
@@ -486,10 +515,17 @@
   }
 
   function switchToNextTurn() {
+    const curRec = playersData[activeSlot];
+    if (curRec && curRec.pendingNextLevel === 2) {
+      curRec.currentLevel = 2;
+      curRec.pendingNextLevel = 0;
+      curRec.checkpointReached = false;
+      curRec.solvedPuzzles = Object.create(null);
+    }
+
     if (numPlayers === 2) {
       const other = activeSlot === 0 ? 1 : 0;
       const otherRec = playersData[other];
-      const curRec = playersData[activeSlot];
 
       if (!otherRec.cleared && otherRec.lives > 0) {
         activeSlot = other;
@@ -501,7 +537,6 @@
         return;
       }
     } else {
-      const curRec = playersData[0];
       if (!curRec.cleared && curRec.lives > 0) {
         beginTurn();
         return;
@@ -519,7 +554,7 @@
     return ch === 'G' || ch === 'D' || ch === 'B' || ch === 'C' || ch === 'c' ||
       ch === 'T' || ch === 't' || ch === 'A' || ch === 'a' ||
       ch === '?' || ch === 'P' || ch === 'S' || ch === 'U' || ch === 'M' ||
-      ch === 'H' || ch === '[' || ch === ']' || ch === 'L' || ch === 'R';
+      ch === 'H' || ch === 'K' || ch === '[' || ch === ']' || ch === 'L' || ch === 'R';
   }
 
   function targetFloorCamY() {
@@ -530,9 +565,12 @@
 
   function currentFloorLabel() {
     if (!level || (level.floors || 1) <= 1) return 'SUNNY MEADOW';
-    if (camY < VIEW_H * 0.5) return 'TREE CANOPY';
-    if (camY < VIEW_H * 1.5) return 'SUNNY MEADOW';
-    return 'ANT BURROW';
+    const labels = Array.isArray(level.floorLabels) && level.floorLabels.length >= 3
+      ? level.floorLabels
+      : ['TREE CANOPY', 'SUNNY MEADOW', 'ANT BURROW'];
+    if (camY < VIEW_H * 0.5) return labels[0];
+    if (camY < VIEW_H * 1.5) return labels[1];
+    return labels[2];
   }
 
   function canStandUp(targetH) {
@@ -1393,11 +1431,16 @@
       player.x = poleX - player.w + 2;
       player.vx = 0;
       player.vy = 0;
-      rec.cleared = true;
+      const advanceToLvl2 = gameOptions.map !== 'original' && rec.currentLevel === 1 && window.LEVEL_2;
+      if (advanceToLvl2) {
+        rec.pendingNextLevel = 2;
+      } else {
+        rec.cleared = true;
+      }
       rec.score += 1000;
       window.SoundFX.stopMusic();
       window.SoundFX.flagpole();
-      addPopup(poleX, player.y - 10, 'COURSE CLEAR!', '#ffe033', true);
+      addPopup(poleX, player.y - 10, advanceToLvl2 ? 'LEVEL 1 CLEAR!' : 'COURSE CLEAR!', '#ffe033', true);
       spawnParticles(poleX, player.y, '#ffe033', 18, 120);
       return;
     }
@@ -1881,6 +1924,22 @@
       }
     }
 
+    // Draw Wooden Gate lock headers & PZ badges (Level 2)
+    if (level.woodenGates && window.Sprites.drawWoodenGateHeader) {
+      const solvedMap = currentRecord().solvedPuzzles;
+      for (const gate of level.woodenGates) {
+        const isOpen = Boolean(solvedMap && solvedMap[gate.id] && solvedMap[gate.id].solved);
+        window.Sprites.drawWoodenGateHeader(ctx, gate, isOpen, globalTime);
+      }
+    }
+
+    // Draw Pipe Destination & Two-Way Signs (Level 2)
+    if (level.pipeSigns && window.Sprites.drawPipeSign) {
+      for (const ps of level.pipeSigns) {
+        window.Sprites.drawPipeSign(ctx, ps, globalTime);
+      }
+    }
+
     // Draw Roadworks fork markers!
     for (const sign of level.roadworksSigns) {
       window.Sprites.drawRoadworksSign(
@@ -2036,7 +2095,7 @@
     const spanAfterScore = hudRight - (scoreX + 78);
     if (spanAfterScore >= 235) {
       const midX = Math.round(scoreX + 78 + (spanAfterScore - 140) / 2);
-      window.Sprites.drawPixelText(ctx, 'WORLD 1-1', midX, 4, {
+      window.Sprites.drawPixelText(ctx, (level && level.name) || 'WORLD 1-1', midX, 4, {
         align: 'center',
         color: '#99e9ff',
         shadow: '#090d1a'
@@ -2155,7 +2214,7 @@
 
     window.Sprites.drawPixelText(
       ctx,
-      gameOptions.map === 'original' ? 'WORLD 1-1 — ORIGINAL MAP' : 'WORLD 1-1 — 3 FLOORS',
+      (level && level.subtitle) || (gameOptions.map === 'original' ? 'WORLD 1-1 — ORIGINAL MAP' : 'WORLD 1-1 — 3 FLOORS'),
       viewW / 2,
       48,
       { align: 'center', color: '#99e9ff', shadow: '#090d1a' }
@@ -2207,12 +2266,19 @@
     ctx.fillStyle = '#101628';
     ctx.fillRect(0, 0, viewW, VIEW_H);
 
-    window.Sprites.drawPixelText(ctx, '★ LEVEL 1 COMPLETE! ★', viewW / 2, 38, {
-      align: 'center',
-      scale: 2,
-      color: '#ffe46b',
-      shadow: '#090d1a'
-    });
+    const anyLvl2 = playersData.some((r) => (r.currentLevel || 1) >= 2);
+    window.Sprites.drawPixelText(
+      ctx,
+      anyLvl2 ? '★ ADVENTURE COMPLETE! ★' : '★ LEVEL 1 COMPLETE! ★',
+      viewW / 2,
+      38,
+      {
+        align: 'center',
+        scale: 2,
+        color: '#ffe46b',
+        shadow: '#090d1a'
+      }
+    );
 
     const cardW = Math.min(340, viewW - 36);
     const cardX = Math.round((viewW - cardW) / 2);

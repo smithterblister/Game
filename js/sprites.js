@@ -641,6 +641,20 @@ window.Sprites16Bit = (function () {
         px(c, tx + 1, u + 1, 14, 2, '#ffd485');
         px(c, tx + 7, u + 1, 1, 5, '#96541c');
       });
+    } else if (type === 'K') {
+      drawCached16(ctx, 'K', x, ty, (c, tx, u) => {
+        // Wooden gate with twin timber slats, cross-brace & iron bolts
+        px(c, tx + 2, u, 12, 16, '#3b1d08');
+        px(c, tx + 3, u, 4, 16, '#9c5625');
+        px(c, tx + 4, u, 1, 16, '#c77c42');
+        px(c, tx + 9, u, 4, 16, '#9c5625');
+        px(c, tx + 10, u, 1, 16, '#c77c42');
+        // Horizontal iron-pinned cross-bar
+        px(c, tx + 1, u + 5, 14, 5, '#3b1d08');
+        px(c, tx + 2, u + 6, 12, 3, '#733c16');
+        px(c, tx + 3, u + 7, 2, 1, '#94a3b8');
+        px(c, tx + 11, u + 7, 2, 1, '#94a3b8');
+      });
     } else if (type === '^') {
       drawCached16(ctx, 'SPR', x, ty, (c, tx, u) => {
         px(c, tx + 2, u + 10, 12, 6, '#50576e');
@@ -1361,9 +1375,110 @@ window.Sprites16Bit = (function () {
     }
   }
 
+  function drawWoodenGateHeader(ctx, gate, isOpen, time) {
+    const gx = Math.round(gate.col * 16);
+    const ly = Math.round(gate.lockRow * 16);
+    const pulse = isOpen && (Math.floor(time * 4) % 2 === 0);
+
+    // Lock block sitting on the gatehouse beam above the wooden gate
+    px(ctx, gx, ly, 16, 16, '#3b1d08');
+    px(ctx, gx + 1, ly + 1, 14, 14, isOpen ? '#15803d' : '#78350f');
+    px(ctx, gx + 1, ly + 1, 14, 2, isOpen ? '#4ade80' : '#b45309');
+
+    // Padlock icon (closed gold padlock vs open emerald check/latch)
+    if (isOpen) {
+      px(ctx, gx + 5, ly + 5, 6, 6, '#14532d');
+      px(ctx, gx + 6, ly + 6, 4, 4, pulse ? '#fef08a' : '#86efac');
+    } else {
+      px(ctx, gx + 6, ly + 3, 4, 4, '#cbd5e1');
+      px(ctx, gx + 7, ly + 4, 2, 3, '#78350f');
+      px(ctx, gx + 5, ly + 7, 6, 6, '#f59e0b');
+      px(ctx, gx + 7, ly + 9, 2, 3, '#451a03');
+    }
+
+    // Crisp PZ0 / PZ1 / PZ2 nameplate directly above lock block
+    const lbl = gate.label || gate.id || 'PZ';
+    const tw = Math.max(24, measurePixelText(lbl, 1) + 8);
+    const bx = Math.round(gx + 8 - tw / 2);
+    const by = ly - 13;
+    px(ctx, bx - 1, by - 1, tw + 2, 12, '#0f172a');
+    px(ctx, bx, by, tw, 10, isOpen ? '#166534' : '#7c2d12');
+    drawPixelText(ctx, lbl, gx + 8, by + 5, {
+      align: 'center',
+      baseline: 'middle',
+      scale: 1,
+      color: isOpen ? '#bbf7d0' : '#fde047',
+      shadow: '#090d1a'
+    });
+  }
+
+  function drawPipeSign(ctx, sign, time) {
+    const cx = Math.round(sign.col * 16 + 8);
+    const groundY = Math.round((sign.row + 1) * 16);
+
+    if (sign.icon === 'twoWay') {
+      const boardW = 20;
+      const boardH = 22;
+      const bx = Math.round(cx - boardW / 2);
+      const by = groundY - 30;
+      const postH = groundY - (by + boardH);
+
+      px(ctx, cx - 2, by + boardH, 4, postH, '#5c3012');
+      px(ctx, cx - 1, by + boardH, 2, postH, '#8f4e22');
+
+      px(ctx, bx, by, boardW, boardH, '#3b1d08');
+      px(ctx, bx + 2, by + 2, boardW - 4, boardH - 4, '#1e293b');
+      ctx.strokeStyle = '#f59e0b';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(bx + 2.5, by + 2.5, boardW - 5, boardH - 5);
+
+      const pulse = Math.floor((time || 0) * 4) % 2 === 0;
+      const col = pulse ? '#4ade80' : '#22c55e';
+      const hi = pulse ? '#fef08a' : '#bbf7d0';
+      // Up arrowhead
+      px(ctx, cx - 1, by + 4, 2, 2, hi);
+      px(ctx, cx - 3, by + 6, 6, 2, col);
+      px(ctx, cx - 5, by + 8, 10, 1, col);
+      // Connecting vertical shaft
+      px(ctx, cx - 1, by + 8, 2, 6, hi);
+      // Down arrowhead
+      px(ctx, cx - 5, by + 13, 10, 1, col);
+      px(ctx, cx - 3, by + 14, 6, 2, col);
+      px(ctx, cx - 1, by + 16, 2, 2, hi);
+      return;
+    }
+
+    const label = String(sign.text || '');
+    const tw = Math.max(24, measurePixelText(label, 1) + 10);
+    const boardW = tw;
+    const boardH = 15;
+    const bx = Math.round(cx - boardW / 2);
+    const by = groundY - 24;
+    const postH = groundY - (by + boardH);
+
+    px(ctx, cx - 2, by + boardH, 4, postH, '#5c3012');
+    px(ctx, cx - 1, by + boardH, 2, postH, '#8f4e22');
+
+    px(ctx, bx, by, boardW, boardH, '#3b1d08');
+    px(ctx, bx + 2, by + 2, boardW - 4, boardH - 4, '#1e293b');
+    ctx.strokeStyle = '#f59e0b';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(bx + 2.5, by + 2.5, boardW - 5, boardH - 5);
+
+    drawPixelText(ctx, label, cx, by + 8, {
+      align: 'center',
+      baseline: 'middle',
+      scale: 1,
+      color: '#fde047',
+      shadow: '#090d1a'
+    });
+  }
+
   return {
     drawBackground,
     drawTile,
+    drawWoodenGateHeader,
+    drawPipeSign,
     drawRoadworksSign,
     drawPlayer,
     drawFartCloud,
@@ -1396,6 +1511,8 @@ window.Sprites = (function () {
   return {
     drawBackground() { return activeTheme().drawBackground.apply(null, arguments); },
     drawTile() { return activeTheme().drawTile.apply(null, arguments); },
+    drawWoodenGateHeader() { return (activeTheme().drawWoodenGateHeader || window.Sprites16Bit.drawWoodenGateHeader).apply(null, arguments); },
+    drawPipeSign() { return (activeTheme().drawPipeSign || window.Sprites16Bit.drawPipeSign).apply(null, arguments); },
     drawRoadworksSign() { return activeTheme().drawRoadworksSign.apply(null, arguments); },
     drawPlayer() { return activeTheme().drawPlayer.apply(null, arguments); },
     drawFartCloud() { return activeTheme().drawFartCloud.apply(null, arguments); },
