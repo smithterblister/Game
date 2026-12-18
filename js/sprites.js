@@ -5,6 +5,9 @@
  */
 window.Sprites16Bit = (function () {
   const tileCache = new Map();
+  const textCache = new Map();
+  const propCache = new Map();
+  const skyPatternCache = new Map();
 
   // Crisp 5x7 pixel bitmap font (each row is 5 chars: '1' = lit, '.' = empty)
   const PIXEL_FONT = {
@@ -127,8 +130,8 @@ window.Sprites16Bit = (function () {
     else if (baseline === 'bottom') sy = y - totalH;
     sy = Math.round(sy);
 
-    const renderPass = (ox, oy, col) => {
-      ctx.fillStyle = col;
+    const renderPass = (targetCtx, ox, oy, col) => {
+      targetCtx.fillStyle = col;
       for (let idx = 0; idx < str.length; idx++) {
         const ch = str[idx];
         const glyph = PIXEL_FONT[ch] || PIXEL_FONT[ch.toUpperCase()] || PIXEL_FONT[' '];
@@ -141,7 +144,7 @@ window.Sprites16Bit = (function () {
             if (lit && runStart === -1) {
               runStart = c;
             } else if (!lit && runStart !== -1) {
-              ctx.fillRect(
+              targetCtx.fillRect(
                 gx + runStart * scale,
                 oy + r * scale,
                 (c - runStart) * scale,
@@ -154,13 +157,70 @@ window.Sprites16Bit = (function () {
       }
     };
 
-    if (shadow) renderPass(sx + scale, sy + scale, shadow);
-    renderPass(sx, sy, color);
+    if (typeof document !== 'undefined' && document.createElement) {
+      const cacheKey = `${str}|${scale}|${color}|${shadow || ''}`;
+      let off = textCache.get(cacheKey);
+      if (!off) {
+        if (textCache.size > 300) textCache.clear();
+        const cw = Math.max(1, Math.ceil(totalW + (shadow ? scale : 0)));
+        const ch = Math.max(1, Math.ceil(totalH + (shadow ? scale : 0)));
+        off = document.createElement('canvas');
+        off.width = cw;
+        off.height = ch;
+        const octx = off.getContext('2d');
+        octx.imageSmoothingEnabled = false;
+        if (shadow) renderPass(octx, scale, scale, shadow);
+        renderPass(octx, 0, 0, color);
+        textCache.set(cacheKey, off);
+      }
+      ctx.drawImage(off, sx, sy);
+      return;
+    }
+
+    if (shadow) renderPass(ctx, sx + scale, sy + scale, shadow);
+    renderPass(ctx, sx, sy, color);
   }
 
   function px(ctx, x, y, w, h, color) {
     ctx.fillStyle = color;
     ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
+  }
+
+  function getCachedSprite(key, w, h, drawFn) {
+    if (typeof document === 'undefined' || !document.createElement) return null;
+    let off = propCache.get(key);
+    if (!off) {
+      off = document.createElement('canvas');
+      off.width = w;
+      off.height = h;
+      const octx = off.getContext('2d');
+      octx.imageSmoothingEnabled = false;
+      drawFn(octx);
+      propCache.set(key, off);
+    }
+    return off;
+  }
+
+  function fillCachedSkyStrip(ctx, key, viewW, viewH, drawStripFn) {
+    if (typeof document === 'undefined' || !document.createElement || !ctx.createPattern) {
+      return false;
+    }
+    const cacheKey = `${key}_${viewH}`;
+    let entry = skyPatternCache.get(cacheKey);
+    if (!entry) {
+      const strip = document.createElement('canvas');
+      strip.width = 4;
+      strip.height = viewH;
+      const sctx = strip.getContext('2d');
+      sctx.imageSmoothingEnabled = false;
+      drawStripFn(sctx, viewH);
+      const pattern = ctx.createPattern(strip, 'repeat-x');
+      entry = { strip, pattern };
+      skyPatternCache.set(cacheKey, entry);
+    }
+    ctx.fillStyle = entry.pattern;
+    ctx.fillRect(0, 0, viewW, viewH);
+    return true;
   }
 
   /**
@@ -190,17 +250,28 @@ window.Sprites16Bit = (function () {
   // --- Parallax 16-Bit Backgrounds ---
 
   function drawSkyCanopyLayer(ctx, camX, viewW, viewH, time) {
-    const grad = ctx.createLinearGradient(0, 0, 0, viewH);
-    grad.addColorStop(0, '#1e6be6');
-    grad.addColorStop(0.54, '#7acbff');
-    grad.addColorStop(1, '#dff7ff');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, viewW, viewH);
+    const drewStrip = fillCachedSkyStrip(ctx, 'sky_canopy', viewW, viewH, (sctx, h) => {
+      const grad = sctx.createLinearGradient(0, 0, 0, h);
+      grad.addColorStop(0, '#1e6be6');
+      grad.addColorStop(0.54, '#7acbff');
+      grad.addColorStop(1, '#dff7ff');
+      sctx.fillStyle = grad;
+      sctx.fillRect(0, 0, 4, h);
+      px(sctx, 0, h - 64, 2, 2, 'rgba(255, 255, 255, 0.16)');
+      px(sctx, 2, h - 62, 2, 2, 'rgba(255, 255, 255, 0.12)');
+    });
+    if (!drewStrip) {
+      const grad = ctx.createLinearGradient(0, 0, 0, viewH);
+      grad.addColorStop(0, '#1e6be6');
+      grad.addColorStop(0.54, '#7acbff');
+      grad.addColorStop(1, '#dff7ff');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, viewW, viewH);
 
-    // Subtle 16-bit checkerboard dither band near the lower sky
-    for (let x = 0; x < viewW; x += 4) {
-      px(ctx, x, viewH - 64, 2, 2, 'rgba(255, 255, 255, 0.16)');
-      px(ctx, x + 2, viewH - 62, 2, 2, 'rgba(255, 255, 255, 0.12)');
+      for (let x = 0; x < viewW; x += 4) {
+        px(ctx, x, viewH - 64, 2, 2, 'rgba(255, 255, 255, 0.16)');
+        px(ctx, x + 2, viewH - 62, 2, 2, 'rgba(255, 255, 255, 0.12)');
+      }
     }
 
     // Gentle high-altitude sun sparkles
@@ -232,18 +303,29 @@ window.Sprites16Bit = (function () {
   }
 
   function drawMeadowLayer(ctx, camX, viewW, viewH, time) {
-    // Rich SNES sky gradient
-    const grad = ctx.createLinearGradient(0, 0, 0, viewH);
-    grad.addColorStop(0, '#2a77ee');
-    grad.addColorStop(0.55, '#72c5ff');
-    grad.addColorStop(1, '#cef2ff');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, viewW, viewH);
+    const drewStrip = fillCachedSkyStrip(ctx, 'sky_meadow', viewW, viewH, (sctx, h) => {
+      const grad = sctx.createLinearGradient(0, 0, 0, h);
+      grad.addColorStop(0, '#2a77ee');
+      grad.addColorStop(0.55, '#72c5ff');
+      grad.addColorStop(1, '#cef2ff');
+      sctx.fillStyle = grad;
+      sctx.fillRect(0, 0, 4, h);
+      const dy = Math.round(h * 0.56);
+      px(sctx, 0, dy, 2, 2, 'rgba(255, 255, 255, 0.14)');
+      px(sctx, 2, dy + 2, 2, 2, 'rgba(255, 255, 255, 0.10)');
+    });
+    if (!drewStrip) {
+      const grad = ctx.createLinearGradient(0, 0, 0, viewH);
+      grad.addColorStop(0, '#2a77ee');
+      grad.addColorStop(0.55, '#72c5ff');
+      grad.addColorStop(1, '#cef2ff');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, viewW, viewH);
 
-    // Subtle 16-bit sky dither transition
-    for (let x = 0; x < viewW; x += 4) {
-      px(ctx, x, Math.round(viewH * 0.56), 2, 2, 'rgba(255, 255, 255, 0.14)');
-      px(ctx, x + 2, Math.round(viewH * 0.56) + 2, 2, 2, 'rgba(255, 255, 255, 0.10)');
+      for (let x = 0; x < viewW; x += 4) {
+        px(ctx, x, Math.round(viewH * 0.56), 2, 2, 'rgba(255, 255, 255, 0.14)');
+        px(ctx, x + 2, Math.round(viewH * 0.56) + 2, 2, 2, 'rgba(255, 255, 255, 0.10)');
+      }
     }
 
     // Volumetric fluffy clouds (0.12 parallax)
@@ -286,101 +368,125 @@ window.Sprites16Bit = (function () {
   }
 
   function drawBackgroundTree(ctx, x, baseY, variant, time) {
-    // Variant proportions: tall oaks reaching toward Floor 1 canopy!
     const h = variant === 0 ? 205 : variant === 1 ? 168 : 188;
     const trunkW = variant === 1 ? 12 : 14;
-    const topY = baseY - h;
+    const crownW = variant === 1 ? 66 : 78;
     const sway = Math.round(Math.sin(time * 1.4 + variant * 2.1) * 1);
 
-    // Trunk base roots
-    px(ctx, x - 4, baseY - 8, trunkW + 8, 8, '#3b1e0e');
-    px(ctx, x - 2, baseY - 6, trunkW + 4, 6, '#6e3b1e');
+    const drawTrunk = (c, tx, tBaseY) => {
+      const tTopY = tBaseY - h;
+      px(c, tx - 4, tBaseY - 8, trunkW + 8, 8, '#3b1e0e');
+      px(c, tx - 2, tBaseY - 6, trunkW + 4, 6, '#6e3b1e');
+      px(c, tx, tTopY + 34, trunkW, h - 34, '#3b1e0e');
+      px(c, tx + 1, tTopY + 34, trunkW - 2, h - 34, '#6e3b1e');
+      px(c, tx + 2, tTopY + 36, 4, h - 38, '#94542d');
+      px(c, tx + trunkW - 4, tTopY + 36, 2, h - 38, '#4f2812');
+      px(c, tx + 4, tBaseY - 56, 3, 6, '#4f2812');
+      px(c, tx + 6, tBaseY - 104, 3, 5, '#4f2812');
+      px(c, tx - 12, tTopY + 46, 14, 6, '#4f2812');
+      px(c, tx - 10, tTopY + 47, 12, 3, '#7d4423');
+      px(c, tx + trunkW - 2, tTopY + 42, 14, 6, '#4f2812');
+      px(c, tx + trunkW - 2, tTopY + 43, 11, 3, '#7d4423');
+    };
 
-    // Trunk outline & 3-tone bark grain
-    px(ctx, x, topY + 34, trunkW, h - 34, '#3b1e0e');
-    px(ctx, x + 1, topY + 34, trunkW - 2, h - 34, '#6e3b1e');
-    px(ctx, x + 2, topY + 36, 4, h - 38, '#94542d'); // sunlit left bark
-    px(ctx, x + trunkW - 4, topY + 36, 2, h - 38, '#4f2812'); // shadow right
-    // Bark knots
-    px(ctx, x + 4, baseY - 56, 3, 6, '#4f2812');
-    px(ctx, x + 6, baseY - 104, 3, 5, '#4f2812');
+    const drawCrown = (c, cx, tTopY) => {
+      const halfW = Math.round(crownW / 2);
+      px(c, cx - halfW, tTopY + 14, crownW, 34, '#134a1e');
+      px(c, cx - halfW + 8, tTopY + 4, crownW - 16, 46, '#134a1e');
+      px(c, cx - halfW + 18, tTopY - 2, crownW - 36, 20, '#134a1e');
+      px(c, cx - halfW + 2, tTopY + 16, crownW - 4, 30, '#1c6b2c');
+      px(c, cx - halfW + 10, tTopY + 6, crownW - 20, 40, '#1c6b2c');
+      px(c, cx - halfW + 4, tTopY + 14, crownW - 10, 22, '#2ba342');
+      px(c, cx - halfW + 12, tTopY + 5, crownW - 26, 26, '#2ba342');
+      px(c, cx - halfW + 20, tTopY, crownW - 40, 14, '#2ba342');
+      px(c, cx - halfW + 14, tTopY + 6, 24, 10, '#5ce06b');
+      px(c, cx - halfW + 22, tTopY + 1, 16, 7, '#7cf288');
+      px(c, cx - halfW + 6, tTopY + 17, 16, 9, '#5ce06b');
+      px(c, cx + 6, tTopY + 15, 18, 9, '#48c958');
+      if (variant !== 1) {
+        px(c, cx - 14, tTopY + 24, 3, 3, '#ff6b7a');
+        px(c, cx + 15, tTopY + 19, 3, 3, '#ffe066');
+      }
+    };
 
-    // Supporting limbs into foliage
-    px(ctx, x - 12, topY + 46, 14, 6, '#4f2812');
-    px(ctx, x - 10, topY + 47, 12, 3, '#7d4423');
-    px(ctx, x + trunkW - 2, topY + 42, 14, 6, '#4f2812');
-    px(ctx, x + trunkW - 2, topY + 43, 11, 3, '#7d4423');
-
-    // Multi-layered scalloped pixel canopy crown
-    const cx = x + Math.round(trunkW / 2) + sway;
-    const crownW = variant === 1 ? 66 : 78;
-    const halfW = Math.round(crownW / 2);
-
-    // Dark outline silhouette lobes
-    px(ctx, cx - halfW, topY + 14, crownW, 34, '#134a1e');
-    px(ctx, cx - halfW + 8, topY + 4, crownW - 16, 46, '#134a1e');
-    px(ctx, cx - halfW + 18, topY - 2, crownW - 36, 20, '#134a1e');
-
-    // Deep canopy shadow green
-    px(ctx, cx - halfW + 2, topY + 16, crownW - 4, 30, '#1c6b2c');
-    px(ctx, cx - halfW + 10, topY + 6, crownW - 20, 40, '#1c6b2c');
-
-    // Rich mid leaf clusters
-    px(ctx, cx - halfW + 4, topY + 14, crownW - 10, 22, '#2ba342');
-    px(ctx, cx - halfW + 12, topY + 5, crownW - 26, 26, '#2ba342');
-    px(ctx, cx - halfW + 20, topY, crownW - 40, 14, '#2ba342');
-
-    // Sunlit crown highlights & pixel leaf clusters
-    px(ctx, cx - halfW + 14, topY + 6, 24, 10, '#5ce06b');
-    px(ctx, cx - halfW + 22, topY + 1, 16, 7, '#7cf288');
-    px(ctx, cx - halfW + 6, topY + 17, 16, 9, '#5ce06b');
-    px(ctx, cx + 6, topY + 15, 18, 9, '#48c958');
-
-    // Tiny fruit/blossom specks in canopy
-    if (variant !== 1) {
-      px(ctx, cx - 14, topY + 24, 3, 3, '#ff6b7a');
-      px(ctx, cx + 15, topY + 19, 3, 3, '#ffe066');
+    const trunkOff = getCachedSprite(`tree_trunk_${variant}`, 44, h, (c) => drawTrunk(c, 14, h));
+    const crownOff = getCachedSprite(`tree_crown_${variant}`, 84, 56, (c) => drawCrown(c, 42, 4));
+    if (trunkOff && crownOff) {
+      ctx.drawImage(trunkOff, Math.round(x - 14), Math.round(baseY - h));
+      ctx.drawImage(crownOff, Math.round(x + Math.round(trunkW / 2) + sway - 42), Math.round(baseY - h - 4));
+      return;
     }
+
+    drawTrunk(ctx, x, baseY);
+    drawCrown(ctx, x + Math.round(trunkW / 2) + sway, baseY - h);
   }
 
   function drawAntBurrowLayer(ctx, camX, viewW, viewH, time) {
-    const grad = ctx.createLinearGradient(0, 0, 0, viewH);
-    grad.addColorStop(0, '#1c0f09');
-    grad.addColorStop(0.55, '#331c11');
-    grad.addColorStop(1, '#4f2713');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, viewW, viewH);
+    const drewStrip = fillCachedSkyStrip(ctx, 'sky_burrow', viewW, viewH, (sctx, h) => {
+      const grad = sctx.createLinearGradient(0, 0, 0, h);
+      grad.addColorStop(0, '#1c0f09');
+      grad.addColorStop(0.55, '#331c11');
+      grad.addColorStop(1, '#4f2713');
+      sctx.fillStyle = grad;
+      sctx.fillRect(0, 0, 4, h);
 
-    // Warm molten lava bottom glow
-    const glow = ctx.createLinearGradient(0, viewH - 80, 0, viewH);
-    glow.addColorStop(0, 'rgba(255, 94, 26, 0)');
-    glow.addColorStop(1, 'rgba(255, 94, 26, 0.28)');
-    ctx.fillStyle = glow;
-    ctx.fillRect(0, viewH - 80, viewW, 80);
+      const glow = sctx.createLinearGradient(0, h - 80, 0, h);
+      glow.addColorStop(0, 'rgba(255, 94, 26, 0)');
+      glow.addColorStop(1, 'rgba(255, 94, 26, 0.28)');
+      sctx.fillStyle = glow;
+      sctx.fillRect(0, h - 80, 4, 80);
+    });
+    if (!drewStrip) {
+      const grad = ctx.createLinearGradient(0, 0, 0, viewH);
+      grad.addColorStop(0, '#1c0f09');
+      grad.addColorStop(0.55, '#331c11');
+      grad.addColorStop(1, '#4f2713');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, viewW, viewH);
 
-    // Parallax earthen chamber pillars, gnarled tree roots & glowing crystals
+      const glow = ctx.createLinearGradient(0, viewH - 80, 0, viewH);
+      glow.addColorStop(0, 'rgba(255, 94, 26, 0)');
+      glow.addColorStop(1, 'rgba(255, 94, 26, 0.28)');
+      ctx.fillStyle = glow;
+      ctx.fillRect(0, viewH - 80, viewW, 80);
+    }
+
+    const archOff = getCachedSprite(`burrow_arch_${viewH}`, 160, viewH, (c) => {
+      px(c, 14, 16, 48, viewH - 38, '#21120b');
+      px(c, 18, 20, 40, viewH - 44, '#2d180e');
+      px(c, 20, 22, 6, viewH - 48, '#3f2316');
+      px(c, 75, 0, 6, 26, '#381e10');
+      px(c, 76, 0, 4, 24, '#633820');
+      px(c, 79, 22, 3, 14, '#4c2a17');
+      px(c, 72, 14, 4, 8, '#4c2a17');
+      px(c, 121, 0, 7, 34, '#381e10');
+      px(c, 122, 0, 5, 32, '#633820');
+      px(c, 126, 28, 3, 16, '#4c2a17');
+      px(c, 97, 71, 5, 5, '#472512');
+      px(c, 36, 118, 3, 2, '#734429');
+    });
+
     const archOffset = -(camX * 0.28) % 160;
     for (let x = archOffset - 80; x < viewW + 160; x += 160) {
-      // Shaded cavern column
-      px(ctx, x + 14, 16, 48, viewH - 38, '#21120b');
-      px(ctx, x + 18, 20, 40, viewH - 44, '#2d180e');
-      px(ctx, x + 20, 22, 6, viewH - 48, '#3f2316');
+      if (archOff) {
+        ctx.drawImage(archOff, Math.round(x), 0);
+      } else {
+        px(ctx, x + 14, 16, 48, viewH - 38, '#21120b');
+        px(ctx, x + 18, 20, 40, viewH - 44, '#2d180e');
+        px(ctx, x + 20, 22, 6, viewH - 48, '#3f2316');
+        px(ctx, x + 75, 0, 6, 26, '#381e10');
+        px(ctx, x + 76, 0, 4, 24, '#633820');
+        px(ctx, x + 79, 22, 3, 14, '#4c2a17');
+        px(ctx, x + 72, 14, 4, 8, '#4c2a17');
+        px(ctx, x + 121, 0, 7, 34, '#381e10');
+        px(ctx, x + 122, 0, 5, 32, '#633820');
+        px(ctx, x + 126, 28, 3, 16, '#4c2a17');
+        px(ctx, x + 97, 71, 5, 5, '#472512');
+        px(ctx, x + 36, 118, 3, 2, '#734429');
+      }
 
-      // Gnarled hanging tree roots from ceiling (connecting down from trees above!)
-      px(ctx, x + 75, 0, 6, 26, '#381e10');
-      px(ctx, x + 76, 0, 4, 24, '#633820');
-      px(ctx, x + 79, 22, 3, 14, '#4c2a17');
-      px(ctx, x + 72, 14, 4, 8, '#4c2a17');
-
-      px(ctx, x + 121, 0, 7, 34, '#381e10');
-      px(ctx, x + 122, 0, 5, 32, '#633820');
-      px(ctx, x + 126, 28, 3, 16, '#4c2a17');
-
-      // Soil pebbles & glowing amber crystals
       const twinkle = Math.floor(time * 3 + x) % 2 === 0;
-      px(ctx, x + 97, 71, 5, 5, '#472512');
       px(ctx, x + 98, 72, 3, 3, twinkle ? '#ffaa2b' : '#b86218');
-      px(ctx, x + 36, 118, 3, 2, '#734429');
       px(ctx, x + 140, 144, 3, 3, twinkle ? '#ffe066' : '#9c5216');
     }
   }
@@ -396,75 +502,103 @@ window.Sprites16Bit = (function () {
 
     // floorPos: 0 = Floor 1 (Sky Canopy), 1 = Floor 0 (Meadow), 2 = Floor -1 (Ant Burrow)
     const floorPos = Math.max(0, Math.min(2, camY / viewH));
-    if (floorPos <= 1) {
+    if (floorPos <= 0.01) {
       drawSkyCanopyLayer(ctx, camX, viewW, viewH, time);
-      if (floorPos > 0.01) {
-        ctx.save();
-        ctx.globalAlpha = floorPos;
-        drawMeadowLayer(ctx, camX, viewW, viewH, time);
-        ctx.restore();
-      }
-    } else {
+    } else if (floorPos < 0.99) {
+      drawSkyCanopyLayer(ctx, camX, viewW, viewH, time);
+      ctx.save();
+      ctx.globalAlpha = floorPos;
       drawMeadowLayer(ctx, camX, viewW, viewH, time);
-      const t = floorPos - 1;
-      if (t > 0.01) {
-        ctx.save();
-        ctx.globalAlpha = t;
-        drawAntBurrowLayer(ctx, camX, viewW, viewH, time);
-        ctx.restore();
-      }
+      ctx.restore();
+    } else if (floorPos <= 1.01) {
+      drawMeadowLayer(ctx, camX, viewW, viewH, time);
+    } else if (floorPos < 1.99) {
+      drawMeadowLayer(ctx, camX, viewW, viewH, time);
+      ctx.save();
+      ctx.globalAlpha = floorPos - 1;
+      drawAntBurrowLayer(ctx, camX, viewW, viewH, time);
+      ctx.restore();
+    } else {
+      drawAntBurrowLayer(ctx, camX, viewW, viewH, time);
     }
   }
 
   function drawCloud(ctx, x, y, scale) {
     const s = scale;
-    // Soft sky-blue pixel outline & volumetric shadow
+    const off = getCachedSprite('cloud_base', 40, 18, (c) => {
+      px(c, 6, 0, 26, 12, '#6cb0e8');
+      px(c, 0, 4, 38, 13, '#6cb0e8');
+      px(c, 7, 1, 24, 10, '#ffffff');
+      px(c, 1, 5, 36, 10, '#ffffff');
+      px(c, 9, 2, 18, 3, '#fffef2');
+      px(c, 3, 12, 32, 3, '#cdeaff');
+      px(c, 14, 6, 2, 3, '#3f76ba');
+      px(c, 21, 6, 2, 3, '#3f76ba');
+    });
+    if (off) {
+      ctx.drawImage(off, Math.round(x - s), Math.round(y - s), Math.round(40 * s), Math.round(18 * s));
+      return;
+    }
     px(ctx, x + 5 * s, y - 1 * s, 26 * s, 12 * s, '#6cb0e8');
     px(ctx, x - 1 * s, y + 3 * s, 38 * s, 13 * s, '#6cb0e8');
-    // Cream top highlight & pure white puff
     px(ctx, x + 6 * s, y, 24 * s, 10 * s, '#ffffff');
     px(ctx, x, y + 4 * s, 36 * s, 10 * s, '#ffffff');
     px(ctx, x + 8 * s, y + 1 * s, 18 * s, 3 * s, '#fffef2');
-    // Sky-tinted bottom puff shadow
     px(ctx, x + 2 * s, y + 11 * s, 32 * s, 3 * s, '#cdeaff');
-    // Cute SNES cloud eyes
     px(ctx, x + 13 * s, y + 5 * s, 2 * s, 3 * s, '#3f76ba');
     px(ctx, x + 20 * s, y + 5 * s, 2 * s, 3 * s, '#3f76ba');
   }
 
   function drawTallHill(ctx, x, baseY, w, h, body, light, dark, outlineCol) {
-    const r = w / 2;
-    if (outlineCol) {
-      ctx.fillStyle = outlineCol;
-      ctx.beginPath();
-      ctx.arc(x + r, baseY - h + r, r + 1.5, Math.PI, 0);
-      ctx.lineTo(x + w + 1.5, baseY);
-      ctx.lineTo(x - 1.5, baseY);
-      ctx.closePath();
-      ctx.fill();
+    const drawInto = (c, tx, tBaseY) => {
+      const r = w / 2;
+      if (outlineCol) {
+        c.fillStyle = outlineCol;
+        c.beginPath();
+        c.arc(tx + r, tBaseY - h + r, r + 1.5, Math.PI, 0);
+        c.lineTo(tx + w + 1.5, tBaseY);
+        c.lineTo(tx - 1.5, tBaseY);
+        c.closePath();
+        c.fill();
+      }
+      c.fillStyle = body;
+      c.beginPath();
+      c.arc(tx + r, tBaseY - h + r, r, Math.PI, 0);
+      c.lineTo(tx + w, tBaseY);
+      c.lineTo(tx, tBaseY);
+      c.closePath();
+      c.fill();
+      c.fillStyle = light;
+      c.beginPath();
+      c.arc(tx + r - 3, tBaseY - h + r + 2, r * 0.72, Math.PI, 0);
+      c.fill();
+      px(c, tx + r - 12, tBaseY - h * 0.45, 5, 9, dark);
+      px(c, tx + r + 7, tBaseY - h * 0.35, 5, 9, dark);
+    };
+
+    const key = `hill_${w}_${h}_${body}_${light}_${dark}_${outlineCol || ''}`;
+    const off = getCachedSprite(key, Math.ceil(w + 4), Math.ceil(h + 4), (c) => drawInto(c, 2, h + 2));
+    if (off) {
+      ctx.drawImage(off, Math.round(x - 2), Math.round(baseY - h - 2));
+      return;
     }
-
-    ctx.fillStyle = body;
-    ctx.beginPath();
-    ctx.arc(x + r, baseY - h + r, r, Math.PI, 0);
-    ctx.lineTo(x + w, baseY);
-    ctx.lineTo(x, baseY);
-    ctx.closePath();
-    ctx.fill();
-
-    // Inner sunlit highlight band
-    ctx.fillStyle = light;
-    ctx.beginPath();
-    ctx.arc(x + r - 3, baseY - h + r + 2, r * 0.72, Math.PI, 0);
-    ctx.fill();
-
-    // Signature SNES hill spots
-    px(ctx, x + r - 12, baseY - h * 0.45, 5, 9, dark);
-    px(ctx, x + r + 7, baseY - h * 0.35, 5, 9, dark);
+    drawInto(ctx, x, baseY);
   }
 
   function drawBush(ctx, x, baseY) {
-    // Outlined SNES bush with little flowers
+    const off = getCachedSprite('bush_16', 32, 16, (c) => {
+      px(c, 4, 1, 22, 13, '#175422');
+      px(c, 0, 5, 30, 9, '#175422');
+      px(c, 5, 2, 20, 12, '#29a642');
+      px(c, 1, 6, 28, 8, '#29a642');
+      px(c, 7, 4, 14, 5, '#62e674');
+      px(c, 10, 9, 3, 3, '#ffe46b');
+      px(c, 19, 8, 3, 3, '#ff6b8b');
+    });
+    if (off) {
+      ctx.drawImage(off, Math.round(x - 1), Math.round(baseY - 14));
+      return;
+    }
     px(ctx, x + 3, baseY - 13, 22, 13, '#175422');
     px(ctx, x - 1, baseY - 9, 30, 9, '#175422');
     px(ctx, x + 4, baseY - 12, 20, 12, '#29a642');

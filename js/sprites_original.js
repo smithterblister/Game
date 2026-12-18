@@ -100,23 +100,24 @@ window.SpritesOriginal = (function () {
     }
 
     const floorPos = Math.max(0, Math.min(2, camY / viewH));
-    if (floorPos <= 1) {
+    if (floorPos <= 0.01) {
       drawSkyCanopyLayer(ctx, camX, viewW, viewH, time);
-      if (floorPos > 0.01) {
-        ctx.save();
-        ctx.globalAlpha = floorPos;
-        drawMeadowLayer(ctx, camX, viewW, viewH, time);
-        ctx.restore();
-      }
-    } else {
+    } else if (floorPos < 0.99) {
+      drawSkyCanopyLayer(ctx, camX, viewW, viewH, time);
+      ctx.save();
+      ctx.globalAlpha = floorPos;
       drawMeadowLayer(ctx, camX, viewW, viewH, time);
-      const t = floorPos - 1;
-      if (t > 0.01) {
-        ctx.save();
-        ctx.globalAlpha = t;
-        drawAntBurrowLayer(ctx, camX, viewW, viewH, time);
-        ctx.restore();
-      }
+      ctx.restore();
+    } else if (floorPos <= 1.01) {
+      drawMeadowLayer(ctx, camX, viewW, viewH, time);
+    } else if (floorPos < 1.99) {
+      drawMeadowLayer(ctx, camX, viewW, viewH, time);
+      ctx.save();
+      ctx.globalAlpha = floorPos - 1;
+      drawAntBurrowLayer(ctx, camX, viewW, viewH, time);
+      ctx.restore();
+    } else {
+      drawAntBurrowLayer(ctx, camX, viewW, viewH, time);
     }
   }
 

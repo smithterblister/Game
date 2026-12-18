@@ -3,12 +3,13 @@
  */
 (function () {
   const canvas = document.getElementById('game-canvas');
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d', { alpha: false }) || canvas.getContext('2d');
   ctx.imageSmoothingEnabled = false;
 
   const VIEW_H = 272; // Locked to exact 17 * 16 tile height
   const TILE = 16;
   let viewW = 480;
+  let cachedRightSafePad = 10;
   let tootMode = true;
 
   // --- Game State ---
@@ -83,7 +84,13 @@
     antTimer: 3.4
   };
 
+  let lastTitleUiKey = '';
   function syncTitleScreenUI() {
+    const muted = window.SoundFX.isMuted();
+    const uiKey = `${mode === 'title'}|${titleSubmenu}|${menuOption}|${optCursor}|${gameOptions.map}|${gameOptions.graphics}|${gameOptions.mathMode}|${tootMode}|${muted}`;
+    if (uiKey === lastTitleUiKey) return;
+    lastTitleUiKey = uiKey;
+
     if (titleScreenEl) {
       titleScreenEl.classList.toggle('hidden', mode !== 'title');
     }
@@ -248,7 +255,12 @@
     });
   }
 
+  let lastPauseUiKey = '';
   function syncPauseUI() {
+    const uiKey = `${mode === 'paused'}|${pauseCursor}`;
+    if (uiKey === lastPauseUiKey) return;
+    lastPauseUiKey = uiKey;
+
     if (pauseOverlayEl) {
       pauseOverlayEl.classList.toggle('hidden', mode !== 'paused');
     }
@@ -294,6 +306,14 @@
     });
   });
 
+  function updateHudSafePad() {
+    if (toolbarEl && canvas.clientWidth > 0) {
+      cachedRightSafePad = Math.ceil((toolbarEl.offsetWidth + 16) * (viewW / canvas.clientWidth));
+    } else {
+      cachedRightSafePad = 10;
+    }
+  }
+
   function resizeViewport() {
     const stageW = stageEl ? stageEl.clientWidth : window.innerWidth;
     const stageH = stageEl ? stageEl.clientHeight : window.innerHeight;
@@ -309,17 +329,23 @@
         camX = Math.max(0, Math.min(maxCamX, camX));
       }
     }
+    updateHudSafePad();
   }
 
   resizeViewport();
   window.addEventListener('resize', resizeViewport);
+  window.addEventListener('load', updateHudSafePad);
   document.addEventListener('fullscreenchange', resizeViewport);
+  if (typeof ResizeObserver !== 'undefined' && toolbarEl) {
+    new ResizeObserver(updateHudSafePad).observe(toolbarEl);
+  }
 
   if (btnToot) {
     btnToot.addEventListener('click', () => {
       tootMode = !tootMode;
       btnToot.textContent = tootMode ? '💨 Toot ON' : '💨 Toot OFF';
       btnToot.classList.toggle('active', tootMode);
+      updateHudSafePad();
       syncTitleScreenUI();
     });
   }
@@ -327,6 +353,7 @@
     btnMute.addEventListener('click', () => {
       const m = window.SoundFX.toggleMute();
       btnMute.textContent = m ? '🔇' : '🔊';
+      updateHudSafePad();
       syncTitleScreenUI();
     });
   }
@@ -2061,11 +2088,7 @@
     const rec = currentRecord();
     const cfg = rec.charCfg;
 
-    let rightSafePad = 10;
-    if (toolbarEl && canvas.clientWidth > 0) {
-      rightSafePad = Math.ceil((toolbarEl.offsetWidth + 16) * (viewW / canvas.clientWidth));
-    }
-    const hudRight = Math.max(220, viewW - rightSafePad);
+    const hudRight = Math.max(220, viewW - cachedRightSafePad);
 
     // Top translucent bar
     ctx.fillStyle = 'rgba(12, 18, 36, 0.72)';
