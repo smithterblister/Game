@@ -571,3 +571,103 @@ html, body {
   0%, 100% { opacity: 0.72; transform: scale(0.97) rotate(-2deg); }
   50%      { opacity: 1; transform: scale(1.03) rotate(4deg); }
 }
+
+/* --- Interactive Pause Menu Overlay --- */
+.pause-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 15;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(10, 14, 28, 0.72);
+  backdrop-filter: blur(3px);
+}
+
+.pause-overlay.hidden {
+  display: none;
+}
+
+.pause-card {
+  width: min(360px, 82vw);
+  padding: 22px 26px 18px;
+  border-radius: 16px;
+  background: linear-gradient(180deg, rgba(22, 31, 61, 0.96), rgba(13, 19, 39, 0.98));
+  border: 3px solid #ffe46b;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.62), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+
+.pause-title {
+  font-family: 'Trebuchet MS', 'Segoe UI', system-ui, sans-serif;
+  font-weight: 900;
+  font-size: clamp(22px, 3vw, 32px);
+  letter-spacing: 0.08em;
+  color: #ffe46b;
+  text-shadow: 0 3px 0 #101628;
+}
+
+.pause-menu {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.pause-btn {
+  appearance: none;
+  width: 100%;
+  border: 2px solid transparent;
+  background: rgba(255, 255, 255, 0.04);
+  color: #e2ecff;
+  font-family: 'Trebuchet MS', 'Segoe UI', system-ui, sans-serif;
+  font-weight: 800;
+  font-size: clamp(14px, 1.6vw, 19px);
+  padding: 9px 14px;
+  border-radius: 10px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5em;
+  text-shadow: 0 2px 0 rgba(8, 12, 24, 0.85);
+  transition: transform 0.12s ease, color 0.12s ease, background 0.12s ease, border-color 0.12s ease;
+}
+
+.pause-btn .menu-arrow {
+  opacity: 0;
+  font-size: 0.8em;
+  color: #ffe46b;
+  transition: opacity 0.12s ease;
+}
+
+.pause-btn:hover {
+  color: #fff6c2;
+  background: rgba(255, 255, 255, 0.09);
+  transform: scale(1.02);
+}
+
+.pause-btn.active {
+  color: #ffe46b;
+  background: rgba(255, 228, 107, 0.14);
+  border-color: rgba(255, 228, 107, 0.55);
+  transform: scale(1.03);
+}
+
+.pause-btn.active .menu-arrow {
+  opacity: 1;
+}
+
+.pause-hint {
+  margin-top: 2px;
+  font-size: clamp(10px, 1.05vw, 12.5px);
+  font-weight: 700;
+  color: #9bc7ff;
+  opacity: 0.9;
+  letter-spacing: 0.03em;
+  text-align: center;
+}

@@ -66,10 +66,14 @@
    * Reusable PLC-style Function Block for in-world bumpable math puzzles.
    */
   function create(cfg, ctxApi) {
-    const eq = generateEquation(ctxApi.charCfg, ctxApi.gameOptions);
+    const saved = (ctxApi && ctxApi.savedState) ? ctxApi.savedState : null;
+    const eq = (saved && saved.eq) ? saved.eq : generateEquation(ctxApi.charCfg, ctxApi.gameOptions);
     const blockCols = cfg.blockCols.slice();
     const resetCol = typeof cfg.resetCol === 'number' ? cfg.resetCol : null;
-    const digits = blockCols.map(() => 0);
+    const digits = (saved && Array.isArray(saved.digits) && saved.digits.length === blockCols.length)
+      ? saved.digits.slice()
+      : blockCols.map(() => 0);
+    const alreadySolved = Boolean((ctxApi && ctxApi.isAlreadySolved) || (saved && saved.solved));
     const revealTiles = (cfg.revealTiles || []).map((rt) => ({
       col: rt.col,
       row: rt.row,
@@ -84,6 +88,13 @@
       ctxApi.setTileAt(resetCol, cfg.blockRow, 'M');
     }
 
+    // Hydrate solved tiles silently (no fireworks/score/1-UP) when already solved in this run
+    if (alreadySolved) {
+      for (const rt of revealTiles) {
+        ctxApi.setTileAt(rt.col, rt.row, rt.tile);
+      }
+    }
+
     const fireworks = [];
     const sparks = [];
     const palette = ['#fde047', '#f97316', '#ef4444', '#38bdf8', '#4ade80', '#e879f9'];
@@ -92,7 +103,7 @@
       cfg,
       eq,
       digits,
-      solved: false,
+      solved: alreadySolved,
       fireworks,
       sparks,
 
@@ -187,6 +198,7 @@
 
           ctxApi.sound?.puzzleSolved?.();
           instance.launchFireworks();
+          ctxApi.onSolved?.(instance);
         }
 
         return true;
@@ -273,6 +285,37 @@
         ctx.strokeStyle = instance.solved ? '#facc15' : '#f59e0b';
         ctx.lineWidth = 1;
         ctx.strokeRect(bx + 2.5, by + 2.5, boardW - 5, boardH - 5);
+
+        // Optional puzzle nameplate tab above equation sign (e.g. PZ0, PZ1, PZ2)
+        if (cfg.label) {
+          const lbl = String(cfg.label);
+          const lblTextW = (spr && spr.measurePixelText) ? spr.measurePixelText(lbl, 1) : lbl.length * 6;
+          const tabW = Math.max(28, lblTextW + 10);
+          const tabH = 11;
+          const tabX = Math.round(sx + 8 - tabW / 2);
+          const tabY = by - tabH;
+          ctx.fillStyle = '#facc15';
+          ctx.fillRect(tabX, tabY, tabW, tabH);
+          ctx.fillStyle = instance.solved ? '#15803d' : '#1e293b';
+          ctx.fillRect(tabX + 1, tabY + 1, tabW - 2, tabH - 1);
+          if (spr && spr.drawPixelText) {
+            spr.drawPixelText(ctx, lbl, tabX + Math.round(tabW / 2), tabY + Math.round(tabH / 2), {
+              align: 'center',
+              baseline: 'middle',
+              scale: 1,
+              color: instance.solved ? '#fef08a' : '#facc15',
+              shadow: '#0f172a'
+            });
+          } else {
+            ctx.save();
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.font = 'bold 8px monospace';
+            ctx.fillStyle = instance.solved ? '#fef08a' : '#facc15';
+            ctx.fillText(lbl, tabX + tabW / 2, tabY + tabH / 2 + 0.5);
+            ctx.restore();
+          }
+        }
 
         // Crisp 16-bit Pixel Equation Text
         if (spr && spr.drawPixelText) {

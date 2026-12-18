@@ -154,6 +154,25 @@
       </div>
     </div>
 
+    <div id="pause-overlay" class="pause-overlay hidden" role="dialog" aria-label="Game Paused">
+      <div class="pause-card">
+        <div class="pause-title">PAUSED</div>
+        <div class="pause-menu" role="menu">
+          <button type="button" class="pause-btn active" data-pause="0">
+            <span class="menu-arrow" aria-hidden="true">▶</span>
+            <span>Continue</span>
+            <span class="menu-arrow" aria-hidden="true">◀</span>
+          </button>
+          <button type="button" class="pause-btn" data-pause="1">
+            <span class="menu-arrow" aria-hidden="true">▶</span>
+            <span>Back to Main Menu</span>
+            <span class="menu-arrow" aria-hidden="true">◀</span>
+          </button>
+        </div>
+        <div class="pause-hint">A / Enter to select • Esc / Start to resume</div>
+      </div>
+    </div>
+
     <div class="floating-toolbar" id="floating-toolbar">
       <div id="gamepad-status" class="pill-chip" title="No Xbox/Gamepad detected — Keyboard Active">⌨️ KB</div>
       <button id="btn-toot" class="chip-btn active" type="button" title="Toggle Double-Jump / Dash Toot Gag (T)">💨 Toot ON</button>
@@ -207,6 +226,7 @@
   <script src="js/level1.js"></script>
   <script src="js/level1_v2.js"></script>
   <script src="js/math_puzzle.js"></script>
+  <script src="js/rotating_hazard.js"></script>
   <script src="js/game.js"></script>
 </body>
 </html>

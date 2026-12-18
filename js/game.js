@@ -16,6 +16,7 @@
   let menuOption = 0; // 0 = 2P Alternating, 1 = 1P Miksa, 2 = 1P Marci, 3 = Options
   let titleSubmenu = 'main'; // 'main' | 'options'
   let optCursor = 0; // 0 = Map, 1 = Graphics, 2 = Math, 3 = Toot, 4 = Sound, 5 = Back
+  let pauseCursor = 0; // 0 = Continue, 1 = Back to Main Menu
   const gameOptions = {
     map: 'v2',          // 'v2' (3 Floors) | 'original'
     graphics: '16bit',  // '16bit' (16-Bit Plus) | 'original'
@@ -36,6 +37,7 @@
   let pickups = [];
   let pizzaLaunchers = [];
   let mathPuzzles = [];
+  let rotatingHazards = [];
   let projectiles = []; // waterpolo balls & comic ants
   let fartClouds = [];
   let particles = [];
@@ -67,6 +69,8 @@
   const marciBlinkEl = document.getElementById('marci-blink');
   const miksaBlinkEl = document.getElementById('miksa-blink');
   const titleAntEl = document.getElementById('title-ant');
+  const pauseOverlayEl = document.getElementById('pause-overlay');
+  const pauseBtns = Array.from(document.querySelectorAll('#pause-overlay .pause-btn'));
 
   const titleAnim = {
     marciWait: 2.2,
@@ -238,6 +242,52 @@
     });
   }
 
+  function syncPauseUI() {
+    if (pauseOverlayEl) {
+      pauseOverlayEl.classList.toggle('hidden', mode !== 'paused');
+    }
+    pauseBtns.forEach((btn, idx) => {
+      btn.classList.toggle('active', idx === pauseCursor);
+    });
+  }
+
+  function resumeFromPause() {
+    mode = 'playing';
+    window.SoundFX.startMusic(player && player.starTimer > 0 ? 'star' : 'normal');
+    syncPauseUI();
+  }
+
+  function returnToMainMenu() {
+    window.SoundFX.stopMusic();
+    titleSubmenu = 'main';
+    pauseCursor = 0;
+    mode = 'title';
+    syncPauseUI();
+    syncTitleScreenUI();
+  }
+
+  function activatePauseOption(idx) {
+    if (idx === 0) resumeFromPause();
+    else returnToMainMenu();
+  }
+
+  pauseBtns.forEach((btn, idx) => {
+    btn.addEventListener('mouseenter', () => {
+      if (mode === 'paused' && pauseCursor !== idx) {
+        pauseCursor = idx;
+        syncPauseUI();
+      }
+    });
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (mode !== 'paused') return;
+      pauseCursor = idx;
+      window.SoundFX.unlock();
+      window.SoundFX.coin();
+      activatePauseOption(idx);
+    });
+  });
+
   function resizeViewport() {
     const stageW = stageEl ? stageEl.clientWidth : window.innerWidth;
     const stageH = stageEl ? stageEl.clientHeight : window.innerHeight;
@@ -361,6 +411,9 @@
           gameOptions,
           sound: window.SoundFX
         }))
+      : [];
+    rotatingHazards = (window.RotatingHazard && level.rotatingHazards)
+      ? window.RotatingHazard.createList(level.rotatingHazards, { setTileAt })
       : [];
     projectiles = [];
     fartClouds = [];
@@ -796,8 +849,14 @@
     }
   }
 
-  function hurtPlayer() {
-    if (player.invulnTimer > 0 || player.starTimer > 0 || player.dashTimer > 0 || player.pipeState || player.pizzaRocket) return;
+  function hurtPlayer(allowDuringDash = false) {
+    if (
+      player.invulnTimer > 0 ||
+      player.starTimer > 0 ||
+      (!allowDuringDash && player.dashTimer > 0) ||
+      player.pipeState ||
+      player.pizzaRocket
+    ) return;
     player.climbState = null;
     player.punchTimer = 0;
     player.punchHitDone = false;
@@ -950,6 +1009,15 @@
     return false;
   }
 
+  function updateRotatingHazards(dt, checkCollision = true) {
+    for (const rh of rotatingHazards) {
+      rh.update(dt);
+      if (checkCollision && rh.hitsBox(player)) {
+        hurtPlayer(true);
+      }
+    }
+  }
+
   // --- Physics & Update ---
   function updatePlaying(dt, inp) {
     const rec = currentRecord();
@@ -958,7 +1026,10 @@
 
     if (inp.pausePressed) {
       mode = 'paused';
+      pauseCursor = 0;
+      titleNavCooldown = 0.18;
       window.SoundFX.stopMusic();
+      syncPauseUI();
       return;
     }
 
@@ -1009,6 +1080,7 @@
       updatePickups(dt);
       updateProjectiles(dt);
       updateEnemies(dt);
+      updateRotatingHazards(dt, false);
       updateBumpedTiles(dt);
       updateParticlesAndPopups(dt);
       return;
@@ -1055,6 +1127,7 @@
       updatePickups(dt);
       updateProjectiles(dt);
       updateEnemies(dt);
+      updateRotatingHazards(dt, false);
       updateBumpedTiles(dt);
       updateParticlesAndPopups(dt);
 
@@ -1093,6 +1166,7 @@
       updatePickups(dt);
       updateProjectiles(dt);
       updateEnemies(dt);
+      updateRotatingHazards(dt, false);
       updateBumpedTiles(dt);
       updateParticlesAndPopups(dt);
 
@@ -1384,10 +1458,11 @@
       return;
     }
 
-    // Update Pickups, Projectiles, Enemies
+    // Update Pickups, Projectiles, Enemies, Rotating Hazards
     updatePickups(dt);
     updateProjectiles(dt);
     updateEnemies(dt);
+    updateRotatingHazards(dt, true);
     updateBumpedTiles(dt);
     for (const mp of mathPuzzles) {
       mp.update(dt);
@@ -1867,6 +1942,11 @@
       mp.draw(ctx, globalTime, bumpedTiles);
     }
 
+    // Draw Rotating Hazards (360-deg firebars & treetop cutters)
+    for (const rh of rotatingHazards) {
+      rh.draw(ctx, globalTime);
+    }
+
     // Draw Player (and foreground pipe tiles on top if sliding through a warp pipe!)
     window.Sprites.drawPlayer(ctx, player, currentRecord().charCfg, globalTime);
     if (isPiping) {
@@ -1914,25 +1994,6 @@
 
     // Draw SNES HUD
     renderHUD();
-
-    if (mode === 'paused') {
-      ctx.fillStyle = 'rgba(10, 14, 28, 0.65)';
-      ctx.fillRect(0, 0, viewW, VIEW_H);
-      window.Sprites.drawPixelText(ctx, 'PAUSED', viewW / 2, VIEW_H / 2 - 10, {
-        align: 'center',
-        baseline: 'middle',
-        scale: 2,
-        color: '#ffe46b',
-        shadow: '#101628'
-      });
-      window.Sprites.drawPixelText(ctx, 'Press START or P to Resume', viewW / 2, VIEW_H / 2 + 12, {
-        align: 'center',
-        baseline: 'middle',
-        scale: 1,
-        color: '#ffffff',
-        shadow: '#101628'
-      });
-    }
 
     ctx.restore();
   }
@@ -2242,9 +2303,19 @@
     } else if (mode === 'playing') {
       updatePlaying(dt, inp);
     } else if (mode === 'paused') {
-      if (inp.pausePressed || inp.confirmPressed) {
-        mode = 'playing';
-        window.SoundFX.startMusic(player.starTimer > 0 ? 'star' : 'normal');
+      if (inp.pausePressed || inp.backPressed) {
+        window.SoundFX.coin();
+        resumeFromPause();
+      } else {
+        if ((inp.upPressed || inp.downPressed) || ((inp.up || inp.down) && titleNavCooldown <= 0)) {
+          pauseCursor = (pauseCursor + 1) % 2;
+          titleNavCooldown = 0.18;
+          window.SoundFX.coin();
+        }
+        if (inp.confirmPressed || inp.jumpPressed) {
+          window.SoundFX.coin();
+          activatePauseOption(pauseCursor);
+        }
       }
     } else if (mode === 'flagpole') {
       stateTimer += dt;
@@ -2272,10 +2343,12 @@
     }
 
     syncTitleScreenUI();
+    syncPauseUI();
     render();
     requestAnimationFrame(tick);
   }
 
   syncTitleScreenUI();
+  syncPauseUI();
   requestAnimationFrame(tick);
 })();
