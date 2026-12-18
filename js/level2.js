@@ -107,6 +107,7 @@
     setTile(51, 22, 'P');          // Bonus power-up above alcove roof
     addPipe(53, 30, 31);           // Bidirectional <-> Floor 0 PZ1 chamber
     fillRect(59, 27, 59, 31, 'C'); // Breakable right wall
+    fillRect(61, 29, 64, 29, '='); // Return stepping platform so Marci can hop back onto the roof
 
     // Safe drop-down gap (Cols 69..72) onto solid Floor 0 dirt (before stairs)
 
