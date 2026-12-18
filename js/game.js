@@ -702,6 +702,7 @@
     if (kind === 'jump') {
       const words = ['TOOT!', 'POOT!', 'PRRT!', 'PFFFT!'];
       const word = words[Math.floor(Math.random() * words.length)];
+      const jumpClouds = ['puff', 'burst', 'wisp'];
       window.SoundFX.fart('jump');
       fartClouds.push({
         x: player.x + player.w / 2 - player.facing * 2,
@@ -709,7 +710,10 @@
         vx: -player.facing * 18,
         vy: 22,
         life: 0.55,
-        maxLife: 0.55
+        maxLife: 0.55,
+        hdKind: jumpClouds[Math.floor(Math.random() * jumpClouds.length)],
+        size: 19 + Math.random() * 4,
+        rot: (Math.random() - 0.5) * 0.35
       });
       spawnParticles(player.x + player.w / 2, player.y + player.h, '#7ae82e', 5, 55);
       spawnParticles(player.x + player.w / 2, player.y + player.h, '#c8ff6b', 3, 45);
@@ -717,6 +721,7 @@
     } else if (kind === 'dash') {
       const words = ['BRAAAP!', 'PRRRT!', 'TOOT!', 'PFFFT!'];
       const word = words[Math.floor(Math.random() * words.length)];
+      const dashClouds = ['trail', 'puff', 'burst'];
       window.SoundFX.fart('dash');
       fartClouds.push({
         x: player.x + (player.facing > 0 ? -4 : player.w + 4),
@@ -724,7 +729,10 @@
         vx: -player.facing * 42,
         vy: -8,
         life: 0.58,
-        maxLife: 0.58
+        maxLife: 0.58,
+        hdKind: dashClouds[Math.floor(Math.random() * dashClouds.length)],
+        size: 21 + Math.random() * 4,
+        rot: (Math.random() - 0.5) * 0.25
       });
       spawnParticles(player.x + (player.facing > 0 ? 0 : player.w), player.y + player.h - 8, '#7ae82e', 6, 70);
       spawnParticles(player.x + (player.facing > 0 ? 0 : player.w), player.y + player.h - 8, '#c8ff6b', 4, 55);
