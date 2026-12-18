@@ -31,6 +31,10 @@ html, body {
   image-rendering: crisp-edges;
 }
 
+#game-canvas.hd-canvas {
+  image-rendering: auto;
+}
+
 .floating-toolbar {
   position: absolute;
   top: 8px;

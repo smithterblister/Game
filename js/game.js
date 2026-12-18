@@ -19,8 +19,8 @@
   let optCursor = 0; // 0 = Map, 1 = Graphics, 2 = Math, 3 = Toot, 4 = Sound, 5 = Back
   let pauseCursor = 0; // 0 = Continue, 1 = Back to Main Menu
   const gameOptions = {
-    map: 'v2',          // 'v2' (3 Floors) | 'original'
-    graphics: '16bit',  // '16bit' (16-Bit Plus) | 'original'
+    map: 'v2',          // 'v2' (3 Floors) | 'level2' | 'original'
+    graphics: 'hd',     // 'hd' (HD Illustrated) | '16bit' (16-Bit Plus) | 'original'
     mathMode: 'player'  // 'player' (easier for Marci) | 'same'
   };
   window.GameOptions = gameOptions;
@@ -120,9 +120,13 @@
       }
     }
     if (optGraphicsLabelEl) {
-      optGraphicsLabelEl.textContent = gameOptions.graphics === 'original'
-        ? 'Graphics: Original'
-        : 'Graphics: 16-Bit Plus';
+      if (gameOptions.graphics === 'hd') {
+        optGraphicsLabelEl.textContent = 'Graphics: HD Illustrated';
+      } else if (gameOptions.graphics === 'original') {
+        optGraphicsLabelEl.textContent = 'Graphics: Original';
+      } else {
+        optGraphicsLabelEl.textContent = 'Graphics: 16-Bit Plus';
+      }
     }
     if (optMathLabelEl) {
       optMathLabelEl.textContent = gameOptions.mathMode === 'same'
@@ -154,7 +158,10 @@
       else if (gameOptions.map === 'level2') gameOptions.map = 'original';
       else gameOptions.map = 'v2';
     } else if (idx === 1) {
-      gameOptions.graphics = gameOptions.graphics === '16bit' ? 'original' : '16bit';
+      if (gameOptions.graphics === 'hd') gameOptions.graphics = '16bit';
+      else if (gameOptions.graphics === '16bit') gameOptions.graphics = 'original';
+      else gameOptions.graphics = 'hd';
+      resizeViewport();
     } else if (idx === 2) {
       gameOptions.mathMode = gameOptions.mathMode === 'player' ? 'same' : 'player';
     } else if (idx === 3) {
@@ -314,16 +321,27 @@
     }
   }
 
+  function getRenderScale() {
+    return gameOptions.graphics === 'hd' ? 3 : 1;
+  }
+
   function resizeViewport() {
     const stageW = stageEl ? stageEl.clientWidth : window.innerWidth;
     const stageH = stageEl ? stageEl.clientHeight : window.innerHeight;
     const aspect = Math.max(0.95, Math.min(3.2, stageW / Math.max(1, stageH)));
     const nextW = Math.max(304, Math.min(864, Math.round((VIEW_H * aspect) / 2) * 2));
-    if (nextW !== viewW || canvas.width !== nextW || canvas.height !== VIEW_H) {
+    const scale = getRenderScale();
+    const targetCW = nextW * scale;
+    const targetCH = VIEW_H * scale;
+    if (nextW !== viewW || canvas.width !== targetCW || canvas.height !== targetCH) {
       viewW = nextW;
-      canvas.width = viewW;
-      canvas.height = VIEW_H;
-      ctx.imageSmoothingEnabled = false;
+      canvas.width = targetCW;
+      canvas.height = targetCH;
+      canvas.classList.toggle('hd-canvas', scale > 1);
+      ctx.imageSmoothingEnabled = scale > 1;
+      if (ctx.imageSmoothingEnabled && 'imageSmoothingQuality' in ctx) {
+        ctx.imageSmoothingQuality = 'high';
+      }
       if (level) {
         const maxCamX = Math.max(0, level.cols * TILE - viewW);
         camX = Math.max(0, Math.min(maxCamX, camX));
@@ -1906,7 +1924,9 @@
 
   // --- Render ---
   function render() {
+    const renderScale = getRenderScale();
     ctx.save();
+    ctx.setTransform(renderScale, 0, 0, renderScale, 0, 0);
     if (screenShake > 0) {
       const mag = screenShake * 18;
       ctx.translate((Math.random() - 0.5) * mag, (Math.random() - 0.5) * mag);

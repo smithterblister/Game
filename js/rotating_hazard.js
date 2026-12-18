@@ -309,10 +309,74 @@
 
       draw(ctx, time) {
         const nodes = getNodes();
+        const isHd = Boolean(
+          typeof window !== 'undefined' &&
+          window.GameOptions &&
+          window.GameOptions.graphics === 'hd' &&
+          window.SpritesHD &&
+          window.SpritesHD.getAsset
+        );
+        const hdReady = (img) => Boolean(img && img.complete && img.naturalWidth > 0);
+        const hdHub = isHd ? window.SpritesHD.getAsset('hazard_hub') : null;
+        const hdFire = isHd ? window.SpritesHD.getAsset('hazard_fireball') : null;
+        const hdSaw = isHd ? window.SpritesHD.getAsset('hazard_sawblade') : null;
+
         if (kind === 'cutter') {
+          if (hdReady(hdSaw)) {
+            const tipDist = segments * spacing;
+            const drawRod = (armAngle) => {
+              const ex = cx + Math.cos(armAngle) * tipDist;
+              const ey = cy + Math.sin(armAngle) * tipDist;
+              ctx.save();
+              ctx.lineCap = 'round';
+              ctx.strokeStyle = '#334155';
+              ctx.lineWidth = 4;
+              ctx.beginPath();
+              ctx.moveTo(cx, cy);
+              ctx.lineTo(ex, ey);
+              ctx.stroke();
+              ctx.strokeStyle = '#94a3b8';
+              ctx.lineWidth = 1.6;
+              ctx.beginPath();
+              ctx.moveTo(cx, cy);
+              ctx.lineTo(ex, ey);
+              ctx.stroke();
+              ctx.restore();
+            };
+            drawRod(angle);
+            if (doubleEnded) drawRod(angle + Math.PI);
+            if (hdReady(hdHub)) ctx.drawImage(hdHub, Math.round(cx - 8), Math.round(cy - 8), 16, 16);
+            else drawHub(ctx);
+
+            for (let i = 0; i < nodes.length; i++) {
+              const n = nodes[i];
+              const sz = n.isTip ? 15 : 10.5;
+              ctx.save();
+              ctx.translate(n.x, n.y);
+              ctx.rotate(spinPhase * (i % 2 === 0 ? 1 : -1));
+              ctx.drawImage(hdSaw, -sz / 2, -sz / 2, sz, sz);
+              ctx.restore();
+            }
+            return;
+          }
           drawCutterArm(ctx, nodes);
         } else {
-          drawHub(ctx);
+          if (hdReady(hdHub)) ctx.drawImage(hdHub, Math.round(cx - 8), Math.round(cy - 8), 16, 16);
+          else drawHub(ctx);
+
+          if (hdReady(hdFire)) {
+            const t = time || 0;
+            for (let i = 0; i < nodes.length; i++) {
+              const n = nodes[i];
+              const sz = (Math.floor(t * 14) + i) % 2 === 0 ? 11.5 : 10;
+              ctx.save();
+              ctx.translate(n.x, n.y);
+              ctx.rotate(t * 6 + i);
+              ctx.drawImage(hdFire, -sz / 2, -sz / 2, sz, sz);
+              ctx.restore();
+            }
+            return;
+          }
           drawFireNodes(ctx, nodes, time || 0);
         }
       }

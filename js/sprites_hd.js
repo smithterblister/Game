@@ -1,0 +1,767 @@
+/**
+ * Complete HD Illustrated 2D Renderer ("Smith Bros" Storybook Art Edition).
+ * Uses all 83 hand-illustrated PNG/JPG assets in assets/hd/ on a 3x HD canvas
+ * while keeping logical 480x272 coordinates, hitboxes, and gameplay identical.
+ */
+window.SpritesHD = (function () {
+  function loadImg(src) {
+    if (typeof Image === 'undefined') return null;
+    const img = new Image();
+    img.decoding = 'async';
+    img.src = src;
+    return img;
+  }
+
+  function ready(img) {
+    return Boolean(img && img.complete && img.naturalWidth > 0);
+  }
+
+  const assets = {
+    bgCanopy: loadImg('assets/hd/bg_canopy.jpg'),
+    bgMeadow: loadImg('assets/hd/bg_meadow.jpg'),
+    bgBurrow: loadImg('assets/hd/bg_burrow.jpg'),
+    tiles: {
+      G: loadImg('assets/hd/tile_grass.png'),
+      D: loadImg('assets/hd/tile_dirt.png'),
+      B: loadImg('assets/hd/tile_brick.png'),
+      Q: loadImg('assets/hd/tile_q.png'),
+      U: loadImg('assets/hd/tile_used.png'),
+      H: loadImg('assets/hd/tile_stone.png'),
+      C: loadImg('assets/hd/tile_crack1.png'),
+      c: loadImg('assets/hd/tile_crack2.png'),
+      '=': loadImg('assets/hd/tile_plat.png'),
+      '^': loadImg('assets/hd/tile_spring.png'),
+      K: loadImg('assets/hd/tile_gate.png'),
+      T: loadImg('assets/hd/tile_canopy_top.png'),
+      t: loadImg('assets/hd/tile_canopy_fill.png'),
+      A: loadImg('assets/hd/tile_burrow_top.png'),
+      a: loadImg('assets/hd/tile_burrow_fill.png'),
+      W: loadImg('assets/hd/tile_water_top.png'),
+      w: loadImg('assets/hd/tile_water_fill.png'),
+      V: loadImg('assets/hd/tile_lava_top.png'),
+      v: loadImg('assets/hd/tile_lava_fill.png')
+    },
+    lock: loadImg('assets/hd/tile_lock.png'),
+    pipeTop: loadImg('assets/hd/pipe_top.png'),
+    pipeBody: loadImg('assets/hd/pipe_body.png'),
+    castle: loadImg('assets/hd/castle.png'),
+    flagpolePole: loadImg('assets/hd/flagpole_pole.png'),
+    flagpoleFlag: loadImg('assets/hd/flagpole_flag.png'),
+    checkpointRed: loadImg('assets/hd/checkpoint_red.png'),
+    checkpointGreen: loadImg('assets/hd/checkpoint_green.png'),
+    signWood: loadImg('assets/hd/sign_wood.png'),
+    mathBlue: loadImg('assets/hd/math_blue.png'),
+    mathGold: loadImg('assets/hd/math_gold.png'),
+    mathRed: loadImg('assets/hd/math_red.png'),
+    hazardHub: loadImg('assets/hd/hazard_hub.png'),
+    hazardFireball: loadImg('assets/hd/hazard_fireball.png'),
+    hazardSawblade: loadImg('assets/hd/hazard_sawblade.png'),
+    miksa: {
+      idle: loadImg('assets/hd/miksa_idle.png'),
+      run1: loadImg('assets/hd/miksa_run1.png'),
+      run2: loadImg('assets/hd/miksa_run2.png'),
+      run3: loadImg('assets/hd/miksa_run3.png'),
+      run4: loadImg('assets/hd/miksa_run4.png'),
+      jump: loadImg('assets/hd/miksa_jump.png'),
+      fall: loadImg('assets/hd/miksa_fall.png'),
+      crouch: loadImg('assets/hd/miksa_crouch.png'),
+      punch: loadImg('assets/hd/miksa_punch.png'),
+      throw: loadImg('assets/hd/miksa_throw.png'),
+      spin: loadImg('assets/hd/miksa_spin.png'),
+      hurt: loadImg('assets/hd/miksa_hurt.png')
+    },
+    marci: {
+      idle: loadImg('assets/hd/marci_idle.png'),
+      run1: loadImg('assets/hd/marci_run1.png'),
+      run2: loadImg('assets/hd/marci_run2.png'),
+      run3: loadImg('assets/hd/marci_run3.png'),
+      run4: loadImg('assets/hd/marci_run4.png'),
+      jump: loadImg('assets/hd/marci_jump.png'),
+      fall: loadImg('assets/hd/marci_fall.png'),
+      crouch: loadImg('assets/hd/marci_crouch.png'),
+      dash: loadImg('assets/hd/marci_dash.png'),
+      climb: loadImg('assets/hd/marci_climb.png'),
+      summon: loadImg('assets/hd/marci_summon.png'),
+      hurt: loadImg('assets/hd/marci_hurt.png')
+    },
+    goomba: {
+      walk1: loadImg('assets/hd/goomba_walk1.png'),
+      walk2: loadImg('assets/hd/goomba_walk2.png'),
+      squished: loadImg('assets/hd/goomba_squished.png')
+    },
+    turtle: {
+      walk1: loadImg('assets/hd/turtle_walk1.png'),
+      walk2: loadImg('assets/hd/turtle_walk2.png'),
+      walk3: loadImg('assets/hd/turtle_walk3.png'),
+      shell: loadImg('assets/hd/turtle_shell.png')
+    },
+    hopper: {
+      hop1: loadImg('assets/hd/hopper_hop1.png'),
+      hop2: loadImg('assets/hd/hopper_hop2.png'),
+      hop3: loadImg('assets/hd/hopper_hop3.png'),
+      hop4: loadImg('assets/hd/hopper_hop4.png'),
+      squished: loadImg('assets/hd/hopper_squished.png')
+    },
+    items: {
+      mushroom: loadImg('assets/hd/item_mushroom.png'),
+      coin1: loadImg('assets/hd/item_coin1.png'),
+      coin2: loadImg('assets/hd/item_coin2.png'),
+      coin3: loadImg('assets/hd/item_coin3.png'),
+      star: loadImg('assets/hd/item_star.png'),
+      pizza: loadImg('assets/hd/item_pizza.png'),
+      comic: loadImg('assets/hd/item_comic.png'),
+      ball: loadImg('assets/title/waterpolo_ball.png')
+    },
+    ant: {
+      walk1: loadImg('assets/hd/ant_walk1.png'),
+      walk2: loadImg('assets/hd/ant_walk2.png')
+    }
+  };
+
+  function getAsset(name) {
+    if (name === 'sign_wood') return assets.signWood;
+    if (name === 'math_blue') return assets.mathBlue;
+    if (name === 'math_gold') return assets.mathGold;
+    if (name === 'math_red') return assets.mathRed;
+    if (name === 'hazard_hub') return assets.hazardHub;
+    if (name === 'hazard_fireball') return assets.hazardFireball;
+    if (name === 'hazard_sawblade') return assets.hazardSawblade;
+    return null;
+  }
+
+  let measureCtx = null;
+  function getMeasureCtx() {
+    if (measureCtx) return measureCtx;
+    if (typeof document !== 'undefined' && document.createElement) {
+      measureCtx = document.createElement('canvas').getContext('2d');
+    }
+    return measureCtx;
+  }
+
+  function roundedRectPath(ctx, x, y, w, h, r) {
+    const rad = Math.min(r, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + rad, y);
+    ctx.lineTo(x + w - rad, y);
+    ctx.quadraticCurveTo(x + w, y, x + w, y + rad);
+    ctx.lineTo(x + w, y + h - rad);
+    ctx.quadraticCurveTo(x + w, y + h, x + w - rad, y + h);
+    ctx.lineTo(x + rad, y + h);
+    ctx.quadraticCurveTo(x, y + h, x, y + h - rad);
+    ctx.lineTo(x, y + rad);
+    ctx.quadraticCurveTo(x, y, x + rad, y);
+    ctx.closePath();
+  }
+
+  // --- Smooth Outlined HD Typography ---
+
+  function measurePixelText(text, scale = 1) {
+    const str = String(text == null ? '' : text);
+    if (!str.length) return 0;
+    const mc = getMeasureCtx();
+    const pxSize = Math.round(7.4 * scale);
+    if (mc) {
+      mc.font = `800 ${pxSize}px "Trebuchet MS", "Segoe UI", system-ui, sans-serif`;
+      return Math.ceil(mc.measureText(str).width);
+    }
+    return Math.ceil(str.length * 4.8 * scale);
+  }
+
+  function drawPixelText(ctx, text, x, y, opts) {
+    const str = String(text == null ? '' : text);
+    if (!str.length) return;
+    const o = opts || {};
+    const scale = o.scale || 1;
+    const align = o.align || 'left';
+    const baseline = o.baseline || 'top';
+    const color = o.color || '#ffffff';
+    const shadow = o.shadow || '#0b1020';
+    const pxSize = Math.round(7.4 * scale);
+
+    ctx.save();
+    ctx.font = `800 ${pxSize}px "Trebuchet MS", "Segoe UI", system-ui, sans-serif`;
+    ctx.textAlign = align;
+    ctx.textBaseline = baseline;
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = Math.max(1.6, scale * 1.6);
+    ctx.strokeStyle = shadow;
+    ctx.strokeText(str, x, y);
+    ctx.fillStyle = color;
+    ctx.fillText(str, x, y);
+    ctx.restore();
+  }
+
+  // --- Mirror-Tiled 3-Floor Parallax Backgrounds (Zero Overdraw!) ---
+
+  function drawMirroredBg(ctx, img, parallaxSpeed, camX, viewW, viewH, fallbackTop, fallbackBot) {
+    if (!ready(img)) {
+      const g = ctx.createLinearGradient(0, 0, 0, viewH);
+      g.addColorStop(0, fallbackTop);
+      g.addColorStop(1, fallbackBot);
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, viewW, viewH);
+      return;
+    }
+    const spanW = Math.round(viewH * (img.naturalWidth / img.naturalHeight));
+    const px = camX * parallaxSpeed;
+    const first = Math.floor(px / spanW);
+    const last = Math.ceil((px + viewW) / spanW);
+    for (let idx = first; idx <= last; idx++) {
+      const dx = Math.round(idx * spanW - px);
+      if (Math.abs(idx) % 2 === 1) {
+        ctx.save();
+        ctx.translate(dx + spanW, 0);
+        ctx.scale(-1, 1);
+        ctx.drawImage(img, 0, 0, spanW + 1, viewH);
+        ctx.restore();
+      } else {
+        ctx.drawImage(img, dx, 0, spanW + 1, viewH);
+      }
+    }
+  }
+
+  function drawBackground(ctx, camX, viewW, viewH, time, camY = 0, floorCount = 1) {
+    if (floorCount <= 1) {
+      drawMirroredBg(ctx, assets.bgMeadow, 0.34, camX, viewW, viewH, '#3896f5', '#cff2ff');
+      return;
+    }
+
+    const floorPos = Math.max(0, Math.min(2, camY / viewH));
+    if (floorPos <= 0.01) {
+      drawMirroredBg(ctx, assets.bgCanopy, 0.28, camX, viewW, viewH, '#2580f0', '#dcf5ff');
+    } else if (floorPos < 0.99) {
+      drawMirroredBg(ctx, assets.bgCanopy, 0.28, camX, viewW, viewH, '#2580f0', '#dcf5ff');
+      ctx.save();
+      ctx.globalAlpha = floorPos;
+      drawMirroredBg(ctx, assets.bgMeadow, 0.34, camX, viewW, viewH, '#3896f5', '#cff2ff');
+      ctx.restore();
+    } else if (floorPos <= 1.01) {
+      drawMirroredBg(ctx, assets.bgMeadow, 0.34, camX, viewW, viewH, '#3896f5', '#cff2ff');
+    } else if (floorPos < 1.99) {
+      drawMirroredBg(ctx, assets.bgMeadow, 0.34, camX, viewW, viewH, '#3896f5', '#cff2ff');
+      ctx.save();
+      ctx.globalAlpha = floorPos - 1;
+      drawMirroredBg(ctx, assets.bgBurrow, 0.24, camX, viewW, viewH, '#21120a', '#4f2812');
+      ctx.restore();
+    } else {
+      drawMirroredBg(ctx, assets.bgBurrow, 0.24, camX, viewW, viewH, '#21120a', '#4f2812');
+    }
+  }
+
+  // --- HD Tiles (16x16 logical cells rendered at 3x HD) ---
+
+  function drawTile(ctx, type, x, y, time, bumpY = 0) {
+    const ty = y + bumpY;
+
+    // Warp pipe halves sliced from Warp Pipe 2 PNG
+    if (type === '[' || type === ']') {
+      const img = assets.pipeTop;
+      if (ready(img)) {
+        const hw = img.naturalWidth / 2;
+        const sx = type === '[' ? 0 : hw;
+        ctx.drawImage(img, sx, 0, hw, img.naturalHeight, x, ty, 16, 16);
+        return;
+      }
+    } else if (type === 'L' || type === 'R') {
+      const img = assets.pipeBody;
+      if (ready(img)) {
+        const hw = img.naturalWidth / 2;
+        const sx = type === 'L' ? 0 : hw;
+        ctx.drawImage(img, sx, 0, hw, img.naturalHeight, x, ty, 16, 16);
+        return;
+      }
+    } else if (type === '=') {
+      const img = assets.tiles['='];
+      if (ready(img)) {
+        ctx.drawImage(img, x, ty, 16, 8);
+        return;
+      }
+    } else if (type === '?' || type === 'P' || type === 'S') {
+      const img = assets.tiles.Q;
+      if (ready(img)) {
+        ctx.drawImage(img, x, ty, 16, 16);
+        // Gentle animated gleam pulse on ? blocks
+        const pulse = 0.08 + 0.12 * Math.max(0, Math.sin(time * 5 + x * 0.1));
+        if (pulse > 0.11) {
+          ctx.save();
+          ctx.globalAlpha = pulse;
+          ctx.fillStyle = '#fff9c4';
+          roundedRectPath(ctx, x + 1, ty + 1, 14, 14, 2);
+          ctx.fill();
+          ctx.restore();
+        }
+        return;
+      }
+    } else if (type === 'W' || type === 'V') {
+      const img = assets.tiles[type];
+      if (ready(img)) {
+        const bob = Math.sin(time * 5 + x * 0.15) * 0.9;
+        ctx.drawImage(img, x, ty + bob, 16, 16 - bob * 0.4);
+        return;
+      }
+    } else {
+      const img = assets.tiles[type];
+      if (ready(img)) {
+        ctx.drawImage(img, x, ty, 16, 16);
+        return;
+      }
+    }
+
+    if (window.Sprites16Bit) {
+      window.Sprites16Bit.drawTile(ctx, type, x, y, time, bumpY);
+    }
+  }
+
+  // --- HD Wooden Gate Lock Headers & Pipe Signs ---
+
+  function drawWoodenGateHeader(ctx, gate, isOpen, time) {
+    const gx = Math.round(gate.col * 16);
+    const ly = Math.round(gate.lockRow * 16);
+
+    if (ready(assets.lock)) {
+      ctx.drawImage(assets.lock, gx, ly, 16, 16);
+      if (isOpen) {
+        ctx.save();
+        ctx.globalAlpha = 0.58;
+        ctx.fillStyle = '#22c55e';
+        roundedRectPath(ctx, gx + 1, ly + 1, 14, 14, 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    } else if (window.Sprites16Bit) {
+      window.Sprites16Bit.drawWoodenGateHeader(ctx, gate, isOpen, time);
+      return;
+    }
+
+    const lbl = gate.label || gate.id || 'PZ';
+    const tw = Math.max(24, measurePixelText(lbl, 1) + 8);
+    const bx = Math.round(gx + 8 - tw / 2);
+    const by = ly - 13;
+    roundedRectPath(ctx, bx, by, tw, 11, 3);
+    ctx.fillStyle = isOpen ? '#15803d' : '#7c2d12';
+    ctx.fill();
+    ctx.strokeStyle = isOpen ? '#86efac' : '#fde047';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    drawPixelText(ctx, lbl, gx + 8, by + 5.5, {
+      align: 'center',
+      baseline: 'middle',
+      scale: 0.95,
+      color: isOpen ? '#dcfce7' : '#fef08a',
+      shadow: '#090d1a'
+    });
+  }
+
+  function drawPipeSign(ctx, sign, time) {
+    const cx = Math.round(sign.col * 16 + 8);
+    const groundY = Math.round((sign.row + 1) * 16);
+
+    if (ready(assets.signWood)) {
+      const sw = sign.icon === 'twoWay' ? 28 : 30;
+      const sh = Math.round(sw * (assets.signWood.naturalHeight / assets.signWood.naturalWidth));
+      const bx = Math.round(cx - sw / 2);
+      const by = groundY - sh + 1;
+      ctx.drawImage(assets.signWood, bx, by, sw, sh);
+
+      if (sign.icon === 'twoWay') {
+        const pulse = 0.8 + 0.2 * Math.sin(time * 5);
+        const arrowCy = by + sh * 0.36;
+        ctx.save();
+        ctx.fillStyle = `rgba(74, 222, 128, ${pulse.toFixed(2)})`;
+        ctx.strokeStyle = '#0f2e18';
+        ctx.lineWidth = 1;
+        // Up arrow
+        ctx.beginPath();
+        ctx.moveTo(cx, arrowCy - 6.5);
+        ctx.lineTo(cx - 4.5, arrowCy - 1.5);
+        ctx.lineTo(cx - 1.6, arrowCy - 1.5);
+        ctx.lineTo(cx - 1.6, arrowCy + 1.5);
+        ctx.lineTo(cx - 4.5, arrowCy + 1.5);
+        ctx.lineTo(cx, arrowCy + 6.5);
+        ctx.lineTo(cx + 4.5, arrowCy + 1.5);
+        ctx.lineTo(cx + 1.6, arrowCy + 1.5);
+        ctx.lineTo(cx + 1.6, arrowCy - 1.5);
+        ctx.lineTo(cx + 4.5, arrowCy - 1.5);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      } else {
+        drawPixelText(ctx, String(sign.text || ''), cx, by + sh * 0.36, {
+          align: 'center',
+          baseline: 'middle',
+          scale: 0.95,
+          color: '#fef08a',
+          shadow: '#3b1d08'
+        });
+      }
+      return;
+    }
+
+    if (window.Sprites16Bit) {
+      window.Sprites16Bit.drawPipeSign(ctx, sign, time);
+    }
+  }
+
+  function drawRoadworksSign(ctx, x, y, label, direction, time) {
+    if (window.Sprites16Bit) {
+      window.Sprites16Bit.drawRoadworksSign(ctx, x, y, label, direction, time);
+    }
+  }
+
+  // --- Miksa & Marci (Full 12-Pose Smooth HD Animations!) ---
+
+  function drawPlayer(ctx, p, charCfg, time) {
+    if (p.invulnTimer > 0 && Math.floor(time * 20) % 2 === 0 && p.invulnTimer <= 1.35) return;
+
+    const isMiksa = charCfg.id === 'broA';
+    const set = isMiksa ? assets.miksa : assets.marci;
+    const isBig = p.power >= 1;
+    const isPowered = p.power === 2;
+    const isStar = (p.starTimer || 0) > 0;
+    const isHurt = (p.deadTimer || 0) > 0 || (p.invulnTimer || 0) > 1.30;
+    const isClimbing = Boolean(p.climbState);
+    const isDashing = (p.dashTimer || 0) > 0;
+    const isPunching = (p.punchTimer || 0) > 0;
+    const isSpinning = (p.doubleJumpSpin || 0) > 0;
+    const crouching = Boolean(p.crouching);
+    const vx = p.vx || 0;
+    const vy = p.vy || 0;
+
+    let poseKey = 'idle';
+    if (isHurt) {
+      poseKey = 'hurt';
+    } else if (isMiksa && isSpinning) {
+      poseKey = 'spin';
+    } else if (isMiksa && isPunching) {
+      poseKey = 'punch';
+    } else if (isMiksa && (p.fireCooldown || 0) > 0.08) {
+      poseKey = 'throw';
+    } else if (!isMiksa && isDashing) {
+      poseKey = 'dash';
+    } else if (!isMiksa && isClimbing) {
+      poseKey = 'climb';
+    } else if (!isMiksa && (p.fireCooldown || 0) > 0.14) {
+      poseKey = 'summon';
+    } else if (crouching) {
+      poseKey = 'crouch';
+    } else if (!p.onGround || Math.abs(vy) > 25) {
+      poseKey = vy < 25 ? 'jump' : 'fall';
+    } else if (Math.abs(vx) > 10) {
+      const fps = Math.abs(vx) > 140 ? 15 : 11;
+      const runFrames = ['run1', 'run2', 'run3', 'run4'];
+      poseKey = runFrames[Math.floor(time * fps) % 4];
+    }
+
+    const img = set[poseKey] || set.idle;
+    if (!ready(img)) {
+      if (window.Sprites16Bit) window.Sprites16Bit.drawPlayer(ctx, p, charCfg, time);
+      return;
+    }
+
+    ctx.save();
+    const cx = Math.round(p.x + p.w / 2);
+    const bottomY = Math.round(p.y + p.h);
+    ctx.translate(cx, bottomY);
+    if ((p.facing || 1) < 0) ctx.scale(-1, 1);
+
+    if (isSpinning) {
+      ctx.translate(0, -p.h / 2);
+      ctx.rotate((1 - p.doubleJumpSpin / 0.25) * Math.PI * 2);
+      ctx.translate(0, p.h / 2);
+    }
+
+    // Match real pose heights naturally (crouch is shorter natively, no squishing!)
+    const standH = isBig ? 31 : 23;
+    let drawH = standH;
+    if (poseKey === 'crouch') drawH = standH * 0.78;
+    else if (poseKey === 'spin') drawH = standH * 0.74;
+    else if (poseKey === 'climb') drawH = standH * 1.02;
+    const drawW = drawH * (img.naturalWidth / img.naturalHeight);
+
+    // Super Star rainbow aura behind character
+    if (isStar) {
+      const starColors = ['#ff595e', '#ffca3a', '#8ac926', '#1982c4', '#b565f7'];
+      const col = starColors[Math.floor(time * 16) % starColors.length];
+      ctx.save();
+      ctx.globalAlpha = 0.42;
+      ctx.fillStyle = col;
+      ctx.beginPath();
+      ctx.ellipse(0, -drawH * 0.5, drawW * 0.72, drawH * 0.58, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Marci Comic Ant Hero fluttering cape behind sprite
+    if (isPowered && charCfg.powerupKey === 'antHero') {
+      const wave = Math.sin(time * 16) * 2.5;
+      ctx.save();
+      ctx.fillStyle = '#ff595e';
+      ctx.strokeStyle = '#ffe033';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(-drawW * 0.16, -drawH * 0.52);
+      ctx.quadraticCurveTo(-drawW * 0.78, -drawH * 0.36 + wave, -drawW * 0.85, -drawH * 0.12 + wave);
+      ctx.lineTo(-drawW * 0.22, -drawH * 0.22);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    ctx.drawImage(img, -drawW / 2, -drawH, drawW, drawH);
+
+    // Powered-up subtle signature accents
+    if (isPowered && charCfg.powerupKey === 'waterpolo') {
+      const gy = -drawH * 0.79;
+      roundedRectPath(ctx, -2.5, gy, 9.5, 3.6, 1.5);
+      ctx.fillStyle = '#ffe033';
+      ctx.fill();
+      ctx.strokeStyle = '#1e1624';
+      ctx.lineWidth = 0.8;
+      ctx.stroke();
+      ctx.fillStyle = '#7ce8ff';
+      ctx.fillRect(0, gy + 0.7, 3, 2.2);
+      ctx.fillRect(3.8, gy + 0.7, 3, 2.2);
+    } else if (isPowered && charCfg.powerupKey === 'antHero') {
+      const ay = -drawH * 0.96;
+      ctx.strokeStyle = '#22222c';
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.moveTo(-2, ay);
+      ctx.quadraticCurveTo(-4, ay - 5, -6, ay - 6);
+      ctx.moveTo(2, ay);
+      ctx.quadraticCurveTo(4, ay - 5, 6, ay - 6);
+      ctx.stroke();
+      ctx.fillStyle = '#ffe033';
+      ctx.beginPath();
+      ctx.arc(-6, ay - 6, 1.6, 0, Math.PI * 2);
+      ctx.arc(6, ay - 6, 1.6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Punch impact starburst on peak frame for Miksa
+    if (isMiksa && isPunching) {
+      const punchU = 1 - p.punchTimer / (p.punchDuration || 0.20);
+      if (punchU >= 0.22 && punchU <= 0.72) {
+        const fx = drawW * 0.56;
+        const fy = -drawH * 0.34;
+        ctx.fillStyle = '#ffe033';
+        ctx.beginPath();
+        ctx.arc(fx, fy, isBig ? 4.4 : 3.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(fx, fy, isBig ? 2.1 : 1.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    ctx.restore();
+  }
+
+  // --- HD Projectiles, Enemies, Pickups & Structures ---
+
+  function drawWaterpoloBall(ctx, b, time) {
+    ctx.save();
+    ctx.translate(b.x + 4, b.y + 4);
+    ctx.rotate(time * 12);
+    if (ready(assets.items.ball)) {
+      ctx.drawImage(assets.items.ball, -5.5, -5.5, 11, 11);
+    } else if (window.Sprites16Bit) {
+      ctx.restore();
+      window.Sprites16Bit.drawWaterpoloBall(ctx, b, time);
+      return;
+    }
+    ctx.restore();
+  }
+
+  function drawComicAnt(ctx, ant, time) {
+    const img = Math.floor(time * 12) % 2 === 0 ? assets.ant.walk1 : assets.ant.walk2;
+    if (!ready(img)) {
+      if (window.Sprites16Bit) window.Sprites16Bit.drawComicAnt(ctx, ant, time);
+      return;
+    }
+    ctx.save();
+    const cx = ant.x + ant.w / 2;
+    const by = ant.y + ant.h;
+    ctx.translate(cx, by);
+    if (ant.vx < 0) ctx.scale(-1, 1);
+    const h = 16.5;
+    const w = h * (img.naturalWidth / img.naturalHeight);
+    ctx.drawImage(img, -w / 2, -h, w, h);
+    ctx.restore();
+  }
+
+  function drawEnemy(ctx, e, time) {
+    let img = null;
+    let drawH = 19;
+
+    if (e.kind === 'stomper') {
+      if (e.squished) {
+        img = assets.goomba.squished;
+        drawH = 11;
+      } else {
+        img = Math.floor(time * 9) % 2 === 0 ? assets.goomba.walk1 : assets.goomba.walk2;
+        drawH = 19;
+      }
+    } else if (e.kind === 'shell') {
+      if (e.inShell) {
+        img = assets.turtle.shell;
+        drawH = 14;
+      } else {
+        const frames = [assets.turtle.walk1, assets.turtle.walk2, assets.turtle.walk3];
+        img = frames[Math.floor(time * 10) % 3];
+        drawH = 20;
+      }
+    } else {
+      if (e.squished) {
+        img = assets.hopper.squished;
+        drawH = 10;
+      } else if (!e.onGround && Math.abs(e.vy || 0) > 15) {
+        img = (e.vy || 0) < -40 ? assets.hopper.hop3 : assets.hopper.hop2;
+        drawH = 20;
+      } else {
+        const frames = [assets.hopper.hop1, assets.hopper.hop4];
+        img = frames[Math.floor(time * 6) % 2];
+        drawH = 18;
+      }
+    }
+
+    if (!ready(img)) {
+      if (window.Sprites16Bit) window.Sprites16Bit.drawEnemy(ctx, e, time);
+      return;
+    }
+
+    ctx.save();
+    const cx = e.x + e.w / 2;
+    const by = e.y + e.h;
+    ctx.translate(cx, by);
+    if (e.kind === 'shell' && !e.inShell && (e.vx || 0) < 0) {
+      ctx.scale(-1, 1);
+    } else if (e.kind !== 'shell' && (e.vx || 0) < 0) {
+      ctx.scale(-1, 1);
+    }
+    const drawW = drawH * (img.naturalWidth / img.naturalHeight);
+    ctx.drawImage(img, -drawW / 2, -drawH, drawW, drawH);
+    ctx.restore();
+  }
+
+  function drawPickup(ctx, item, time) {
+    const bob = item.kind === 'mushroom' ? 0 : Math.sin(time * 7) * 1.4;
+    let img = assets.items[item.kind === 'antHero' ? 'comic' : item.kind === 'waterpolo' ? 'ball' : item.kind];
+    if (!ready(img)) {
+      if (window.Sprites16Bit) window.Sprites16Bit.drawPickup(ctx, item, time);
+      return;
+    }
+    const drawH = item.kind === 'star' ? 16 : 15;
+    const drawW = drawH * (img.naturalWidth / img.naturalHeight);
+    const cx = item.x + item.w / 2;
+    const by = item.y + item.h + bob;
+    ctx.drawImage(img, cx - drawW / 2, by - drawH, drawW, drawH);
+  }
+
+  function drawCoin(ctx, x, y, time) {
+    const seq = [assets.items.coin1, assets.items.coin2, assets.items.coin3, assets.items.coin2];
+    const img = seq[Math.floor(time * 8 + x * 0.08) % 4];
+    if (!ready(img)) {
+      if (window.Sprites16Bit) window.Sprites16Bit.drawCoin(ctx, x, y, time);
+      return;
+    }
+    const drawH = 13;
+    const drawW = drawH * (img.naturalWidth / img.naturalHeight);
+    const bob = Math.sin(time * 4 + x * 0.1) * 1;
+    ctx.drawImage(img, x + 8 - drawW / 2, y + 8 - drawH / 2 + bob, drawW, drawH);
+  }
+
+  function drawPizzaSlice(ctx, item, time) {
+    const img = assets.items.pizza;
+    if (!ready(img)) {
+      if (window.Sprites16Bit) window.Sprites16Bit.drawPizzaSlice(ctx, item, time);
+      return;
+    }
+    const bob = Math.sin(time * 5 + item.x * 0.1) * 2;
+    const drawH = 18;
+    const drawW = drawH * (img.naturalWidth / img.naturalHeight);
+    ctx.drawImage(img, item.x + 8 - drawW / 2, item.y + 8 - drawH / 2 + bob, drawW, drawH);
+  }
+
+  function drawFartCloud(ctx, cloud, time) {
+    const u = Math.max(0, Math.min(1, 1 - cloud.life / cloud.maxLife));
+    const s = 0.55 + Math.sin(Math.min(1, u * 1.6) * Math.PI * 0.5) * 0.65;
+    const alpha = u > 0.65 ? Math.max(0, (1 - u) / 0.35) : 0.92;
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.translate(cloud.x, cloud.y);
+    ctx.scale(s, s);
+    ctx.fillStyle = '#7ae82e';
+    ctx.strokeStyle = '#1d420c';
+    ctx.lineWidth = 1.3;
+    ctx.beginPath();
+    ctx.arc(-5, 0, 5.5, 0, Math.PI * 2);
+    ctx.arc(5, -0.5, 5.5, 0, Math.PI * 2);
+    ctx.arc(0, -3.5, 6.5, 0, Math.PI * 2);
+    ctx.arc(0, 2, 5.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#c8ff6b';
+    ctx.beginPath();
+    ctx.arc(-1, -4, 3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawCheckpoint(ctx, x, y, reached, time) {
+    const img = reached ? assets.checkpointGreen : assets.checkpointRed;
+    if (!ready(img)) {
+      if (window.Sprites16Bit) window.Sprites16Bit.drawCheckpoint(ctx, x, y, reached, time);
+      return;
+    }
+    const drawH = 54;
+    const drawW = drawH * (img.naturalWidth / img.naturalHeight);
+    ctx.drawImage(img, x + 2, y + 16 - drawH, drawW, drawH);
+  }
+
+  function drawFlagpoleAndCastle(ctx, poleX, groundY, flagDropY) {
+    if (ready(assets.flagpolePole)) {
+      const poleH = 148;
+      const poleW = poleH * (assets.flagpolePole.naturalWidth / assets.flagpolePole.naturalHeight);
+      ctx.drawImage(assets.flagpolePole, poleX - poleW / 2 + 2, groundY - poleH + 2, poleW, poleH);
+      if (ready(assets.flagpoleFlag)) {
+        const fw = 22;
+        const fh = fw * (assets.flagpoleFlag.naturalHeight / assets.flagpoleFlag.naturalWidth);
+        ctx.drawImage(assets.flagpoleFlag, poleX - fw + 1, groundY - 134 + flagDropY, fw, fh);
+      }
+    } else if (window.Sprites16Bit) {
+      window.Sprites16Bit.drawFlagpoleAndCastle(ctx, poleX, groundY, flagDropY);
+      return;
+    }
+
+    if (ready(assets.castle)) {
+      const ch = 104;
+      const cw = ch * (assets.castle.naturalWidth / assets.castle.naturalHeight);
+      ctx.drawImage(assets.castle, poleX + 42, groundY - ch + 2, cw, ch);
+    }
+  }
+
+  return {
+    getAsset,
+    drawBackground,
+    drawTile,
+    drawWoodenGateHeader,
+    drawPipeSign,
+    drawRoadworksSign,
+    drawPlayer,
+    drawFartCloud,
+    drawWaterpoloBall,
+    drawComicAnt,
+    drawEnemy,
+    drawPickup,
+    drawPizzaSlice,
+    drawCoin,
+    drawCheckpoint,
+    drawFlagpoleAndCastle,
+    drawPixelText,
+    measurePixelText
+  };
+})();

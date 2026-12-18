@@ -1640,13 +1640,13 @@ window.Sprites16Bit = (function () {
 
 window.Sprites = (function () {
   function activeTheme() {
-    if (
-      typeof window !== 'undefined' &&
-      window.GameOptions &&
-      window.GameOptions.graphics === 'original' &&
-      window.SpritesOriginal
-    ) {
-      return window.SpritesOriginal;
+    if (typeof window !== 'undefined' && window.GameOptions) {
+      if (window.GameOptions.graphics === 'hd' && window.SpritesHD) {
+        return window.SpritesHD;
+      }
+      if (window.GameOptions.graphics === 'original' && window.SpritesOriginal) {
+        return window.SpritesOriginal;
+      }
     }
     return window.Sprites16Bit;
   }
@@ -1667,7 +1667,13 @@ window.Sprites = (function () {
     drawCoin() { return activeTheme().drawCoin.apply(null, arguments); },
     drawCheckpoint() { return activeTheme().drawCheckpoint.apply(null, arguments); },
     drawFlagpoleAndCastle() { return activeTheme().drawFlagpoleAndCastle.apply(null, arguments); },
-    drawPixelText() { return window.Sprites16Bit.drawPixelText.apply(null, arguments); },
-    measurePixelText() { return window.Sprites16Bit.measurePixelText.apply(null, arguments); }
+    drawPixelText() {
+      const t = activeTheme();
+      return (t && t.drawPixelText ? t : window.Sprites16Bit).drawPixelText.apply(null, arguments);
+    },
+    measurePixelText() {
+      const t = activeTheme();
+      return (t && t.measurePixelText ? t : window.Sprites16Bit).measurePixelText.apply(null, arguments);
+    }
   };
 })();

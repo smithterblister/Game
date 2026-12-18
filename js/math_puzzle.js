@@ -271,20 +271,42 @@
         const bx = Math.round(sx + 8 - boardW / 2);
         const by = sy - 16;
 
-        // Wooden post anchored onto row (signRow + 1)
-        ctx.fillStyle = '#78350f';
-        ctx.fillRect(sx + 5, by + boardH, 6, sy + TILE - (by + boardH));
-        ctx.fillStyle = '#92400e';
-        ctx.fillRect(sx + 6, by + boardH, 2, sy + TILE - (by + boardH));
+        // Check if HD Illustrated assets are active & ready
+        const isHd = Boolean(
+          typeof window !== 'undefined' &&
+          window.GameOptions &&
+          window.GameOptions.graphics === 'hd' &&
+          window.SpritesHD &&
+          window.SpritesHD.getAsset
+        );
+        const hdReady = (img) => Boolean(img && img.complete && img.naturalWidth > 0);
+        const hdSign = isHd ? window.SpritesHD.getAsset('sign_wood') : null;
+        const hdBlue = isHd ? window.SpritesHD.getAsset('math_blue') : null;
+        const hdGold = isHd ? window.SpritesHD.getAsset('math_gold') : null;
+        const hdRed = isHd ? window.SpritesHD.getAsset('math_red') : null;
 
-        // Sign frame
-        ctx.fillStyle = instance.solved ? '#854d0e' : '#451a03';
-        ctx.fillRect(bx, by, boardW, boardH);
-        ctx.fillStyle = instance.solved ? '#fef9c3' : '#1e293b';
-        ctx.fillRect(bx + 2, by + 2, boardW - 4, boardH - 4);
-        ctx.strokeStyle = instance.solved ? '#facc15' : '#f59e0b';
-        ctx.lineWidth = 1;
-        ctx.strokeRect(bx + 2.5, by + 2.5, boardW - 5, boardH - 5);
+        if (hdReady(hdSign)) {
+          const sw = Math.max(76, textW + 18);
+          const sh = Math.round(sw * (hdSign.naturalHeight / hdSign.naturalWidth));
+          const sbx = Math.round(sx + 8 - sw / 2);
+          const sby = sy + TILE - sh + 2;
+          ctx.drawImage(hdSign, sbx, sby, sw, sh);
+        } else {
+          // Wooden post anchored onto row (signRow + 1)
+          ctx.fillStyle = '#78350f';
+          ctx.fillRect(sx + 5, by + boardH, 6, sy + TILE - (by + boardH));
+          ctx.fillStyle = '#92400e';
+          ctx.fillRect(sx + 6, by + boardH, 2, sy + TILE - (by + boardH));
+
+          // Sign frame
+          ctx.fillStyle = instance.solved ? '#854d0e' : '#451a03';
+          ctx.fillRect(bx, by, boardW, boardH);
+          ctx.fillStyle = instance.solved ? '#fef9c3' : '#1e293b';
+          ctx.fillRect(bx + 2, by + 2, boardW - 4, boardH - 4);
+          ctx.strokeStyle = instance.solved ? '#facc15' : '#f59e0b';
+          ctx.lineWidth = 1;
+          ctx.strokeRect(bx + 2.5, by + 2.5, boardW - 5, boardH - 5);
+        }
 
         // Optional puzzle nameplate tab above equation sign (e.g. PZ0, PZ1, PZ2)
         if (cfg.label) {
@@ -343,30 +365,35 @@
           const x = Math.round(col * TILE);
           const y = Math.round(cfg.blockRow * TILE + bumpY);
 
-          if (instance.solved) {
-            ctx.fillStyle = '#a16207';
-            ctx.fillRect(x, y, TILE, TILE);
-            ctx.fillStyle = '#facc15';
-            ctx.fillRect(x + 1, y + 1, TILE - 2, TILE - 2);
-            ctx.fillStyle = '#fef08a';
-            ctx.fillRect(x + 1, y + 1, TILE - 2, 2);
-            ctx.fillRect(x + 1, y + 1, 2, TILE - 2);
+          const blockImg = instance.solved ? hdGold : hdBlue;
+          if (hdReady(blockImg)) {
+            ctx.drawImage(blockImg, x, y, TILE, TILE);
           } else {
-            ctx.fillStyle = '#1e3a8a';
-            ctx.fillRect(x, y, TILE, TILE);
-            ctx.fillStyle = '#2563eb';
-            ctx.fillRect(x + 1, y + 1, TILE - 2, TILE - 2);
-            ctx.fillStyle = '#60a5fa';
-            ctx.fillRect(x + 1, y + 1, TILE - 2, 2);
-            ctx.fillRect(x + 1, y + 1, 2, TILE - 2);
-          }
+            if (instance.solved) {
+              ctx.fillStyle = '#a16207';
+              ctx.fillRect(x, y, TILE, TILE);
+              ctx.fillStyle = '#facc15';
+              ctx.fillRect(x + 1, y + 1, TILE - 2, TILE - 2);
+              ctx.fillStyle = '#fef08a';
+              ctx.fillRect(x + 1, y + 1, TILE - 2, 2);
+              ctx.fillRect(x + 1, y + 1, 2, TILE - 2);
+            } else {
+              ctx.fillStyle = '#1e3a8a';
+              ctx.fillRect(x, y, TILE, TILE);
+              ctx.fillStyle = '#2563eb';
+              ctx.fillRect(x + 1, y + 1, TILE - 2, TILE - 2);
+              ctx.fillStyle = '#60a5fa';
+              ctx.fillRect(x + 1, y + 1, TILE - 2, 2);
+              ctx.fillRect(x + 1, y + 1, 2, TILE - 2);
+            }
 
-          // Corner rivets
-          ctx.fillStyle = instance.solved ? '#713f12' : '#172554';
-          ctx.fillRect(x + 2, y + 2, 1, 1);
-          ctx.fillRect(x + TILE - 3, y + 2, 1, 1);
-          ctx.fillRect(x + 2, y + TILE - 3, 1, 1);
-          ctx.fillRect(x + TILE - 3, y + TILE - 3, 1, 1);
+            // Corner rivets
+            ctx.fillStyle = instance.solved ? '#713f12' : '#172554';
+            ctx.fillRect(x + 2, y + 2, 1, 1);
+            ctx.fillRect(x + TILE - 3, y + 2, 1, 1);
+            ctx.fillRect(x + 2, y + TILE - 3, 1, 1);
+            ctx.fillRect(x + TILE - 3, y + TILE - 3, 1, 1);
+          }
 
           // Crisp centered pixel digit
           if (spr && spr.drawPixelText) {
@@ -394,30 +421,35 @@
           const x = Math.round(resetCol * TILE);
           const y = Math.round(cfg.blockRow * TILE + bumpY);
 
-          if (instance.solved) {
-            ctx.fillStyle = '#a16207';
-            ctx.fillRect(x, y, TILE, TILE);
-            ctx.fillStyle = '#ca8a04';
-            ctx.fillRect(x + 1, y + 1, TILE - 2, TILE - 2);
-            ctx.fillStyle = '#eab308';
-            ctx.fillRect(x + 1, y + 1, TILE - 2, 2);
-            ctx.fillRect(x + 1, y + 1, 2, TILE - 2);
+          const resetImg = instance.solved ? hdGold : hdRed;
+          if (hdReady(resetImg)) {
+            ctx.drawImage(resetImg, x, y, TILE, TILE);
           } else {
-            ctx.fillStyle = '#7f1d1d';
-            ctx.fillRect(x, y, TILE, TILE);
-            ctx.fillStyle = '#dc2626';
-            ctx.fillRect(x + 1, y + 1, TILE - 2, TILE - 2);
-            ctx.fillStyle = '#f87171';
-            ctx.fillRect(x + 1, y + 1, TILE - 2, 2);
-            ctx.fillRect(x + 1, y + 1, 2, TILE - 2);
-          }
+            if (instance.solved) {
+              ctx.fillStyle = '#a16207';
+              ctx.fillRect(x, y, TILE, TILE);
+              ctx.fillStyle = '#ca8a04';
+              ctx.fillRect(x + 1, y + 1, TILE - 2, TILE - 2);
+              ctx.fillStyle = '#eab308';
+              ctx.fillRect(x + 1, y + 1, TILE - 2, 2);
+              ctx.fillRect(x + 1, y + 1, 2, TILE - 2);
+            } else {
+              ctx.fillStyle = '#7f1d1d';
+              ctx.fillRect(x, y, TILE, TILE);
+              ctx.fillStyle = '#dc2626';
+              ctx.fillRect(x + 1, y + 1, TILE - 2, TILE - 2);
+              ctx.fillStyle = '#f87171';
+              ctx.fillRect(x + 1, y + 1, TILE - 2, 2);
+              ctx.fillRect(x + 1, y + 1, 2, TILE - 2);
+            }
 
-          // Corner rivets
-          ctx.fillStyle = instance.solved ? '#713f12' : '#450a0a';
-          ctx.fillRect(x + 2, y + 2, 1, 1);
-          ctx.fillRect(x + TILE - 3, y + 2, 1, 1);
-          ctx.fillRect(x + 2, y + TILE - 3, 1, 1);
-          ctx.fillRect(x + TILE - 3, y + TILE - 3, 1, 1);
+            // Corner rivets
+            ctx.fillStyle = instance.solved ? '#713f12' : '#450a0a';
+            ctx.fillRect(x + 2, y + 2, 1, 1);
+            ctx.fillRect(x + TILE - 3, y + 2, 1, 1);
+            ctx.fillRect(x + 2, y + TILE - 3, 1, 1);
+            ctx.fillRect(x + TILE - 3, y + TILE - 3, 1, 1);
+          }
 
           if (spr && spr.drawPixelText) {
             spr.drawPixelText(ctx, 'R', x + 8, y + 8, {
