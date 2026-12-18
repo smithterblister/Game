@@ -106,6 +106,23 @@ window.SpritesHD = (function () {
     ant: {
       walk1: loadImg('assets/hd/ant_walk1.png'),
       walk2: loadImg('assets/hd/ant_walk2.png')
+    },
+    comic: {
+      bang: loadImg('assets/hd/comic_bang.png'),
+      crack: loadImg('assets/hd/comic_crack.png'),
+      pow: loadImg('assets/hd/comic_pow.png'),
+      bam: loadImg('assets/hd/comic_bam.png'),
+      toot: loadImg('assets/hd/comic_toot.png'),
+      proo: loadImg('assets/hd/comic_proo.png'),
+      fart: loadImg('assets/hd/comic_fart.png')
+    },
+    fart: {
+      big: loadImg('assets/hd/fart_big.png'),
+      trail: loadImg('assets/hd/fart_trail.png'),
+      blast: loadImg('assets/hd/fart_blast.png'),
+      burst: loadImg('assets/hd/fart_burst.png'),
+      puff: loadImg('assets/hd/fart_puff.png'),
+      wisp: loadImg('assets/hd/fart_wisp.png')
     }
   };
 
@@ -751,8 +768,51 @@ window.SpritesHD = (function () {
     ctx.drawImage(img, item.x + 8 - drawW / 2, item.y + 8 - drawH / 2 + bob, drawW, drawH);
   }
 
+  function drawComicBubble(ctx, pp) {
+    const key = pp && pp.spriteKey;
+    const img = key ? assets.comic[key] : null;
+    if (!ready(img)) return false;
+
+    const maxLife = pp.maxLife || 0.65;
+    const u = Math.max(0, Math.min(1, 1 - pp.life / maxLife));
+    let scale = 1.0;
+    if (u < 0.14) {
+      scale = 0.55 + (u / 0.14) * 0.57; // snappy pop up to 1.12
+    } else if (u < 0.25) {
+      scale = 1.12 - ((u - 0.14) / 0.11) * 0.12; // settle to 1.0
+    }
+    const alpha = u > 0.7 ? Math.max(0, (1 - u) / 0.3) : 1;
+    const isToot = key === 'toot' || key === 'proo' || key === 'fart';
+    const drawH = isToot ? 21 : 24;
+    const drawW = drawH * (img.naturalWidth / img.naturalHeight);
+
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.translate(Math.round(pp.x), Math.round(pp.y - 6));
+    ctx.scale(scale, scale);
+    ctx.drawImage(img, -drawW / 2, -drawH / 2, drawW, drawH);
+    ctx.restore();
+    return true;
+  }
+
   function drawFartCloud(ctx, cloud, time) {
     const u = Math.max(0, Math.min(1, 1 - cloud.life / cloud.maxLife));
+    if (cloud.hdKind && ready(assets.fart[cloud.hdKind])) {
+      const img = assets.fart[cloud.hdKind];
+      const baseH = cloud.size || 26;
+      const expand = 0.68 + Math.sin(Math.min(1, u * 1.4) * Math.PI * 0.5) * 0.52;
+      const alpha = u > 0.65 ? Math.max(0, (1 - u) / 0.35) : 0.96;
+      const drawH = baseH * expand;
+      const drawW = drawH * (img.naturalWidth / img.naturalHeight);
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.translate(cloud.x, cloud.y);
+      if (cloud.rot) ctx.rotate(cloud.rot);
+      ctx.drawImage(img, -drawW / 2, -drawH / 2, drawW, drawH);
+      ctx.restore();
+      return;
+    }
+
     const s = 0.55 + Math.sin(Math.min(1, u * 1.6) * Math.PI * 0.5) * 0.65;
     const alpha = u > 0.65 ? Math.max(0, (1 - u) / 0.35) : 0.92;
     ctx.save();
@@ -817,6 +877,7 @@ window.SpritesHD = (function () {
     drawPipeSign,
     drawRoadworksSign,
     drawPlayer,
+    drawComicBubble,
     drawFartCloud,
     drawWaterpoloBall,
     drawComicAnt,

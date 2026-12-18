@@ -677,10 +677,22 @@
     }
   }
 
-  function addPopup(x, y, text, color = '#ffffff', comic = false, bgColor = '#e63946') {
+  function pickActionBubble() {
+    const keys = ['pow', 'bang', 'bam'];
+    return keys[Math.floor(Math.random() * keys.length)];
+  }
+
+  function pickTootBubble() {
+    const keys = ['toot', 'proo', 'fart'];
+    return keys[Math.floor(Math.random() * keys.length)];
+  }
+
+  function addPopup(x, y, text, color = '#ffffff', comic = false, bgColor = '#e63946', spriteKey = null) {
+    const maxLife = comic ? 0.65 : 0.75;
     popups.push({
-      x, y, text, color, comic, bgColor,
-      life: comic ? 0.65 : 0.75,
+      x, y, text, color, comic, bgColor, spriteKey,
+      life: maxLife,
+      maxLife,
       vy: comic ? -34 : -28
     });
   }
@@ -701,7 +713,7 @@
       });
       spawnParticles(player.x + player.w / 2, player.y + player.h, '#7ae82e', 5, 55);
       spawnParticles(player.x + player.w / 2, player.y + player.h, '#c8ff6b', 3, 45);
-      addPopup(player.x + player.w / 2 - player.facing * 6, player.y + player.h + 4, word, '#fff7a8', true, '#43a822');
+      addPopup(player.x + player.w / 2 - player.facing * 6, player.y + player.h + 4, word, '#fff7a8', true, '#43a822', pickTootBubble());
     } else if (kind === 'dash') {
       const words = ['BRAAAP!', 'PRRRT!', 'TOOT!', 'PFFFT!'];
       const word = words[Math.floor(Math.random() * words.length)];
@@ -716,7 +728,7 @@
       });
       spawnParticles(player.x + (player.facing > 0 ? 0 : player.w), player.y + player.h - 8, '#7ae82e', 6, 70);
       spawnParticles(player.x + (player.facing > 0 ? 0 : player.w), player.y + player.h - 8, '#c8ff6b', 4, 55);
-      addPopup(player.x + (player.facing > 0 ? -12 : player.w + 12), player.y + 4, word, '#fff7a8', true, '#43a822');
+      addPopup(player.x + (player.facing > 0 ? -12 : player.w + 12), player.y + 4, word, '#fff7a8', true, '#43a822', pickTootBubble());
     }
   }
 
@@ -813,7 +825,7 @@
     screenShake = 0.12;
     spawnParticles(c * TILE + 8, r * TILE + 8, '#a3adc7', 12, 130);
     spawnParticles(c * TILE + 8, r * TILE + 8, '#ffe066', 5, 95);
-    addPopup(c * TILE + 8, r * TILE - 6, 'SMASH!', '#ffe033', true);
+    addPopup(c * TILE + 8, r * TILE - 6, 'SMASH!', '#ffe033', true, '#e63946', pickActionBubble());
     currentRecord().score += 100;
   }
 
@@ -865,7 +877,7 @@
       }
       window.SoundFX.blockBreak();
       screenShake = 0.14;
-      addPopup(targetCol * TILE + 8, topTargetRow * TILE - 4, 'SMASH!', '#ffe033', true);
+      addPopup(targetCol * TILE + 8, topTargetRow * TILE - 4, 'SMASH!', '#ffe033', true, '#e63946', pickActionBubble());
     } else {
       const destroyedRows = [];
       const crackedRows = [];
@@ -887,11 +899,11 @@
       if (destroyedRows.length > 0) {
         window.SoundFX.blockBreak();
         screenShake = 0.12;
-        addPopup(targetCol * TILE + 8, Math.min(...destroyedRows) * TILE - 4, 'SMASH!', '#ffe033', true);
+        addPopup(targetCol * TILE + 8, Math.min(...destroyedRows) * TILE - 4, 'SMASH!', '#ffe033', true, '#e63946', pickActionBubble());
       } else if (crackedRows.length > 0) {
         window.SoundFX.wallCrack();
         screenShake = 0.08;
-        addPopup(targetCol * TILE + 8, Math.min(...crackedRows) * TILE - 4, 'CRACK!', '#ffe066', true, '#5a6278');
+        addPopup(targetCol * TILE + 8, Math.min(...crackedRows) * TILE - 4, 'CRACK!', '#ffe066', true, '#5a6278', 'crack');
       }
     }
   }
@@ -1188,13 +1200,18 @@
       if (rk.cloudTick <= 0) {
         rk.cloudTick = 0.055;
         if (tootMode) {
+          const pizzaKinds = ['big', 'trail', 'burst', 'puff', 'wisp'];
+          const hdKind = pizzaKinds[Math.floor(Math.random() * pizzaKinds.length)];
           fartClouds.push({
-            x: player.x + player.w / 2 + (Math.random() - 0.5) * 6,
+            x: player.x + player.w / 2 + (Math.random() - 0.5) * 8,
             y: player.y + player.h,
-            vx: (Math.random() - 0.5) * 28,
+            vx: (Math.random() - 0.5) * 30,
             vy: 55,
-            life: 0.55,
-            maxLife: 0.55
+            life: 0.60,
+            maxLife: 0.60,
+            hdKind,
+            size: 20 + Math.random() * 10,
+            rot: (Math.random() - 0.5) * 0.45
           });
           spawnParticles(player.x + player.w / 2, player.y + player.h, '#7ae82e', 3, 65);
         } else {
@@ -1515,6 +1532,17 @@
         };
         if (tootMode) {
           window.SoundFX.megaFart();
+          fartClouds.push({
+            x: player.x + player.w / 2,
+            y: player.y + player.h - 2,
+            vx: 0,
+            vy: 18,
+            life: 0.65,
+            maxLife: 0.65,
+            hdKind: 'blast',
+            size: 38,
+            rot: 0
+          });
           addPopup(player.x + 6, player.y - 10, 'PIZZA TOOT!', '#fff7a8', true, '#43a822');
         } else {
           window.SoundFX.pizzaBoost();
@@ -1751,7 +1779,7 @@
             window.SoundFX.waterpoloBounce();
             spawnParticles(e.x + 8, e.y + 8, '#72d8ff', 10, 110);
             spawnParticles(e.x + 8, e.y + 8, '#ffe033', 6, 90);
-            addPopup(e.x + 8, e.y - 6, 'SPLASH!', '#72d8ff', true);
+            addPopup(e.x + 8, e.y - 6, 'SPLASH!', '#72d8ff', true, '#e63946', pickActionBubble());
           } else {
             // Comic Ant Hero bonks with POW!/BONK! and keeps marching (1 bonk per ant or 2!)
             pr.alive = false;
@@ -1759,7 +1787,7 @@
             const word = comicWords[Math.floor(Math.random() * comicWords.length)];
             spawnParticles(e.x + 8, e.y + 8, '#ffe033', 10, 120);
             spawnParticles(e.x + 8, e.y + 8, '#ff595e', 6, 95);
-            addPopup(e.x + 8, e.y - 8, word, '#ffe033', true);
+            addPopup(e.x + 8, e.y - 8, word, '#ffe033', true, '#e63946', pickActionBubble());
           }
           break;
         }
@@ -1843,7 +1871,7 @@
           currentRecord().score += 200;
           window.SoundFX.comicBonk();
           spawnParticles(e.x + 8, e.y + 8, '#ffe033', 10, 110);
-          addPopup(e.x + 8, e.y - 6, player.dashTimer > 0 ? 'DASH!' : 'STAR!', '#ffe033', true);
+          addPopup(e.x + 8, e.y - 6, player.dashTimer > 0 ? 'DASH!' : 'STAR!', '#ffe033', true, '#e63946', player.dashTimer > 0 ? pickActionBubble() : null);
           continue;
         }
 
@@ -2148,6 +2176,15 @@
     // Draw Floating Score / Comic POW! Bursts (crisp 16-bit pixel font)
     for (const pp of popups) {
       if (pp.comic) {
+        if (
+          gameOptions.graphics === 'hd' &&
+          pp.spriteKey &&
+          window.SpritesHD &&
+          window.SpritesHD.drawComicBubble &&
+          window.SpritesHD.drawComicBubble(ctx, pp)
+        ) {
+          continue;
+        }
         const tw = window.Sprites.measurePixelText(pp.text, 1) + 10;
         ctx.fillStyle = '#1a1a24';
         ctx.fillRect(Math.round(pp.x - tw / 2 - 1), Math.round(pp.y - 10), Math.round(tw + 2), 13);
