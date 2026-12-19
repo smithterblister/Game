@@ -2,7 +2,13 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#1b2848" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="assets/title/logo_smith_bros.png" />
   <title>Smith Bros</title>
   <link rel="stylesheet" href="css/style.css" />
 </head>
@@ -182,7 +188,33 @@
         <input id="music-vol-slider" type="range" min="0" max="100" value="55" aria-label="Background Music Volume" />
       </div>
       <button id="btn-help" class="chip-btn" type="button" title="Controls Guide (H)">? Controls</button>
+      <button id="btn-pause" class="chip-btn mobile-only-btn" type="button" title="Pause (P / Esc)">⏸</button>
       <button id="btn-fullscreen" class="chip-btn" type="button" title="Fullscreen (F)">⛶</button>
+    </div>
+
+    <div id="mobile-controls" class="mobile-controls hidden" aria-label="Touch Controls">
+      <div class="touch-dpad">
+        <button type="button" class="touch-btn touch-dir" data-touch="left" aria-label="Move Left">◀</button>
+        <button type="button" class="touch-btn touch-dir touch-down" data-touch="down" aria-label="Crouch or Enter Pipe">▼</button>
+        <button type="button" class="touch-btn touch-dir" data-touch="right" aria-label="Move Right">▶</button>
+      </div>
+      <div class="touch-actions">
+        <button type="button" class="touch-btn touch-run" data-touch="run-toggle" id="touch-run-btn" aria-label="Toggle Sprint">⚡ RUN</button>
+        <div class="touch-action-row">
+          <button type="button" class="touch-btn touch-ability" data-touch="ability" id="touch-ability-btn" aria-label="Ability">👊<span>PUNCH</span></button>
+          <button type="button" class="touch-btn touch-special" data-touch="special" id="touch-special-btn" aria-label="Special">🏐<span>BALL</span></button>
+          <button type="button" class="touch-btn touch-jump" data-touch="jump" aria-label="Jump">A<span>JUMP</span></button>
+        </div>
+      </div>
+    </div>
+
+    <div id="rotate-overlay" class="rotate-overlay" role="dialog" aria-label="Rotate Device">
+      <div class="rotate-card">
+        <div class="rotate-icon" aria-hidden="true">📱↻</div>
+        <div class="rotate-title">Turn your phone sideways!</div>
+        <div class="rotate-sub">Smith Bros plays best in landscape mode.</div>
+        <button type="button" id="rotate-dismiss-btn" class="rotate-dismiss-btn">Play anyway</button>
+      </div>
     </div>
 
     <div id="controls-popover" class="controls-popover hidden" role="dialog" aria-label="Game Controls">
@@ -225,6 +257,7 @@
   <script src="js/characters.js"></script>
   <script src="js/audio.js"></script>
   <script src="js/audio_orchestra.js"></script>
+  <script src="js/mobile_controls.js"></script>
   <script src="js/input.js"></script>
   <script src="js/sprites_original.js"></script>
   <script src="js/sprites_hd.js"></script>

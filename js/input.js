@@ -40,6 +40,7 @@ window.InputManager = (function () {
 
   let statusEl = null;
   let lastGamepadSummary = '';
+  let lastGamepadCount = 0;
 
   window.addEventListener('keydown', (e) => {
     const code = e.code;
@@ -104,6 +105,7 @@ window.InputManager = (function () {
 
   function poll(activePlayerSlot = 0) {
     const pads = getConnectedGamepads();
+    lastGamepadCount = pads.length;
     updateStatusBadge(pads, activePlayerSlot);
 
     // Pick controller for the active brother (or shared Pad 0 if only 1 connected)
@@ -116,21 +118,25 @@ window.InputManager = (function () {
       window.SoundFX.unlock();
     }
 
-    const left = !!(keys['ArrowLeft'] || keys['KeyA'] || btn(pad, 14) || axisX < -0.32);
-    const right = !!(keys['ArrowRight'] || keys['KeyD'] || btn(pad, 15) || axisX > 0.32);
-    const up = !!(keys['ArrowUp'] || keys['KeyW'] || btn(pad, 12) || axisY < -0.45);
-    const down = !!(keys['ArrowDown'] || keys['KeyS'] || btn(pad, 13) || axisY > 0.45);
+    const touch = (window.MobileControls && window.MobileControls.getState)
+      ? window.MobileControls.getState()
+      : null;
 
-    // Jump: Space / Z / K / Xbox A(0)
-    const jump = !!(keys['Space'] || keys['KeyZ'] || keys['KeyK'] || btn(pad, 0));
-    // Sprint (Run fast) for both players: Shift / Xbox LT(6) / RT(7)
-    const run = !!(keys['ShiftLeft'] || keys['ShiftRight'] || trigger(pad, 6) || trigger(pad, 7));
-    // Bro Ability (Bro A Punch / Bro B Dash): X / J / Xbox X(2)
-    const ability = !!(keys['KeyX'] || keys['KeyJ'] || btn(pad, 2));
-    // Special Power-Up (Waterpolo Ball / Comic Ant): C / L / Xbox B(1)
-    const special = !!(keys['KeyC'] || keys['KeyL'] || btn(pad, 1));
-    const pause = !!(keys['KeyP'] || keys['Escape'] || btn(pad, 9));
-    const confirm = !!(keys['Enter'] || keys['Space'] || btn(pad, 0) || btn(pad, 9));
+    const left = !!(keys['ArrowLeft'] || keys['KeyA'] || btn(pad, 14) || axisX < -0.32 || (touch && touch.left));
+    const right = !!(keys['ArrowRight'] || keys['KeyD'] || btn(pad, 15) || axisX > 0.32 || (touch && touch.right));
+    const up = !!(keys['ArrowUp'] || keys['KeyW'] || btn(pad, 12) || axisY < -0.45 || (touch && touch.up));
+    const down = !!(keys['ArrowDown'] || keys['KeyS'] || btn(pad, 13) || axisY > 0.45 || (touch && touch.down));
+
+    // Jump: Space / Z / K / Xbox A(0) / Touch A
+    const jump = !!(keys['Space'] || keys['KeyZ'] || keys['KeyK'] || btn(pad, 0) || (touch && touch.jump));
+    // Sprint (Run fast) for both players: Shift / Xbox LT(6) / RT(7) / Touch RUN toggle
+    const run = !!(keys['ShiftLeft'] || keys['ShiftRight'] || trigger(pad, 6) || trigger(pad, 7) || (touch && touch.run));
+    // Bro Ability (Bro A Punch / Bro B Dash): X / J / Xbox X(2) / Touch X
+    const ability = !!(keys['KeyX'] || keys['KeyJ'] || btn(pad, 2) || (touch && touch.ability));
+    // Special Power-Up (Waterpolo Ball / Comic Ant): C / L / Xbox B(1) / Touch B
+    const special = !!(keys['KeyC'] || keys['KeyL'] || btn(pad, 1) || (touch && touch.special));
+    const pause = !!(keys['KeyP'] || keys['Escape'] || btn(pad, 9) || (touch && touch.pause));
+    const confirm = !!(keys['Enter'] || keys['Space'] || btn(pad, 0) || btn(pad, 9) || (touch && touch.confirm));
     const back = !!(keys['Escape'] || keys['Backspace'] || btn(pad, 1));
 
     state = {
@@ -158,5 +164,8 @@ window.InputManager = (function () {
     return state;
   }
 
-  return { poll };
+  return {
+    poll,
+    hasGamepad: () => lastGamepadCount > 0
+  };
 })();

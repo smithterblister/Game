@@ -443,6 +443,11 @@
     window.SoundFX.unlock();
     if (mode === 'title') window.SoundFX.startMusic('title');
   }, { passive: true });
+  canvas.addEventListener('pointerdown', () => {
+    if ((mode === 'ready' || mode === 'summary') && window.MobileControls && window.MobileControls.pulseConfirm) {
+      window.MobileControls.pulseConfirm();
+    }
+  });
   window.addEventListener('keydown', (e) => {
     if (e.repeat) return;
     if (mode === 'title') {
@@ -2550,6 +2555,13 @@
 
     const activeCharSlot = playersData[activeSlot] ? playersData[activeSlot].slot : 0;
     const inp = window.InputManager.poll(activeCharSlot);
+    if (window.MobileControls && window.MobileControls.sync) {
+      window.MobileControls.sync({
+        mode,
+        charId: playersData[activeSlot] && playersData[activeSlot].charCfg ? playersData[activeSlot].charCfg.id : 'broA',
+        hasGamepad: window.InputManager.hasGamepad ? window.InputManager.hasGamepad() : false
+      });
+    }
 
     if (mode === 'title') {
       updateTitleAnimations(dt);
