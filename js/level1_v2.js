@@ -364,6 +364,7 @@ window.LEVEL_1_V2 = (function () {
 
     const mathPuzzles = [
       {
+        id: 'L1_PZ0',
         signCol: 29,
         signRow: 14,
         blockCols: [34, 36, 38, 40],
