@@ -316,7 +316,12 @@
 
   function updateHudSafePad() {
     if (toolbarEl && canvas.clientWidth > 0) {
-      cachedRightSafePad = Math.ceil((toolbarEl.offsetWidth + 16) * (viewW / canvas.clientWidth));
+      const cRect = canvas.getBoundingClientRect();
+      const tRect = toolbarEl.getBoundingClientRect();
+      const overlapCss = cRect.right - tRect.left + 12;
+      cachedRightSafePad = overlapCss > 0
+        ? Math.ceil(overlapCss * (viewW / cRect.width))
+        : 10;
     } else {
       cachedRightSafePad = 10;
     }
@@ -364,6 +369,7 @@
       tootMode = !tootMode;
       btnToot.textContent = tootMode ? '💨 Toot ON' : '💨 Toot OFF';
       btnToot.classList.toggle('active', tootMode);
+      btnToot.blur();
       updateHudSafePad();
       syncTitleScreenUI();
     });
@@ -372,6 +378,7 @@
     btnMute.addEventListener('click', () => {
       const m = window.SoundFX.toggleMute();
       btnMute.textContent = m ? '🔇' : '🔊';
+      btnMute.blur();
       updateHudSafePad();
       syncTitleScreenUI();
     });
@@ -379,6 +386,7 @@
   if (btnHelp && controlsPopover) {
     btnHelp.addEventListener('click', () => {
       controlsPopover.classList.toggle('hidden');
+      btnHelp.blur();
     });
     canvas.addEventListener('click', () => {
       if (!controlsPopover.classList.contains('hidden')) {
@@ -394,9 +402,11 @@
       } else {
         document.exitFullscreen?.().catch(() => {});
       }
+      btnFullscreen.blur();
     });
   }
   window.addEventListener('keydown', (e) => {
+    if (e.repeat) return;
     if (e.code === 'KeyT' && btnToot) btnToot.click();
     if (e.code === 'KeyM' && btnMute) btnMute.click();
     if (e.code === 'KeyH' && btnHelp) btnHelp.click();
@@ -759,10 +769,14 @@
   function setPlayerPower(newPower) {
     const rec = currentRecord();
     const oldBottom = player.y + player.h;
+    const targetH = getStandingHeight(newPower);
     player.power = newPower;
     rec.power = newPower;
+    if (player.crouching && !canStandUp(targetH)) {
+      return;
+    }
     player.crouching = false;
-    player.h = getStandingHeight(newPower);
+    player.h = targetH;
     player.y = oldBottom - player.h;
   }
 
@@ -962,6 +976,7 @@
       player.invulnTimer > 0 ||
       player.starTimer > 0 ||
       (!allowDuringDash && player.dashTimer > 0) ||
+      player.climbState ||
       player.pipeState ||
       player.pizzaRocket
     ) return;
@@ -1449,6 +1464,9 @@
     if (player.x < 0) {
       player.x = 0;
       player.vx = 0;
+    } else if (level && player.x > level.cols * TILE - player.w) {
+      player.x = level.cols * TILE - player.w;
+      player.vx = 0;
     }
     resolvePlayerHorizontal();
 
@@ -1815,6 +1833,9 @@
         if (e.squishTimer <= 0) e.alive = false;
         continue;
       }
+      if (e.kickGraceTimer > 0) {
+        e.kickGraceTimer = Math.max(0, e.kickGraceTimer - dt);
+      }
 
       // Only wake enemies near camera
       if (Math.abs(e.x - player.x) > Math.max(360, viewW * 0.85)) continue;
@@ -1871,7 +1892,8 @@
         }
       }
 
-      // Player vs Enemy collision
+      // Player vs Enemy collision (skip during warp pipes, pizza rockets, and ledge climbs)
+      if (player.pipeState || player.pizzaRocket || player.climbState) continue;
       if (aabb(player, e)) {
         // Super Star or Bro B Dash bowls right through!
         if (player.starTimer > 0 || player.dashTimer > 0) {
@@ -1902,6 +1924,7 @@
             addPopup(e.x + 8, e.y - 6, '200', '#ffffff');
           } else if (e.kind === 'shell' && e.inShell && !e.shellSliding) {
             e.shellSliding = true;
+            e.kickGraceTimer = 0.25;
             e.vx = player.x < e.x ? 220 : -220;
           } else {
             e.squished = true;
@@ -1912,9 +1935,10 @@
         } else if (e.kind === 'shell' && e.inShell && !e.shellSliding) {
           // Kick stationary shell!
           e.shellSliding = true;
+          e.kickGraceTimer = 0.25;
           e.vx = player.x < e.x ? 220 : -220;
           window.SoundFX.stomp();
-        } else {
+        } else if (!(e.kind === 'shell' && e.kickGraceTimer > 0)) {
           hurtPlayer();
         }
       }
