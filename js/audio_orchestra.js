@@ -52,16 +52,29 @@
   };
 
   // =========================================================================
-  // 2. SOLO PIANO MUSIC SLOTS — Fill in filenames later (e.g. 'assets/audio/music/meadow.mp3')
-  //    While null, Orchestra mode plays crisp action sounds without clashing 8-bit BGM.
+  // 2. SOLO PIANO MUSIC TRACKS — Arrays allow random picking & cycling!
+  //    To add more music later, drop the MP3 in assets/audio/music/ and add
+  //    its path to the matching biome list below.
   // =========================================================================
   const MUSIC_TRACKS = {
-    title:  null,
-    meadow: null,
-    canopy: null,
-    burrow: null,
-    star:   null,
-    normal: null // alias fallback -> meadow
+    title: [
+      'assets/audio/music/title_sunny_catastrophe.mp3'
+    ],
+    meadow: [
+      'assets/audio/music/meadow_bouncing_motifs.mp3',
+      'assets/audio/music/meadow_porch_swing.mp3'
+    ],
+    canopy: [
+      'assets/audio/music/canopy_above_canopy.mp3',
+      'assets/audio/music/canopy_treetop_breeze.mp3'
+    ],
+    burrow: [
+      'assets/audio/music/burrow_quiet_slate.mp3',
+      'assets/audio/music/burrow_tiptoe_dark.mp3'
+    ],
+    star: [
+      'assets/audio/music/star_cartoon_pursuit.mp3'
+    ]
   };
 
   // =========================================================================
@@ -71,15 +84,27 @@
   let mode = 'orchestra'; // 'orchestra' | '8bit' | 'off'
   let lastActiveMode = 'orchestra';
   let masterVol = 0.72;
+  let musicVolume = 0.55; // 0..1 controlled by HUD Music Volume slider
+  try {
+    if (typeof localStorage !== 'undefined') {
+      const saved = parseFloat(localStorage.getItem('smithBros_musicVol'));
+      if (Number.isFinite(saved)) musicVolume = Math.max(0, Math.min(1, saved));
+    }
+  } catch (_) {}
+  if (retroFX && retroFX.setMusicVolume) retroFX.setMusicVolume(musicVolume);
+
   let audioCtx = null;
   let preloaded = false;
   let bufferCache = {};     // key -> AudioBuffer | null
   let bufferLoading = {};   // key -> Promise
   let htmlPools = {};       // key -> Audio[] (round-robin fallback pool)
   let htmlPoolIdx = {};
-  let activeMusic = null;   // { key, el, baseVol }
+  let activeMusic = null;   // { key, url, el, gainScale, fadeTimer }
+  let fadingOut = [];       // [{ el, timer }]
+  let lastTrackByBiome = {}; // biomeKey -> last URL played (avoids back-to-back repeats)
   let desiredMusic = 'off';
   let duckTimer = null;
+  let duckFactor = 1.0;
 
   function ensureCtx() {
     if (typeof window === 'undefined') return null;
@@ -254,16 +279,24 @@
     }
   }
 
+  function targetMusicGain(gainScale = 0.55) {
+    return Math.max(0, Math.min(1, musicVolume * gainScale * duckFactor));
+  }
+
+  function applyActiveMusicVolume() {
+    if (activeMusic && activeMusic.el) {
+      try { activeMusic.el.volume = targetMusicGain(activeMusic.gainScale); } catch (_) {}
+    }
+  }
+
   function duckMusic(durationMs = 650, factor = 0.35) {
     if (!activeMusic || !activeMusic.el) return;
     if (duckTimer) clearTimeout(duckTimer);
-    try {
-      activeMusic.el.volume = Math.max(0, Math.min(1, activeMusic.baseVol * factor));
-    } catch (_) {}
+    duckFactor = Math.max(0, Math.min(1, factor));
+    applyActiveMusicVolume();
     duckTimer = setTimeout(() => {
-      if (activeMusic && activeMusic.el) {
-        try { activeMusic.el.volume = activeMusic.baseVol; } catch (_) {}
-      }
+      duckFactor = 1.0;
+      applyActiveMusicVolume();
       duckTimer = null;
     }, durationMs);
   }
@@ -457,52 +490,157 @@
   };
 
   // =========================================================================
-  // 5. MUSIC CONTROLLER (plugs straight into solo piano tracks when added)
+  // 5. MUSIC CONTROLLER — Random picking, smooth crossfade & live volume slider
   // =========================================================================
-  function stopOrchestraMusic() {
-    if (duckTimer) { clearTimeout(duckTimer); duckTimer = null; }
-    if (activeMusic && activeMusic.el) {
-      try { activeMusic.el.pause(); activeMusic.el.currentTime = 0; } catch (_) {}
-    }
-    activeMusic = null;
+  function getTrackList(trackKey) {
+    const raw = MUSIC_TRACKS[trackKey];
+    if (Array.isArray(raw)) return raw.filter(Boolean);
+    if (typeof raw === 'string' && raw) return [raw];
+    return [];
   }
 
-  function startMusic(trackKey = 'normal') {
-    desiredMusic = trackKey;
+  function pickRandomTrack(biomeKey) {
+    const list = getTrackList(biomeKey);
+    if (!list.length) return null;
+    if (list.length === 1) return list[0];
+    const last = lastTrackByBiome[biomeKey];
+    const choices = last ? list.filter((u) => u !== last) : list;
+    const pool = choices.length ? choices : list;
+    const picked = pool[Math.floor(Math.random() * pool.length)];
+    lastTrackByBiome[biomeKey] = picked;
+    return picked;
+  }
+
+  function clearAllFades() {
+    for (let i = 0; i < fadingOut.length; i++) {
+      const f = fadingOut[i];
+      if (f.timer) clearInterval(f.timer);
+      try { f.el.pause(); f.el.currentTime = 0; } catch (_) {}
+    }
+    fadingOut = [];
+  }
+
+  function fadeOutElement(el, durationMs = 450) {
+    if (!el) return;
+    let startVol = 0;
+    try { startVol = el.volume || 0; } catch (_) {}
+    if (startVol <= 0.01) {
+      try { el.pause(); el.currentTime = 0; } catch (_) {}
+      return;
+    }
+    const stepMs = 45;
+    const steps = Math.max(1, Math.round(durationMs / stepMs));
+    let cur = 0;
+    const entry = { el, timer: null };
+    entry.timer = setInterval(() => {
+      cur++;
+      const frac = Math.max(0, 1 - cur / steps);
+      try { el.volume = Math.max(0, Math.min(1, startVol * frac)); } catch (_) {}
+      if (cur >= steps) {
+        clearInterval(entry.timer);
+        try { el.pause(); el.currentTime = 0; } catch (_) {}
+        const idx = fadingOut.indexOf(entry);
+        if (idx >= 0) fadingOut.splice(idx, 1);
+      }
+    }, stepMs);
+    fadingOut.push(entry);
+  }
+
+  function stopOrchestraMusic(fade = false) {
+    if (duckTimer) { clearTimeout(duckTimer); duckTimer = null; }
+    duckFactor = 1.0;
+    if (activeMusic) {
+      if (activeMusic.fadeTimer) clearInterval(activeMusic.fadeTimer);
+      if (fade) {
+        fadeOutElement(activeMusic.el, 450);
+      } else {
+        try { activeMusic.el.pause(); activeMusic.el.currentTime = 0; } catch (_) {}
+      }
+    }
+    activeMusic = null;
+    if (!fade) clearAllFades();
+  }
+
+  function playBiomeTrack(resolvedKey, url, crossfade) {
+    if (!url || typeof Audio === 'undefined') return;
+    const el = new Audio();
+    el.preload = 'none'; // Only streams the active song!
+    el.src = url;
+    const tracks = getTrackList(resolvedKey);
+    el.loop = tracks.length <= 1;
+    const gainScale = resolvedKey === 'star' ? 0.65 : 0.55;
+    const finalTarget = targetMusicGain(gainScale);
+    el.volume = crossfade ? 0 : finalTarget;
+
+    if (tracks.length > 1) {
+      el.addEventListener('ended', () => {
+        if (mode !== 'orchestra' || !activeMusic || activeMusic.el !== el) return;
+        const nextUrl = pickRandomTrack(resolvedKey);
+        if (nextUrl) playBiomeTrack(resolvedKey, nextUrl, false);
+      });
+    }
+
+    const entry = { key: resolvedKey, url, el, gainScale, fadeTimer: null };
+    activeMusic = entry;
+    el.play().catch(() => {});
+
+    if (crossfade) {
+      const stepMs = 45;
+      const steps = 10;
+      let cur = 0;
+      entry.fadeTimer = setInterval(() => {
+        cur++;
+        if (activeMusic !== entry) {
+          clearInterval(entry.fadeTimer);
+          entry.fadeTimer = null;
+          return;
+        }
+        const frac = Math.min(1, cur / steps);
+        try { el.volume = targetMusicGain(gainScale) * frac; } catch (_) {}
+        if (cur >= steps) {
+          clearInterval(entry.fadeTimer);
+          entry.fadeTimer = null;
+          applyActiveMusicVolume();
+        }
+      }, stepMs);
+    }
+  }
+
+  function startMusic(trackKey = 'meadow') {
+    const normalized = trackKey === 'normal' ? 'meadow' : trackKey;
+    desiredMusic = normalized;
     if (mode === 'off') {
-      stopOrchestraMusic();
+      stopOrchestraMusic(false);
       if (retroFX) retroFX.stopMusic();
       return;
     }
     if (mode === '8bit') {
-      stopOrchestraMusic();
-      if (retroFX) retroFX.startMusic(trackKey === 'star' ? 'star' : 'normal');
+      stopOrchestraMusic(false);
+      if (retroFX) retroFX.startMusic(normalized === 'star' ? 'star' : 'normal');
       return;
     }
-    // Orchestra mode: silence 8-bit BGM and play solo piano track if configured
+    // Orchestra mode: silence 8-bit BGM and stream the requested biome's piano track
     if (retroFX) retroFX.stopMusic();
-    const resolvedKey = MUSIC_TRACKS[trackKey] ? trackKey : (MUSIC_TRACKS.meadow ? 'meadow' : null);
-    const url = resolvedKey ? MUSIC_TRACKS[resolvedKey] : null;
-    if (!url || typeof Audio === 'undefined') {
-      stopOrchestraMusic();
+    const resolvedKey = getTrackList(normalized).length ? normalized : (getTrackList('meadow').length ? 'meadow' : null);
+    if (!resolvedKey || typeof Audio === 'undefined') {
+      stopOrchestraMusic(false);
       return;
     }
     if (activeMusic && activeMusic.key === resolvedKey) {
-      if (activeMusic.el.paused) activeMusic.el.play().catch(() => {});
+      if (activeMusic.el.paused && musicVolume > 0.005) {
+        activeMusic.el.play().catch(() => {});
+      }
       return;
     }
-    stopOrchestraMusic();
-    const el = new Audio(url);
-    el.loop = true;
-    const baseVol = trackKey === 'star' ? 0.36 : 0.32;
-    el.volume = baseVol;
-    el.play().catch(() => {});
-    activeMusic = { key: resolvedKey, el, baseVol };
+    const hadPrevious = Boolean(activeMusic);
+    if (hadPrevious) stopOrchestraMusic(true);
+    const url = pickRandomTrack(resolvedKey);
+    if (url) playBiomeTrack(resolvedKey, url, hadPrevious);
   }
 
   function stopMusic() {
     desiredMusic = 'off';
-    stopOrchestraMusic();
+    stopOrchestraMusic(false);
     if (retroFX) retroFX.stopMusic();
   }
 
@@ -577,6 +715,19 @@
     startMusic,
     stopMusic,
     duckMusic,
+    getMusicVolume: () => musicVolume,
+    setMusicVolume(v) {
+      const n = Number(v);
+      musicVolume = Number.isFinite(n) ? Math.max(0, Math.min(1, n)) : 0.55;
+      try {
+        if (typeof localStorage !== 'undefined') {
+          localStorage.setItem('smithBros_musicVol', String(musicVolume));
+        }
+      } catch (_) {}
+      if (retroFX && retroFX.setMusicVolume) retroFX.setMusicVolume(musicVolume);
+      applyActiveMusicVolume();
+      return musicVolume;
+    },
 
     // Expandability API for future enemies, bosses, levels, and gags!
     registerSample(key, url) {
@@ -591,8 +742,14 @@
         api[name] = function () { dispatchSound(name, arguments); };
       }
     },
-    registerMusic(trackKey, url) {
-      MUSIC_TRACKS[trackKey] = url;
+    registerMusic(trackKey, urlOrList) {
+      if (Array.isArray(urlOrList)) {
+        MUSIC_TRACKS[trackKey] = urlOrList.slice();
+      } else if (typeof urlOrList === 'string' && urlOrList) {
+        const cur = getTrackList(trackKey);
+        if (!cur.includes(urlOrList)) cur.push(urlOrList);
+        MUSIC_TRACKS[trackKey] = cur;
+      }
     },
     play(name) {
       const args = Array.prototype.slice.call(arguments, 1);

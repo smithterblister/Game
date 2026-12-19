@@ -71,6 +71,27 @@ html, body {
   color: #d7ffe0;
 }
 
+.music-vol-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 7px;
+}
+
+.music-vol-icon {
+  font-size: 0.72rem;
+  line-height: 1;
+}
+
+#music-vol-slider {
+  width: 60px;
+  height: 4px;
+  margin: 0;
+  padding: 0;
+  accent-color: #ffe047;
+  cursor: pointer;
+}
+
 .chip-btn {
   cursor: pointer;
   transition: transform 0.08s ease, background 0.15s ease, border-color 0.15s ease;

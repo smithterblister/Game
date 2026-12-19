@@ -7,6 +7,7 @@ window.SoundFX = (function () {
   let bgmTimer = null;
   let bgmStep = 0;
   let bgmMode = 'off'; // 'off' | 'normal' | 'star'
+  let musicVol = 0.55;
 
   // Cheerful upbeat 16-bit overworld melody (MIDI note numbers, 0 = rest)
   const MELODY_NORMAL = [
@@ -98,16 +99,17 @@ window.SoundFX = (function () {
     bgmStep = 0;
     const intervalMs = mode === 'star' ? 105 : 155;
     bgmTimer = setInterval(() => {
-      if (muted || !ctx || ctx.state !== 'running') return;
+      if (muted || musicVol <= 0.005 || !ctx || ctx.state !== 'running') return;
+      const vm = musicVol / 0.55;
       if (bgmMode === 'star') {
         const n = MELODY_STAR[bgmStep % MELODY_STAR.length];
-        tone(midiToFreq(n), 0.09, 'square', 0.045);
-        tone(midiToFreq(n - 12), 0.09, 'triangle', 0.05);
+        tone(midiToFreq(n), 0.09, 'square', 0.045 * vm);
+        tone(midiToFreq(n - 12), 0.09, 'triangle', 0.05 * vm);
       } else {
         const m = MELODY_NORMAL[bgmStep % MELODY_NORMAL.length];
         const b = BASS_NORMAL[bgmStep % BASS_NORMAL.length];
-        if (m > 0) tone(midiToFreq(m), 0.12, 'square', 0.032);
-        if (b > 0) tone(midiToFreq(b), 0.14, 'triangle', 0.055);
+        if (m > 0) tone(midiToFreq(m), 0.12, 'square', 0.032 * vm);
+        if (b > 0) tone(midiToFreq(b), 0.14, 'triangle', 0.055 * vm);
       }
       bgmStep++;
     }, intervalMs);
@@ -124,6 +126,12 @@ window.SoundFX = (function () {
   return {
     unlock: ensureCtx,
     isMuted: () => muted,
+    getMusicVolume: () => musicVol,
+    setMusicVolume(v) {
+      const n = Number(v);
+      musicVol = Number.isFinite(n) ? Math.max(0, Math.min(1, n)) : 0.55;
+      return musicVol;
+    },
     toggleMute() {
       muted = !muted;
       return muted;

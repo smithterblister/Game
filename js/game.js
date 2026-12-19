@@ -54,6 +54,7 @@
   const toolbarEl = document.getElementById('floating-toolbar');
   const btnToot = document.getElementById('btn-toot');
   const btnMute = document.getElementById('btn-mute');
+  const musicVolSlider = document.getElementById('music-vol-slider');
   const btnHelp = document.getElementById('btn-help');
   const btnFullscreen = document.getElementById('btn-fullscreen');
   const controlsPopover = document.getElementById('controls-popover');
@@ -287,17 +288,27 @@
     });
   }
 
+  function getCurrentBiomeMusic() {
+    if (mode === 'title') return 'title';
+    if (player && player.starTimer > 0) return 'star';
+    if (!level || level.rows <= 17) return 'meadow';
+    const floorIdx = Math.max(0, Math.min(2, Math.floor((player.y + player.h * 0.5) / VIEW_H)));
+    if (floorIdx === 0) return 'canopy';
+    if (floorIdx === 2) return 'burrow';
+    return 'meadow';
+  }
+
   function resumeFromPause() {
     mode = 'playing';
-    window.SoundFX.startMusic(player && player.starTimer > 0 ? 'star' : 'normal');
+    window.SoundFX.startMusic(getCurrentBiomeMusic());
     syncPauseUI();
   }
 
   function returnToMainMenu() {
-    window.SoundFX.stopMusic();
     titleSubmenu = 'main';
     pauseCursor = 0;
     mode = 'title';
+    window.SoundFX.startMusic('title');
     syncPauseUI();
     syncTitleScreenUI();
   }
@@ -415,8 +426,29 @@
       btnFullscreen.blur();
     });
   }
+  if (musicVolSlider && window.SoundFX.getMusicVolume) {
+    musicVolSlider.value = String(Math.round(window.SoundFX.getMusicVolume() * 100));
+    musicVolSlider.addEventListener('input', () => {
+      window.SoundFX.setMusicVolume(Number(musicVolSlider.value) / 100);
+      if (mode === 'title') window.SoundFX.startMusic('title');
+    });
+    musicVolSlider.addEventListener('change', () => {
+      musicVolSlider.blur();
+    });
+    musicVolSlider.addEventListener('pointerup', () => {
+      musicVolSlider.blur();
+    });
+  }
+  window.addEventListener('pointerdown', () => {
+    window.SoundFX.unlock();
+    if (mode === 'title') window.SoundFX.startMusic('title');
+  }, { passive: true });
   window.addEventListener('keydown', (e) => {
     if (e.repeat) return;
+    if (mode === 'title') {
+      window.SoundFX.unlock();
+      window.SoundFX.startMusic('title');
+    }
     if (e.code === 'KeyT' && btnToot) btnToot.click();
     if (e.code === 'KeyM' && btnMute) btnMute.click();
     if (e.code === 'KeyH' && btnHelp) btnHelp.click();
@@ -1175,8 +1207,8 @@
     if (player.fireCooldown > 0) player.fireCooldown = Math.max(0, player.fireCooldown - dt);
     if (player.starTimer > 0) {
       player.starTimer = Math.max(0, player.starTimer - dt);
-      if (player.starTimer === 0) window.SoundFX.startMusic('normal');
     }
+    window.SoundFX.startMusic(getCurrentBiomeMusic());
 
     // Active Warp Pipe Slide
     if (player.pipeState) {
@@ -2559,7 +2591,7 @@
       stateTimer -= dt;
       if (stateTimer <= 0 || inp.confirmPressed || inp.jumpPressed) {
         mode = 'playing';
-        window.SoundFX.startMusic('normal');
+        window.SoundFX.startMusic(getCurrentBiomeMusic());
       }
     } else if (mode === 'playing') {
       updatePlaying(dt, inp);
@@ -2600,6 +2632,7 @@
       stateTimer += dt;
       if (stateTimer > 0.7 && (inp.confirmPressed || inp.jumpPressed)) {
         mode = 'title';
+        window.SoundFX.startMusic('title');
       }
     }
 
