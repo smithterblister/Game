@@ -270,6 +270,7 @@ html, body {
   bottom: 0;
   transform: translateX(-50%);
   width: min(100vw, calc(100vh * 16 / 9));
+  width: min(100vw, calc(100dvh * 16 / 9));
   aspect-ratio: 16 / 9;
   pointer-events: none;
 }
@@ -372,7 +373,7 @@ html, body {
   color: #e2ecff;
   font-family: 'Trebuchet MS', 'Segoe UI', system-ui, sans-serif;
   font-weight: 800;
-  font-size: clamp(10px, 1.32vw, 19px);
+  font-size: clamp(9.5px, min(1.32vw, 2.35vh), 19px);
   line-height: 1.12;
   letter-spacing: 0.02em;
   padding: 1.6% 5%;
@@ -388,7 +389,7 @@ html, body {
 }
 
 .menu-btn.opt-btn {
-  font-size: clamp(8.5px, 1.02vw, 14.5px);
+  font-size: clamp(7.5px, min(1.02vw, 1.81vh), 14.5px);
   padding: 0.7% 3.5%;
 }
 
@@ -417,7 +418,7 @@ html, body {
 
 .menu-hint {
   margin-top: 2%;
-  font-size: clamp(8px, 0.92vw, 13px);
+  font-size: clamp(7.5px, min(0.92vw, 1.63vh), 13px);
   font-weight: 700;
   color: #9bc7ff;
   opacity: 0.92;
@@ -898,9 +899,20 @@ body.is-touch #btn-help {
 
 /* Keep Title Screen & Pause Menu comfortable on short landscape phone screens */
 @media (max-height: 460px) {
-  .title-composition {
-    transform: scale(0.84);
-    transform-origin: center center;
+  .menu-view {
+    gap: 1.4%;
+  }
+  .menu-btn {
+    padding: 1% 4%;
+    border-width: 1.5px;
+    border-radius: 7px;
+  }
+  .menu-btn.opt-btn {
+    padding: 0.45% 3%;
+    border-width: 1px;
+  }
+  .menu-hint {
+    margin-top: 1%;
   }
   .pause-card {
     padding: 14px 18px;
