@@ -88,7 +88,8 @@
   let lastTitleUiKey = '';
   function syncTitleScreenUI() {
     const muted = window.SoundFX.isMuted();
-    const uiKey = `${mode === 'title'}|${titleSubmenu}|${menuOption}|${optCursor}|${gameOptions.map}|${gameOptions.graphics}|${gameOptions.mathMode}|${tootMode}|${muted}`;
+    const soundMode = window.SoundFX.getMode ? window.SoundFX.getMode() : (muted ? 'off' : '8bit');
+    const uiKey = `${mode === 'title'}|${titleSubmenu}|${menuOption}|${optCursor}|${gameOptions.map}|${gameOptions.graphics}|${gameOptions.mathMode}|${tootMode}|${soundMode}`;
     if (uiKey === lastTitleUiKey) return;
     lastTitleUiKey = uiKey;
 
@@ -138,7 +139,9 @@
       optTootLabelEl.textContent = tootMode ? 'Toot Gag: ON' : 'Toot Gag: OFF';
     }
     if (optSoundLabelEl) {
-      optSoundLabelEl.textContent = window.SoundFX.isMuted() ? 'Sound: OFF' : 'Sound: ON';
+      if (soundMode === 'orchestra') optSoundLabelEl.textContent = 'Sound: Orchestra';
+      else if (soundMode === '8bit') optSoundLabelEl.textContent = 'Sound: 8-Bit';
+      else optSoundLabelEl.textContent = 'Sound: OFF';
     }
   }
 
@@ -169,8 +172,15 @@
       if (btnToot) btnToot.click();
       else tootMode = !tootMode;
     } else if (idx === 4) {
-      if (btnMute) btnMute.click();
-      else window.SoundFX.toggleMute();
+      if (window.SoundFX.cycleMode) {
+        const nextMode = window.SoundFX.cycleMode();
+        if (btnMute) btnMute.textContent = nextMode === 'off' ? '🔇' : '🔊';
+      } else if (btnMute) {
+        btnMute.click();
+      } else {
+        window.SoundFX.toggleMute();
+      }
+      updateHudSafePad();
     } else if (idx === 5) {
       titleSubmenu = 'main';
     }
