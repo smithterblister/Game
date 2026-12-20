@@ -28,13 +28,42 @@
     const maxX = (c.maxCol || 100) * TILE;
     const dirMode = c.dir === 1 || c.dir === -1 ? c.dir : 'random';
     const speed = typeof c.speed === 'number' && c.speed > 0 ? c.speed : 155;
-    const minDelay = typeof c.minDelay === 'number' ? c.minDelay : 2.3;
-    const maxDelay = typeof c.maxDelay === 'number' ? c.maxDelay : 4.4;
-    const telegraphSec = typeof c.telegraphSec === 'number' ? c.telegraphSec : 0.65;
+    const minDelay = typeof c.minDelay === 'number' ? c.minDelay : 3.8;
+    const maxDelay = typeof c.maxDelay === 'number' ? c.maxDelay : 6.2;
+    const telegraphSec = typeof c.telegraphSec === 'number' ? c.telegraphSec : 0.95;
+    const maxActive = typeof c.maxActive === 'number' ? c.maxActive : 1;
+    const safeZones = Array.isArray(c.safeZones) ? c.safeZones : [];
 
-    let timer = randBetween(minDelay * 0.6, maxDelay * 0.85);
+    let timer = typeof c.initialDelay === 'number' ? c.initialDelay : randBetween(minDelay, maxDelay);
     let warning = null; // { dir, spawnX, edgeX, timer }
     const arrows = [];  // { x, y, w, h, vx, life }
+
+    function isPlayerInSafeZone(player) {
+      if (!player || safeZones.length === 0) return false;
+      const pc = (player.x + player.w / 2) / TILE;
+      const pr = (player.y + player.h / 2) / TILE;
+      for (const sz of safeZones) {
+        if (pc >= sz.minCol && pc <= sz.maxCol) {
+          const rowOk = (sz.minRow == null || pr >= sz.minRow) && (sz.maxRow == null || pr <= sz.maxRow);
+          if (rowOk) return true;
+        }
+      }
+      return false;
+    }
+
+    function isArrowBlockedBySafeZone(arrow) {
+      if (safeZones.length === 0) return false;
+      const ac = (arrow.x + arrow.w / 2) / TILE;
+      const ar = (arrow.y + arrow.h / 2) / TILE;
+      for (const sz of safeZones) {
+        if (sz.blockArrows === false) continue;
+        if (ac >= sz.minCol && ac <= sz.maxCol) {
+          const rowOk = (sz.minRow == null || ar >= sz.minRow) && (sz.maxRow == null || ar <= sz.maxRow);
+          if (rowOk) return true;
+        }
+      }
+      return false;
+    }
 
     function isLaneVisible(camX, camY, viewW, viewH) {
       return (
@@ -58,15 +87,23 @@
 
       update(dt, player, camX, camY, viewW, viewH, sound) {
         const visible = isLaneVisible(camX, camY, viewW, viewH);
+        const inSafeZone = isPlayerInSafeZone(player);
 
         // Move active arrows
         for (let i = arrows.length - 1; i >= 0; i--) {
           const a = arrows[i];
           a.x += a.vx * dt;
           a.life -= dt;
-          if (a.life <= 0 || a.x + a.w < minX - 48 || a.x > maxX + 48) {
+          if (a.life <= 0 || a.x + a.w < minX - 48 || a.x > maxX + 48 || isArrowBlockedBySafeZone(a)) {
             arrows.splice(i, 1);
           }
+        }
+
+        // Stop spawning & cancel any pending warning while player is in a safe zone (e.g. PZ2 puzzle!)
+        if (inSafeZone) {
+          warning = null;
+          timer = Math.max(timer, 1.2);
+          return;
         }
 
         // Handle active warning telegraph -> launch!
@@ -91,7 +128,7 @@
         if (!visible) return;
 
         timer -= dt;
-        if (timer <= 0 && arrows.length < 2) {
+        if (timer <= 0 && arrows.length < maxActive) {
           timer = randBetween(minDelay, maxDelay);
           const dir = dirMode === 'random' ? (Math.random() < 0.5 ? -1 : 1) : dirMode;
           const spawnX = dir < 0
@@ -127,8 +164,14 @@
       },
 
       draw(ctx, time, camX, viewW) {
-        const hd = (typeof window !== 'undefined' && window.SpritesHD) ? window.SpritesHD : null;
-        const img = (hd && window.Sprites === hd && hd.getAsset) ? hd.getAsset('hazard_arrow') : null;
+        const isHd = Boolean(
+          typeof window !== 'undefined' &&
+          window.GameOptions &&
+          window.GameOptions.graphics === 'hd' &&
+          window.SpritesHD &&
+          window.SpritesHD.getAsset
+        );
+        const img = isHd ? window.SpritesHD.getAsset('hazard_arrow') : null;
 
         // Draw active flying arrows
         for (const a of arrows) {

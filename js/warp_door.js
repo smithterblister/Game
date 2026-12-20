@@ -51,9 +51,15 @@
 
       draw(ctx, time, isNear) {
         const t = time || 0;
-        const hd = (typeof window !== 'undefined' && window.SpritesHD) ? window.SpritesHD : null;
+        const isHd = Boolean(
+          typeof window !== 'undefined' &&
+          window.GameOptions &&
+          window.GameOptions.graphics === 'hd' &&
+          window.SpritesHD &&
+          window.SpritesHD.getAsset
+        );
         const assetName = style === 'tower' ? 'door_tower' : (style === 'dungeon' ? 'door_dungeon' : 'door_castle');
-        const img = (hd && window.Sprites === hd && hd.getAsset) ? hd.getAsset(assetName) : null;
+        const img = isHd ? window.SpritesHD.getAsset(assetName) : null;
 
         // Warm subtle doorway glow so real warp doors stand out clearly from decor doors
         const pulse = 0.55 + 0.35 * Math.sin(t * 4.2);

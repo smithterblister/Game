@@ -319,7 +319,14 @@
 
       draw(ctx, time) {
         const t = time || 0;
-        const hd = (typeof window !== 'undefined' && window.SpritesHD) ? window.SpritesHD : null;
+        const isHd = Boolean(
+          typeof window !== 'undefined' &&
+          window.GameOptions &&
+          window.GameOptions.graphics === 'hd' &&
+          window.SpritesHD &&
+          window.SpritesHD.getAsset
+        );
+        const hd = isHd ? window.SpritesHD : null;
 
         // Draw locked dungeon portcullis gate bars on entry & exit until defeated
         if (inst.arenaLocked) {
@@ -339,7 +346,7 @@
           : (blinkSkip ? 0.5 : 1);
 
         const poseKey = inst.pickPoseKey();
-        const img = (hd && window.Sprites === hd && hd.getAsset) ? hd.getAsset(`boss_${poseKey}`) : null;
+        const img = isHd ? window.SpritesHD.getAsset(`boss_${poseKey}`) : null;
         const bcx = inst.x + inst.w / 2;
         const footY = inst.y + inst.h;
 
@@ -443,7 +450,7 @@
 
   function drawBelaTeddy(ctx, cx, groundY, time, hd, label, unlocked) {
     const bob = unlocked ? Math.abs(Math.sin(time * 6)) * 4 : Math.sin(time * 2.2) * 1.2;
-    const img = (hd && window.Sprites === hd && hd.getAsset) ? hd.getAsset('bela_teddy') : null;
+    const img = (hd && hd.getAsset) ? hd.getAsset('bela_teddy') : null;
 
     ctx.save();
     // Warm golden halo behind Béla

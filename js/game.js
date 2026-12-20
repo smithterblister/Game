@@ -485,6 +485,8 @@
       solvedPuzzles: Object.create(null),
       collectedExtraLives: Object.create(null),
       checkpointReached: false,
+      activeCheckpoint: null,
+      reachedCheckpoints: Object.create(null),
       cleared: false
     };
   }
@@ -654,9 +656,10 @@
       hopTimer: 0.8 + Math.random() * 0.6
     }));
 
-    // Spawn player at checkpoint if reached, else level start
-    const spawnCol = rec.checkpointReached ? level.checkpoint.col : level.spawn.col;
-    const spawnRow = rec.checkpointReached ? level.checkpoint.row - 1 : level.spawn.row;
+    // Spawn player at latest reached checkpoint if any, else level start
+    const cpTarget = rec.activeCheckpoint || (rec.checkpointReached ? level.checkpoint : null);
+    const spawnCol = cpTarget ? cpTarget.col : level.spawn.col;
+    const spawnRow = cpTarget ? cpTarget.row - 1 : level.spawn.row;
     const ph = getStandingHeight(rec.power);
 
     player = {
@@ -708,6 +711,8 @@
       curRec.currentLevel = curRec.pendingNextLevel;
       curRec.pendingNextLevel = 0;
       curRec.checkpointReached = false;
+      curRec.activeCheckpoint = null;
+      curRec.reachedCheckpoints = Object.create(null);
       curRec.solvedPuzzles = Object.create(null);
       curRec.collectedExtraLives = Object.create(null);
     }
@@ -739,6 +744,13 @@
   }
 
   // --- Helpers ---
+  function getLevelCheckpoints() {
+    if (level && Array.isArray(level.checkpoints) && level.checkpoints.length > 0) {
+      return level.checkpoints;
+    }
+    return (level && level.checkpoint) ? [level.checkpoint] : [];
+  }
+
   function isSolidTile(ch) {
     return ch === 'G' || ch === 'D' || ch === 'B' || ch === 'C' || ch === 'c' ||
       ch === 'T' || ch === 't' || ch === 'A' || ch === 'a' ||
@@ -1782,10 +1794,15 @@
       }
     }
 
-    // Check Mid-Level Checkpoint (locked to checkpoint's own floor!)
-    if (!rec.checkpointReached) {
-      const cpX = level.checkpoint.col * TILE;
-      const cpY = (level.checkpoint.row + 1) * TILE;
+    // Check Checkpoints (supports single or multiple checkpoints per level, locked to each flag's own floor!)
+    const checkpoints = getLevelCheckpoints();
+    if (!rec.reachedCheckpoints) rec.reachedCheckpoints = Object.create(null);
+    for (const cp of checkpoints) {
+      const cpKey = `${cp.col},${cp.row}`;
+      if (rec.reachedCheckpoints[cpKey]) continue;
+      if (!level.checkpoints && rec.checkpointReached) continue;
+      const cpX = cp.col * TILE;
+      const cpY = (cp.row + 1) * TILE;
       const cpBot = player.y + player.h;
       if (
         player.x + player.w >= cpX &&
@@ -1793,10 +1810,12 @@
         cpBot >= cpY - 80 &&
         cpBot <= cpY + 12
       ) {
+        rec.reachedCheckpoints[cpKey] = true;
         rec.checkpointReached = true;
+        rec.activeCheckpoint = { col: cp.col, row: cp.row };
         window.SoundFX.checkpoint();
-        addPopup(cpX + 8, level.checkpoint.row * TILE - 34, 'CHECKPOINT!', '#7bf075', true);
-        spawnParticles(cpX + 10, level.checkpoint.row * TILE - 20, '#ffe033', 12, 95);
+        addPopup(cpX + 8, cp.row * TILE - 34, 'CHECKPOINT!', '#7bf075', true);
+        spawnParticles(cpX + 10, cp.row * TILE - 20, '#ffe033', 12, 95);
       }
     }
 
@@ -2533,18 +2552,28 @@
       );
     }
 
-    // Draw Checkpoint Flag
-    if (
-      level.checkpoint.col >= startCol - 2 && level.checkpoint.col <= endCol + 2 &&
-      level.checkpoint.row >= startRow - 3 && level.checkpoint.row <= endRow + 3
-    ) {
-      window.Sprites.drawCheckpoint(
-        ctx,
-        level.checkpoint.col * TILE,
-        level.checkpoint.row * TILE,
-        currentRecord().checkpointReached,
-        globalTime
-      );
+    // Draw Checkpoint Flag(s)
+    {
+      const rec = currentRecord();
+      for (const cp of getLevelCheckpoints()) {
+        if (
+          cp.col >= startCol - 2 && cp.col <= endCol + 2 &&
+          cp.row >= startRow - 3 && cp.row <= endRow + 3
+        ) {
+          const cpKey = `${cp.col},${cp.row}`;
+          const reached = Boolean(
+            (rec.reachedCheckpoints && rec.reachedCheckpoints[cpKey]) ||
+            (rec.checkpointReached && !level.checkpoints)
+          );
+          window.Sprites.drawCheckpoint(
+            ctx,
+            cp.col * TILE,
+            cp.row * TILE,
+            reached,
+            globalTime
+          );
+        }
+      }
     }
 
     // Draw Flagpole & Castle

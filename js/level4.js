@@ -49,21 +49,12 @@
     fillRect(0, 0, 1, 16, 'b');           // Left castle wall
     fillRect(206, 0, 209, 16, 'b');       // Right castle wall
 
-    // Right arrival stairs descending leftward from tower door terrace
-    for (let s = 0; s < 5; s++) {
-      fillRect(181 + s, 14 - s, 181 + s, 14, 'j');
-    }
-    fillRect(186, 10, 205, 10, 'z');      // Wait: tower door sits on row 14 (floor 15) right of stairs!
-    // Clear upper terrace slab so player arrives smoothly on ground row 15!
-    fillRect(186, 10, 205, 10, '.');
-    for (let s = 0; s < 5; s++) {
-      fillRect(181 + s, 14 - s, 181 + s, 14, '.');
-    }
-    // Gentle decorative battlement steps descending left from col 188 down to col 182
-    for (let s = 0; s < 4; s++) {
-      fillRect(182 + s, 14 - s, 182 + s, 14, 'j');
-    }
-    fillRect(186, 11, 189, 14, 'b');
+    // Right arrival balcony terrace (tower door + Floor 2 checkpoint) with smooth 3-step stairs down to rooftop
+    fillRect(186, 12, 205, 12, 'r');
+    fillRect(186, 13, 205, 14, 'b');
+    fillRect(185, 12, 185, 14, 'j');
+    fillRect(184, 13, 184, 14, 'j');
+    fillRect(183, 14, 183, 14, 'j');
 
     // Upper rooftop platforms (row 10 = 'z', 5 tiles above ground -> easy jump & creates 2nd arrow tier!)
     fillRect(162, 10, 172, 10, 'z');
@@ -240,9 +231,9 @@
     // INTERACTIVE WARP DOORS (reusable js/warp_door.js!)
     // =========================================================
     const warpDoors = [
-      // Floor 1 Right Exit (Castle Door UP) <-> Floor 2 Right Arrival (Tower Door DOWN)
-      { id: 'D_F1_TO_F2', style: 'castle',  dir: 'up',   srcCol: 196, srcRow: 31, dstCol: 196, dstRow: 14 },
-      { id: 'D_F2_TO_F1', style: 'tower',   dir: 'down', srcCol: 196, srcRow: 14, dstCol: 196, dstRow: 31 },
+      // Floor 1 Right Exit (Castle Door UP) <-> Floor 2 Right Balcony Arrival (Tower Door DOWN)
+      { id: 'D_F1_TO_F2', style: 'castle',  dir: 'up',   srcCol: 196, srcRow: 31, dstCol: 196, dstRow: 11 },
+      { id: 'D_F2_TO_F1', style: 'tower',   dir: 'down', srcCol: 196, srcRow: 11, dstCol: 196, dstRow: 31 },
       // Floor 2 Left Exit (Tower Door DOWN) <-> Floor 0 Left Arrival (Dungeon Portcullis UP)
       { id: 'D_F2_TO_F0', style: 'tower',   dir: 'down', srcCol: 10,  srcRow: 14, dstCol: 8,   dstRow: 48 },
       { id: 'D_F0_TO_F2', style: 'dungeon', dir: 'up',   srcCol: 8,   srcRow: 48, dstCol: 10,  dstRow: 14 }
@@ -250,11 +241,38 @@
 
     // =========================================================
     // DUCKABLE FLYING ARROWS (reusable js/arrow_hazard.js!)
-    // Floor 2 lower & upper sub-levels — crouch safely underneath!
+    // Floor 2 lower & upper sub-levels — tuned gently, crouch safe,
+    // and PZ2 bunker (cols 53..79) is a full arrow-free safe zone!
     // =========================================================
     const arrowLanes = [
-      { id: 'F2_LOW',  floorRow: 15, minCol: 24, maxCol: 182, dir: 'random', speed: 155, minDelay: 2.3, maxDelay: 4.2 },
-      { id: 'F2_HIGH', floorRow: 10, minCol: 28, maxCol: 176, dir: 'random', speed: 150, minDelay: 2.7, maxDelay: 4.8 }
+      {
+        id: 'F2_LOW',
+        floorRow: 15,
+        minCol: 24,
+        maxCol: 180,
+        dir: 'random',
+        speed: 105,
+        minDelay: 4.0,
+        maxDelay: 6.5,
+        initialDelay: 2.8,
+        telegraphSec: 0.95,
+        maxActive: 1,
+        safeZones: [{ minCol: 53, maxCol: 79, minRow: 9, maxRow: 16 }]
+      },
+      {
+        id: 'F2_HIGH',
+        floorRow: 10,
+        minCol: 28,
+        maxCol: 176,
+        dir: 'random',
+        speed: 100,
+        minDelay: 4.6,
+        maxDelay: 7.2,
+        initialDelay: 4.4,
+        telegraphSec: 0.95,
+        maxActive: 1,
+        safeZones: [{ minCol: 53, maxCol: 79, minRow: 9, maxRow: 16, blockArrows: false }]
+      }
     ];
 
     // =========================================================
@@ -487,6 +505,10 @@
       extraLives,
       bossFight,
       spawn: { col: 3, row: 30 },
+      checkpoints: [
+        { col: 191, row: 11 }, // Floor 2 balcony right out of Tower Door!
+        { col: 158, row: 48 }  // Floor 0 right before King Chestnut boss bridge!
+      ],
       checkpoint: { col: 158, row: 48 },
       flagpoleCol: -999,
       groundRow: 49,
