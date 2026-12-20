@@ -42,6 +42,9 @@
   let rotatingHazards = [];
   let movingPlatforms = [];
   let lavaBubbles = [];
+  let warpDoors = [];
+  let arrowHazards = [];
+  let bossFight = null;
   let projectiles = []; // waterpolo balls & comic ants
   let fartClouds = [];
   let particles = [];
@@ -123,6 +126,8 @@
         optMapLabelEl.textContent = 'Map: Level 2 (3 Floors)';
       } else if (gameOptions.map === 'level3') {
         optMapLabelEl.textContent = 'Map: Level 3 (Pirate Sea)';
+      } else if (gameOptions.map === 'level4') {
+        optMapLabelEl.textContent = 'Map: Level 4 (Boss Castle)';
       } else {
         optMapLabelEl.textContent = 'Map: Level 1 (3 Floors)';
       }
@@ -166,7 +171,8 @@
     if (idx === 0) {
       if (gameOptions.map === 'v2') gameOptions.map = 'level2';
       else if (gameOptions.map === 'level2') gameOptions.map = 'level3';
-      else if (gameOptions.map === 'level3') gameOptions.map = 'original';
+      else if (gameOptions.map === 'level3') gameOptions.map = 'level4';
+      else if (gameOptions.map === 'level4') gameOptions.map = 'original';
       else gameOptions.map = 'v2';
     } else if (idx === 1) {
       if (gameOptions.graphics === 'hd') gameOptions.graphics = '16bit';
@@ -450,7 +456,7 @@
     if (mode === 'title') window.SoundFX.startMusic('title');
   }, { passive: true });
   canvas.addEventListener('pointerdown', () => {
-    if ((mode === 'ready' || mode === 'summary') && window.MobileControls && window.MobileControls.pulseConfirm) {
+    if ((mode === 'ready' || mode === 'summary' || mode === 'cutscene') && window.MobileControls && window.MobileControls.pulseConfirm) {
       window.MobileControls.pulseConfirm();
     }
   });
@@ -474,7 +480,7 @@
       score: 0,
       coins: 0,
       power: 0, // 0 = small, 1 = super, 2 = signature power-up
-      currentLevel: gameOptions.map === 'level3' ? 3 : (gameOptions.map === 'level2' ? 2 : 1),
+      currentLevel: gameOptions.map === 'level4' ? 4 : (gameOptions.map === 'level3' ? 3 : (gameOptions.map === 'level2' ? 2 : 1)),
       pendingNextLevel: 0,
       solvedPuzzles: Object.create(null),
       collectedExtraLives: Object.create(null),
@@ -508,6 +514,8 @@
     const rec = currentRecord();
     if (gameOptions.map === 'original' || !window.LEVEL_1_V2) {
       level = window.LEVEL_1.build();
+    } else if (rec.currentLevel === 4 && window.LEVEL_4) {
+      level = window.LEVEL_4.build();
     } else if (rec.currentLevel === 3 && window.LEVEL_3) {
       level = window.LEVEL_3.build();
     } else if (rec.currentLevel === 2 && window.LEVEL_2) {
@@ -585,6 +593,44 @@
     lavaBubbles = (window.LavaBubble && level.lavaBubbles)
       ? window.LavaBubble.createList(level.lavaBubbles)
       : [];
+    warpDoors = (window.WarpDoor && level.warpDoors)
+      ? window.WarpDoor.createList(level.warpDoors)
+      : [];
+    arrowHazards = (window.ArrowHazard && level.arrowLanes)
+      ? window.ArrowHazard.createList(level.arrowLanes)
+      : [];
+    bossFight = (window.BossFight && level.bossFight)
+      ? window.BossFight.create(level.bossFight, {
+          setTileAt,
+          addPopup,
+          spawnParticles,
+          sound: window.SoundFX,
+          grantScore: (pts) => { rec.score += pts; },
+          pickActionBubble,
+          onRescue: () => {
+            rec.cleared = true;
+            window.SoundFX.stopMusic();
+            window.SoundFX.flagpole();
+            if (window.CutscenePlayer) {
+              mode = 'cutscene';
+              window.CutscenePlayer.start([
+                {
+                  imageSrc: 'assets/hd/cutscene_win.png',
+                  title: 'BÉLA IS SAVED!',
+                  subtitle: `${rec.charCfg.name} DEFEATED KING CHESTNUT!`,
+                  footer: 'PRESS A / ENTER TO FINISH',
+                  kind: 'victory'
+                }
+              ], () => {
+                mode = 'playing';
+                switchToNextTurn();
+              });
+            } else {
+              switchToNextTurn();
+            }
+          }
+        })
+      : null;
     projectiles = [];
     fartClouds = [];
     particles = [];
@@ -698,7 +744,9 @@
       ch === 'T' || ch === 't' || ch === 'A' || ch === 'a' ||
       ch === 'o' || ch === 'N' || ch === 'n' || ch === 'X' || ch === 'x' ||
       ch === '?' || ch === 'P' || ch === 'S' || ch === 'U' || ch === 'M' ||
-      ch === 'H' || ch === 'K' || ch === '[' || ch === ']' || ch === 'L' || ch === 'R';
+      ch === 'H' || ch === 'K' || ch === '[' || ch === ']' || ch === 'L' || ch === 'R' ||
+      ch === 'b' || ch === 'r' || ch === 'z' || ch === 'd' || ch === 'e' || ch === 'f' ||
+      ch === 'j' || ch === 'm' || ch === 'u';
   }
 
   function isOneWayTile(ch) {
@@ -1285,6 +1333,40 @@
     }
     window.SoundFX.startMusic(getCurrentBiomeMusic());
 
+    // Active Warp Door Transition (Castle / Tower / Dungeon doors)
+    if (player.doorState) {
+      const ds = player.doorState;
+      ds.timer += dt;
+      if (ds.phase === 'enter') {
+        if (ds.timer >= 0.34) {
+          ds.phase = 'exit';
+          ds.timer = 0;
+          player.x = ds.door.dstCol * TILE + 8 - player.w / 2;
+          player.y = (ds.door.dstRow + 1) * TILE - player.h;
+          player.vx = 0;
+          player.vy = 0;
+          player.onGround = true;
+          player.doubleJumpAvailable = true;
+          player.airDashAvailable = true;
+          const maxCamX = Math.max(0, level.cols * TILE - viewW);
+          camX = Math.max(0, Math.min(maxCamX, player.x - viewW * 0.36));
+          camY = targetFloorCamY();
+          window.SoundFX.pipeWarp();
+        }
+      } else if (ds.timer >= 0.30) {
+        player.doorState = null;
+      }
+      updatePickups(dt);
+      updateProjectiles(dt);
+      updateEnemies(dt);
+      updateMovingPlatforms(dt);
+      updateLavaBubbles(dt, false);
+      updateRotatingHazards(dt, false);
+      updateBumpedTiles(dt);
+      updateParticlesAndPopups(dt);
+      return;
+    }
+
     // Active Warp Pipe Slide
     if (player.pipeState) {
       const ps = player.pipeState;
@@ -1440,6 +1522,26 @@
       camX += (Math.max(0, Math.min(maxCamX, targetCamX)) - camX) * Math.min(1, dt * 8);
       camY += (targetFloorCamY() - camY) * Math.min(1, dt * 6);
       return;
+    }
+
+    // Interactive Warp Door Entry (Up or Down in front of a castle/tower/dungeon door)
+    if (player.onGround && (inp.upPressed || inp.downPressed) && player.dashTimer <= 0 && player.punchTimer <= 0 && window.WarpDoor && warpDoors.length > 0) {
+      const door = window.WarpDoor.findDoorAtPlayer(warpDoors, player);
+      if (door) {
+        player.crouching = false;
+        const normalH = getStandingHeight(player.power);
+        const oldBot = player.y + player.h;
+        player.h = normalH;
+        player.y = oldBot - normalH;
+        player.x = door.cx - player.w / 2;
+        player.vx = 0;
+        player.vy = 0;
+        player.ridingPlatform = null;
+        player.springLaunch = false;
+        player.doorState = { door, phase: 'enter', timer: 0 };
+        window.SoundFX.pipeWarp();
+        return;
+      }
     }
 
     // Crouch / Warp Pipe Entry (Down key)
@@ -1699,36 +1801,41 @@
     }
 
     // Check Finish Flagpole (strictly pole height above ground — never triggers from Floor 0 below!)
-    const poleX = level.flagpoleCol * TILE;
-    const poleBaseY = level.groundRow * TILE;
-    const poleBot = player.y + player.h;
-    if (
-      player.x + player.w >= poleX - 2 &&
-      player.x <= poleX + 32 &&
-      poleBot >= poleBaseY - 160 &&
-      poleBot <= poleBaseY + 12
-    ) {
-      mode = 'flagpole';
-      stateTimer = 0;
-      player.x = poleX - player.w + 2;
-      player.vx = 0;
-      player.vy = 0;
-      const advanceToLvl2 = gameOptions.map !== 'original' && rec.currentLevel === 1 && window.LEVEL_2;
-      const advanceToLvl3 = gameOptions.map !== 'original' && rec.currentLevel === 2 && window.LEVEL_3;
-      if (advanceToLvl2) {
-        rec.pendingNextLevel = 2;
-      } else if (advanceToLvl3) {
-        rec.pendingNextLevel = 3;
-      } else {
-        rec.cleared = true;
+    if (typeof level.flagpoleCol === 'number' && level.flagpoleCol >= 0) {
+      const poleX = level.flagpoleCol * TILE;
+      const poleBaseY = level.groundRow * TILE;
+      const poleBot = player.y + player.h;
+      if (
+        player.x + player.w >= poleX - 2 &&
+        player.x <= poleX + 32 &&
+        poleBot >= poleBaseY - 160 &&
+        poleBot <= poleBaseY + 12
+      ) {
+        mode = 'flagpole';
+        stateTimer = 0;
+        player.x = poleX - player.w + 2;
+        player.vx = 0;
+        player.vy = 0;
+        const advanceToLvl2 = gameOptions.map !== 'original' && rec.currentLevel === 1 && window.LEVEL_2;
+        const advanceToLvl3 = gameOptions.map !== 'original' && rec.currentLevel === 2 && window.LEVEL_3;
+        const advanceToLvl4 = gameOptions.map !== 'original' && rec.currentLevel === 3 && window.LEVEL_4;
+        if (advanceToLvl2) {
+          rec.pendingNextLevel = 2;
+        } else if (advanceToLvl3) {
+          rec.pendingNextLevel = 3;
+        } else if (advanceToLvl4) {
+          rec.pendingNextLevel = 4;
+        } else {
+          rec.cleared = true;
+        }
+        rec.score += 1000;
+        window.SoundFX.stopMusic();
+        window.SoundFX.flagpole();
+        const clearMsg = advanceToLvl2 ? 'LEVEL 1 CLEAR!' : (advanceToLvl3 ? 'LEVEL 2 CLEAR!' : (advanceToLvl4 ? 'LEVEL 3 CLEAR!' : 'COURSE CLEAR!'));
+        addPopup(poleX, player.y - 10, clearMsg, '#ffe033', true);
+        spawnParticles(poleX, player.y, '#ffe033', 18, 120);
+        return;
       }
-      rec.score += 1000;
-      window.SoundFX.stopMusic();
-      window.SoundFX.flagpole();
-      const clearMsg = advanceToLvl2 ? 'LEVEL 1 CLEAR!' : (advanceToLvl3 ? 'LEVEL 2 CLEAR!' : 'COURSE CLEAR!');
-      addPopup(poleX, player.y - 10, clearMsg, '#ffe033', true);
-      spawnParticles(poleX, player.y, '#ffe033', 18, 120);
-      return;
     }
 
     // Floating Pizza Slice Mega-Fart Launchers
@@ -1817,12 +1924,21 @@
       return;
     }
 
-    // Update Pickups, Projectiles, Enemies, Lava Bubbles, Rotating Hazards
+    // Update Pickups, Projectiles, Enemies, Lava Bubbles, Rotating Hazards, Arrows & Boss Fight
     updatePickups(dt);
     updateProjectiles(dt);
     updateEnemies(dt);
     updateLavaBubbles(dt, true);
     updateRotatingHazards(dt, true);
+    for (const ah of arrowHazards) {
+      ah.update(dt, player, camX, camY, viewW, VIEW_H, window.SoundFX);
+      if (ah.hitsPlayer(player)) {
+        hurtPlayer(false);
+      }
+    }
+    if (bossFight) {
+      bossFight.update(dt, player, hurtPlayer);
+    }
     updateBumpedTiles(dt);
     for (const mp of mathPuzzles) {
       mp.update(dt);
@@ -2022,6 +2138,11 @@
         } else {
           pr.vy = 0;
         }
+      }
+
+      // Hit boss (Waterpolo Ball & Comic Ant Hero hurt King Chestnut anytime!)
+      if (bossFight && bossFight.checkProjectile(pr)) {
+        continue;
       }
 
       // Hit enemies!
@@ -2266,6 +2387,12 @@
       return;
     }
 
+    if (mode === 'cutscene' && window.CutscenePlayer) {
+      window.CutscenePlayer.draw(ctx, viewW, VIEW_H, globalTime);
+      ctx.restore();
+      return;
+    }
+
     // World background
     window.Sprites.drawBackground(ctx, camX, viewW, VIEW_H, globalTime, camY, level.floors || 1, level.floorThemes || null);
 
@@ -2302,6 +2429,14 @@
           kr.y + 40 >= visTop && kr.y - 220 <= visBottom
         ) {
           window.Sprites.drawKraken(ctx, kr, globalTime);
+        }
+      }
+    }
+    if (warpDoors && warpDoors.length > 0) {
+      const nearDoor = window.WarpDoor ? window.WarpDoor.findDoorAtPlayer(warpDoors, player) : null;
+      for (const wd of warpDoors) {
+        if (!wd.isVisible || wd.isVisible(camX, camY, viewW, VIEW_H)) {
+          wd.draw(ctx, globalTime, nearDoor === wd);
         }
       }
     }
@@ -2351,6 +2486,11 @@
             };
           } else if (ch === 'L' || ch === 'R') {
             meta = { tuckBottom: tileAt(c, r + 1) === 'O' };
+          } else if (ch === 'r' || ch === 'e') {
+            meta = {
+              leftEdge: tileAt(c - 1, r) !== ch,
+              rightEdge: tileAt(c + 1, r) !== ch
+            };
           }
           window.Sprites.drawTile(ctx, ch, c * TILE, r * TILE, globalTime, bump, meta);
         }
@@ -2408,19 +2548,21 @@
     }
 
     // Draw Flagpole & Castle
-    const poleX = level.flagpoleCol * TILE;
-    const poleGroundY = level.groundRow * TILE;
-    if (
-      poleX + 260 >= camX && poleX - 32 <= camX + viewW &&
-      poleGroundY >= camY - 24 && poleGroundY - 180 <= camY + VIEW_H
-    ) {
-      window.Sprites.drawFlagpoleAndCastle(
-        ctx,
-        poleX,
-        poleGroundY,
-        flagDropY,
-        level.castleStyle || 'normal'
-      );
+    if (typeof level.flagpoleCol === 'number' && level.flagpoleCol >= 0) {
+      const poleX = level.flagpoleCol * TILE;
+      const poleGroundY = level.groundRow * TILE;
+      if (
+        poleX + 260 >= camX && poleX - 32 <= camX + viewW &&
+        poleGroundY >= camY - 24 && poleGroundY - 180 <= camY + VIEW_H
+      ) {
+        window.Sprites.drawFlagpoleAndCastle(
+          ctx,
+          poleX,
+          poleGroundY,
+          flagDropY,
+          level.castleStyle || 'normal'
+        );
+      }
     }
 
     // Draw floating coins
@@ -2547,8 +2689,29 @@
       }
     }
 
-    // Draw Player (and foreground pipe tiles on top if sliding through a warp pipe!)
-    window.Sprites.drawPlayer(ctx, player, currentRecord().charCfg, globalTime);
+    // Draw Flying Duckable Arrows
+    for (const ah of arrowHazards) {
+      ah.draw(ctx, globalTime, camX, viewW);
+    }
+
+    // Draw Boss Fight (King Chestnut, Portcullis Gates & Béla the Teddy Bear!)
+    if (bossFight) {
+      bossFight.draw(ctx, globalTime);
+    }
+
+    // Draw Player (and fade gently during Warp Door transitions, or foreground pipe tiles if sliding through a warp pipe!)
+    if (player.doorState) {
+      const ds = player.doorState;
+      const a = ds.phase === 'enter'
+        ? Math.max(0.1, 1 - ds.timer / 0.34)
+        : Math.min(1, ds.timer / 0.30);
+      ctx.save();
+      ctx.globalAlpha = a;
+      window.Sprites.drawPlayer(ctx, player, currentRecord().charCfg, globalTime);
+      ctx.restore();
+    } else {
+      window.Sprites.drawPlayer(ctx, player, currentRecord().charCfg, globalTime);
+    }
     if (isPiping) {
       for (let r = startRow; r <= endRow; r++) {
         for (let c = startCol; c <= endCol; c++) {
@@ -2618,6 +2781,9 @@
 
     // Draw SNES HUD
     renderHUD();
+    if (bossFight && bossFight.drawHud) {
+      bossFight.drawHud(ctx, viewW);
+    }
 
     ctx.restore();
   }
@@ -2969,6 +3135,8 @@
       if (stateTimer <= 0) {
         switchToNextTurn();
       }
+    } else if (mode === 'cutscene' && window.CutscenePlayer) {
+      window.CutscenePlayer.update(dt, inp);
     } else if (mode === 'summary') {
       stateTimer += dt;
       if (stateTimer > 0.7 && (inp.confirmPressed || inp.jumpPressed)) {

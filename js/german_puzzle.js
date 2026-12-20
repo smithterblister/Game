@@ -351,7 +351,9 @@
         }
 
         const bx = Math.round(centerX - boardW / 2 + shakeX);
-        const by = Math.round(cfg.blockRow * TILE - boardH - 7);
+        const by = cfg.useSignRow
+          ? Math.round(cfg.signRow * TILE)
+          : Math.round(cfg.blockRow * TILE - boardH - 7);
 
         let outerBorder = '#451a03';
         let frameColor = '#92400e';

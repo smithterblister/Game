@@ -582,8 +582,66 @@ window.Sprites16Bit = (function () {
     }
   }
 
+  function drawCastleDeckLayer(ctx, camX, viewW, viewH, time) {
+    const g = ctx.createLinearGradient(0, 0, 0, viewH);
+    g.addColorStop(0, '#3898e8');
+    g.addColorStop(0.7, '#9dd4f8');
+    g.addColorStop(1, '#dcefff');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, viewW, viewH);
+    const cloudOffset = ((camX * 0.16) % 240 + 240) % 240;
+    for (let x = -cloudOffset; x < viewW + 60; x += 240) {
+      drawCloud(ctx, x + 20, 44, 1.3);
+      drawCloud(ctx, x + 140, 82, 0.9);
+    }
+    // Parallax battlement parapet along the bottom
+    const wallY = viewH - 68;
+    px(ctx, 0, wallY + 20, viewW, 48, '#9a4320');
+    const step = 32;
+    const off = ((camX * 0.35) % step + step) % step;
+    for (let x = -off; x < viewW + step; x += step) {
+      px(ctx, x, wallY, 18, 22, '#b44d22');
+      px(ctx, x, wallY, 18, 5, '#64748b');
+      px(ctx, x + 18, wallY + 14, 14, 5, '#64748b');
+    }
+    px(ctx, 0, viewH - 22, viewW, 22, '#475569');
+  }
+
+  function drawCastleInsideLayer(ctx, camX, viewW, viewH) {
+    px(ctx, 0, 0, viewW, viewH, '#7c3219');
+    const ox = ((camX * 0.22) % 32 + 32) % 32;
+    for (let row = 0; row < Math.ceil(viewH / 16); row++) {
+      const y = row * 16;
+      const shift = (row % 2) * 16;
+      for (let x = -ox - shift; x < viewW + 32; x += 32) {
+        px(ctx, x + 1, y + 1, 30, 14, '#a64b25');
+        px(ctx, x + 1, y + 1, 30, 2, '#c86438');
+        px(ctx, x + 1, y + 13, 30, 2, '#5c2412');
+      }
+    }
+    px(ctx, 0, 0, viewW, 18, '#475569');
+    px(ctx, 0, viewH - 18, viewW, 18, '#475569');
+  }
+
+  function drawCastleDungeonLayer(ctx, camX, viewW, viewH) {
+    px(ctx, 0, 0, viewW, viewH, '#161b26');
+    const ox = ((camX * 0.2) % 32 + 32) % 32;
+    for (let row = 0; row < Math.ceil(viewH / 16); row++) {
+      const y = row * 16;
+      const shift = (row % 2) * 16;
+      for (let x = -ox - shift; x < viewW + 32; x += 32) {
+        px(ctx, x + 1, y + 1, 30, 14, '#242c3c');
+        px(ctx, x + 1, y + 1, 30, 2, '#334155');
+        px(ctx, x + 1, y + 13, 30, 2, '#0f131a');
+      }
+    }
+  }
+
   function drawThemeBg(ctx, theme, camX, viewW, viewH, time) {
-    if (theme === 'cloud') drawCloudFloorLayer(ctx, camX, viewW, viewH, time);
+    if (theme === 'castle_deck') drawCastleDeckLayer(ctx, camX, viewW, viewH, time);
+    else if (theme === 'castle_inside') drawCastleInsideLayer(ctx, camX, viewW, viewH);
+    else if (theme === 'castle_dungeon') drawCastleDungeonLayer(ctx, camX, viewW, viewH);
+    else if (theme === 'cloud') drawCloudFloorLayer(ctx, camX, viewW, viewH, time);
     else if (theme === 'sea') drawSeaLayer(ctx, camX, viewW, viewH, time);
     else if (theme === 'canopy') drawSkyCanopyLayer(ctx, camX, viewW, viewH, time);
     else if (theme === 'burrow') drawAntBurrowLayer(ctx, camX, viewW, viewH, time);
@@ -725,7 +783,38 @@ window.Sprites16Bit = (function () {
     const ty = y + bumpY;
     const v = Math.abs(Math.floor(x / 16)) % 2;
 
-    if (type === 'G') {
+    if (type === 'b' || type === 'r' || type === 'z') {
+      px(ctx, x, ty, 16, 16, '#8f3a18');
+      px(ctx, x + 1, ty + 1, 14, 6, '#c85a2b');
+      px(ctx, x + 1, ty + 9, 6, 6, '#c85a2b');
+      px(ctx, x + 9, ty + 9, 6, 6, '#b84c20');
+      if (type === 'r' || type === 'z') {
+        px(ctx, x, ty, 16, 4, '#64748b');
+        px(ctx, x, ty, 16, 2, '#94a3b8');
+      }
+      if (type === 'z') {
+        px(ctx, x, ty + 13, 16, 3, '#475569');
+      }
+    } else if (type === 'd' || type === 'e' || type === 'f') {
+      px(ctx, x, ty, 16, 16, '#1f2937');
+      px(ctx, x + 1, ty + 1, 14, 6, '#374151');
+      px(ctx, x + 1, ty + 9, 6, 6, '#374151');
+      px(ctx, x + 9, ty + 9, 6, 6, '#2d3748');
+      if (type === 'e' || type === 'f') {
+        px(ctx, x, ty, 16, 4, '#4b5563');
+        px(ctx, x, ty, 16, 2, '#9ca3af');
+      }
+      if (type === 'f') {
+        px(ctx, x, ty + 13, 16, 3, '#111827');
+      }
+    } else if (type === 'j' || type === 'm' || type === 'u') {
+      px(ctx, x, ty, 16, 16, '#475569');
+      px(ctx, x + 1, ty + 1, 6, 6, '#64748b');
+      px(ctx, x + 9, ty + 1, 6, 6, '#58677c');
+      px(ctx, x + 1, ty + 9, 9, 6, '#58677c');
+      px(ctx, x + 11, ty + 9, 4, 6, '#64748b');
+      px(ctx, x, ty, 16, 1, '#94a3b8');
+    } else if (type === 'G') {
       drawCached16(ctx, `G_${v}`, x, ty, (c, tx, u) => {
         // Warm terracotta earth base
         px(c, tx, u, 16, 16, '#ad622d');
@@ -1868,7 +1957,46 @@ window.Sprites16Bit = (function () {
     ctx.translate(Math.round(prop.x), Math.round(prop.y));
     if (prop.flipX) ctx.scale(-1, 1);
 
-    if (prop.kind === 'wispyCloud') {
+    if (prop.kind === 'torch') {
+      const f = Math.floor((time * 8 + (prop.phase || 0)) % 3);
+      px(ctx, -3, -18, 6, 18, '#5c3012');
+      px(ctx, -5, -24, 10, 8, '#374151');
+      px(ctx, -4, -33 - f * 2, 8, 10 + f * 2, '#ea580c');
+      px(ctx, -2, -30 - f, 4, 7 + f, '#fde047');
+    } else if (prop.kind === 'castleColumn') {
+      px(ctx, -12, -h, 24, h, '#334155');
+      px(ctx, -10, -h, 20, h, '#475569');
+      px(ctx, -14, -h, 28, 12, '#64748b');
+      px(ctx, -14, -10, 28, 10, '#64748b');
+    } else if (prop.kind && prop.kind.startsWith('window')) {
+      px(ctx, -13, -h, 26, h, '#b45309');
+      px(ctx, -9, -h + 5, 18, h - 10, '#60a5fa');
+      px(ctx, -7, -h + 8, 6, 5, '#e0f2fe');
+      px(ctx, -15, -6, 30, 6, '#64748b');
+    } else if (prop.kind && prop.kind.startsWith('armor')) {
+      px(ctx, -9, -4, 18, 4, '#64748b');
+      px(ctx, -6, -30, 12, 26, '#94a3b8');
+      px(ctx, -5, -40, 10, 10, '#cbd5e1');
+      px(ctx, -3, -36, 6, 2, '#0f172a');
+      px(ctx, -4, -26, 8, 3, '#facc15');
+    } else if (prop.kind && (prop.kind.startsWith('castleDoor') || prop.kind.startsWith('dungeonDoor'))) {
+      const isDung = prop.kind.startsWith('dungeonDoor');
+      px(ctx, -14, -h, 28, h, isDung ? '#374151' : '#b45309');
+      px(ctx, -10, -h + 5, 20, h - 5, isDung ? '#111827' : '#78350f');
+      if (isDung) {
+        for (let bx = -8; bx <= 6; bx += 5) px(ctx, bx, -h + 5, 2, h - 5, '#6b7280');
+      } else {
+        px(ctx, 4, -h / 2, 3, 3, '#94a3b8');
+      }
+    } else if (prop.kind && prop.kind.startsWith('weapon')) {
+      px(ctx, -16, -h, 4, h, '#78350f');
+      px(ctx, 12, -h, 4, h, '#78350f');
+      px(ctx, -16, -h * 0.72, 32, 4, '#92400e');
+      px(ctx, -16, -h * 0.30, 32, 4, '#92400e');
+      px(ctx, -10, -h * 0.92, 2, h * 0.68, '#cbd5e1');
+      px(ctx, -1, -h * 0.96, 2, h * 0.72, '#cbd5e1');
+      px(ctx, 8, -h * 0.88, 2, h * 0.64, '#cbd5e1');
+    } else if (prop.kind === 'wispyCloud') {
       drawCloud(ctx, -20, -h * 0.55, h / 28);
     } else if (prop.kind === 'pirateShip') {
       // Retro 16-bit & Original modes keep the blocky plank ship + a classic skull mast!

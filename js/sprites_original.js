@@ -134,7 +134,33 @@ window.SpritesOriginal = (function () {
   }
 
   function drawThemeBg(ctx, theme, camX, viewW, viewH, time) {
-    if (theme === 'cloud') drawCloudFloorLayer(ctx, camX, viewW, viewH, time);
+    if (theme === 'castle_deck') {
+      const g = ctx.createLinearGradient(0, 0, 0, viewH);
+      g.addColorStop(0, '#3898e8'); g.addColorStop(1, '#dcefff');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, viewW, viewH);
+      px(ctx, 0, viewH - 52, viewW, 52, '#9a4320');
+      const off = ((camX * 0.3) % 32 + 32) % 32;
+      for (let x = -off; x < viewW + 32; x += 32) {
+        px(ctx, x, viewH - 68, 18, 18, '#b44d22');
+        px(ctx, x, viewH - 68, 18, 4, '#64748b');
+      }
+    } else if (theme === 'castle_inside') {
+      px(ctx, 0, 0, viewW, viewH, '#7c3219');
+      const ox = ((camX * 0.2) % 32 + 32) % 32;
+      for (let row = 0; row < Math.ceil(viewH / 16); row++) {
+        for (let x = -ox - (row % 2) * 16; x < viewW + 32; x += 32) {
+          px(ctx, x + 1, row * 16 + 1, 30, 14, '#a64b25');
+        }
+      }
+    } else if (theme === 'castle_dungeon') {
+      px(ctx, 0, 0, viewW, viewH, '#161b26');
+      const ox = ((camX * 0.2) % 32 + 32) % 32;
+      for (let row = 0; row < Math.ceil(viewH / 16); row++) {
+        for (let x = -ox - (row % 2) * 16; x < viewW + 32; x += 32) {
+          px(ctx, x + 1, row * 16 + 1, 30, 14, '#242c3c');
+        }
+      }
+    } else if (theme === 'cloud') drawCloudFloorLayer(ctx, camX, viewW, viewH, time);
     else if (theme === 'sea') drawSeaLayer(ctx, camX, viewW, viewH, time);
     else if (theme === 'canopy') drawSkyCanopyLayer(ctx, camX, viewW, viewH, time);
     else if (theme === 'burrow') drawAntBurrowLayer(ctx, camX, viewW, viewH, time);
@@ -210,7 +236,23 @@ window.SpritesOriginal = (function () {
 
   function drawTile(ctx, type, x, y, time, bumpY = 0, meta = null) {
     const ty = y + bumpY;
-    if (type === 'G') {
+    if (type === 'b' || type === 'r' || type === 'z') {
+      px(ctx, x, ty, 16, 16, '#8f3a18');
+      px(ctx, x + 1, ty + 1, 14, 6, '#c85a2b');
+      px(ctx, x + 1, ty + 9, 6, 6, '#c85a2b');
+      px(ctx, x + 9, ty + 9, 6, 6, '#b84c20');
+      if (type === 'r' || type === 'z') px(ctx, x, ty, 16, 4, '#64748b');
+    } else if (type === 'd' || type === 'e' || type === 'f') {
+      px(ctx, x, ty, 16, 16, '#1f2937');
+      px(ctx, x + 1, ty + 1, 14, 6, '#374151');
+      px(ctx, x + 1, ty + 9, 6, 6, '#374151');
+      px(ctx, x + 9, ty + 9, 6, 6, '#2d3748');
+      if (type === 'e' || type === 'f') px(ctx, x, ty, 16, 4, '#6b7280');
+    } else if (type === 'j' || type === 'm' || type === 'u') {
+      px(ctx, x, ty, 16, 16, '#475569');
+      px(ctx, x + 1, ty + 1, 6, 6, '#64748b');
+      px(ctx, x + 9, ty + 9, 6, 6, '#64748b');
+    } else if (type === 'G') {
       px(ctx, x, ty, 16, 16, '#b86f38');
       px(ctx, x + 1, ty + 6, 6, 5, '#9c5a28');
       px(ctx, x + 9, ty + 10, 6, 5, '#9c5a28');

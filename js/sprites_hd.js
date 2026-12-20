@@ -31,6 +31,9 @@ window.SpritesHD = (function () {
     bgBurrow: loadImg('assets/hd/bg_burrow.jpg'),
     bgCloud: loadImg('assets/hd/bg_cloud.jpg'),
     bgSea: loadImg('assets/hd/bg_sea.jpg'),
+    bgCastleDeck: loadImg('assets/hd/bg_castle_deck.jpg'),
+    bgCastleInside: loadImg('assets/hd/bg_castle_inside.jpg'),
+    bgCastleDungeon: loadImg('assets/hd/bg_castle_dungeon.jpg'),
     tiles: {
       G: loadImg('assets/hd/tile_grass.png'),
       D: loadImg('assets/hd/tile_dirt.png'),
@@ -55,8 +58,19 @@ window.SpritesHD = (function () {
       o: loadImg('assets/hd/tile_cloud_fill.png'),
       N: loadImg('assets/hd/tile_sand_top.png'),
       n: loadImg('assets/hd/tile_sand_fill.png'),
-      X: loadImg('assets/hd/tile_plat.png')
+      X: loadImg('assets/hd/tile_plat.png'),
+      b: loadImg('assets/hd/tile_castle_brick.png'),
+      r: loadImg('assets/hd/tile_castle_top.png'),
+      z: loadImg('assets/hd/tile_castle_beam.png'),
+      d: loadImg('assets/hd/tile_dungeon_brick.png'),
+      e: loadImg('assets/hd/tile_dungeon_top.png'),
+      f: loadImg('assets/hd/tile_dungeon_beam.png'),
+      j: loadImg('assets/hd/tile_castle_cobble.png'),
+      m: loadImg('assets/hd/tile_castle_merlon.png'),
+      u: loadImg('assets/hd/tile_castle_pedestal.png')
     },
+    castleCorner: loadImg('assets/hd/tile_castle_corner.png'),
+    dungeonCorner: loadImg('assets/hd/tile_dungeon_corner.png'),
     cloudLeft: loadImg('assets/hd/tile_cloud_left.png'),
     cloudMid: loadImg('assets/hd/tile_cloud_mid.png'),
     cloudRight: loadImg('assets/hd/tile_cloud_right.png'),
@@ -77,7 +91,52 @@ window.SpritesHD = (function () {
       treeBirch: loadImg('assets/hd/decor_tree_birch.png'),
       treeWide: loadImg('assets/hd/decor_tree_wide.png'),
       treeApple: loadImg('assets/hd/decor_tree_apple.png'),
-      treeTwin: loadImg('assets/hd/decor_tree_twin.png')
+      treeTwin: loadImg('assets/hd/decor_tree_twin.png'),
+      armor1: loadImg('assets/hd/decor_armor_1.png'),
+      armor2: loadImg('assets/hd/decor_armor_2.png'),
+      armor3: loadImg('assets/hd/decor_armor_3.png'),
+      window1: loadImg('assets/hd/decor_window_1.png'),
+      window2: loadImg('assets/hd/decor_window_2.png'),
+      window3: loadImg('assets/hd/decor_window_3.png'),
+      castleDoor1: loadImg('assets/hd/decor_castle_door_1.png'),
+      castleDoor2: loadImg('assets/hd/decor_castle_door_2.png'),
+      castleDoor3: loadImg('assets/hd/decor_castle_door_3.png'),
+      dungeonDoor1: loadImg('assets/hd/decor_dungeon_door_1.png'),
+      dungeonDoor2: loadImg('assets/hd/decor_dungeon_door_2.png'),
+      castleColumn: loadImg('assets/hd/decor_castle_column.png'),
+      weapon1: loadImg('assets/hd/decor_weapon_1.png'),
+      weapon2: loadImg('assets/hd/decor_weapon_2.png'),
+      weapon3: loadImg('assets/hd/decor_weapon_3.png'),
+      weapon4: loadImg('assets/hd/decor_weapon_4.png'),
+      weapon5: loadImg('assets/hd/decor_weapon_5.png'),
+      weapon6: loadImg('assets/hd/decor_weapon_6.png')
+    },
+    doors: {
+      castle: loadImg('assets/hd/door_castle_open.png'),
+      tower: loadImg('assets/hd/door_castle_tower.png'),
+      dungeon: loadImg('assets/hd/door_dungeon_portcullis.png')
+    },
+    torches: [
+      loadImg('assets/hd/decor_torch_1.png'),
+      loadImg('assets/hd/decor_torch_2.png'),
+      loadImg('assets/hd/decor_torch_3.png'),
+      loadImg('assets/hd/decor_torch_4.png'),
+      loadImg('assets/hd/decor_torch_5.png'),
+      loadImg('assets/hd/decor_torch_6.png')
+    ],
+    hazardArrow: loadImg('assets/hd/hazard_arrow.png'),
+    belaTeddy: loadImg('assets/hd/bela_teddy.png'),
+    boss: {
+      idle: loadImg('assets/hd/boss_idle.png'),
+      walk1: loadImg('assets/hd/boss_walk1.png'),
+      walk2: loadImg('assets/hd/boss_walk2.png'),
+      windup: loadImg('assets/hd/boss_windup.png'),
+      slam: loadImg('assets/hd/boss_slam.png'),
+      jump: loadImg('assets/hd/boss_jump.png'),
+      hurt: loadImg('assets/hd/boss_hurt.png'),
+      dizzy: loadImg('assets/hd/boss_dizzy.png'),
+      roar: loadImg('assets/hd/boss_roar.png'),
+      charge: loadImg('assets/hd/boss_charge.png')
     },
     kraken: [
       loadImg('assets/hd/kraken_1.png'),
@@ -176,6 +235,12 @@ window.SpritesHD = (function () {
     if (name === 'hazard_hub') return assets.hazardHub;
     if (name === 'hazard_fireball') return assets.hazardFireball;
     if (name === 'hazard_sawblade') return assets.hazardSawblade;
+    if (name === 'door_castle') return assets.doors.castle;
+    if (name === 'door_tower') return assets.doors.tower;
+    if (name === 'door_dungeon') return assets.doors.dungeon;
+    if (name === 'hazard_arrow') return assets.hazardArrow;
+    if (name === 'bela_teddy') return assets.belaTeddy;
+    if (name && name.startsWith('boss_')) return assets.boss[name.slice(5)] || null;
     return null;
   }
 
@@ -313,7 +378,13 @@ window.SpritesHD = (function () {
   }
 
   function drawThemeBg(ctx, theme, camX, viewW, viewH) {
-    if (theme === 'cloud') {
+    if (theme === 'castle_deck') {
+      drawMirroredBg(ctx, assets.bgCastleDeck, 0.24, camX, viewW, viewH, '#4aa6e8', '#7c2d12');
+    } else if (theme === 'castle_inside') {
+      drawMirroredBg(ctx, assets.bgCastleInside, 0.20, camX, viewW, viewH, '#5c2412', '#3a160c');
+    } else if (theme === 'castle_dungeon') {
+      drawMirroredBg(ctx, assets.bgCastleDungeon, 0.20, camX, viewW, viewH, '#1e2430', '#0f131a');
+    } else if (theme === 'cloud') {
       drawMirroredBg(ctx, assets.bgCloud, 0.24, camX, viewW, viewH, '#4aa6e8', '#e8f6ff');
     } else if (theme === 'sea') {
       drawMirroredBg(ctx, assets.bgSea, 0.30, camX, viewW, viewH, '#3a9be0', '#0f5f8a');
@@ -460,6 +531,31 @@ window.SpritesHD = (function () {
       const sandImg = useShells ? assets.sandShells : assets.tiles.N;
       if (ready(sandImg)) {
         ctx.drawImage(sandImg, x - 0.3, ty, 16.6, 16.4);
+        return;
+      }
+    } else if (type === 'r' || type === 'e') {
+      const cornerImg = type === 'r' ? assets.castleCorner : assets.dungeonCorner;
+      if (meta && meta.leftEdge && !meta.rightEdge && ready(cornerImg)) {
+        ctx.drawImage(cornerImg, x - 0.3, ty - 0.3, 16.6, 16.6);
+        return;
+      }
+      if (meta && meta.rightEdge && !meta.leftEdge && ready(cornerImg)) {
+        ctx.save();
+        ctx.translate(x + 16.3, ty - 0.3);
+        ctx.scale(-1, 1);
+        ctx.drawImage(cornerImg, 0, 0, 16.6, 16.6);
+        ctx.restore();
+        return;
+      }
+      const img = assets.tiles[type];
+      if (ready(img)) {
+        ctx.drawImage(img, x - 0.3, ty - 0.3, 16.6, 16.6);
+        return;
+      }
+    } else if (type === 'b' || type === 'z' || type === 'd' || type === 'f' || type === 'j' || type === 'm' || type === 'u') {
+      const img = assets.tiles[type];
+      if (ready(img)) {
+        ctx.drawImage(img, x - 0.3, ty - 0.3, 16.6, 16.6);
         return;
       }
     } else if (type === 'o' || type === 'n') {
@@ -1000,6 +1096,32 @@ window.SpritesHD = (function () {
   // --- Decorative Props (Palms, Pirate Ship Masts, Wispy Clouds) & Kraken Tentacles ---
 
   function drawDecorProp(ctx, prop, time) {
+    if (prop && prop.kind === 'torch') {
+      const phase = prop.phase || 0;
+      const idx = Math.floor(((time || 0) * 9 + phase) % 6 + 6) % 6;
+      const tImg = assets.torches[idx];
+      if (!ready(tImg)) {
+        if (window.Sprites16Bit && window.Sprites16Bit.drawDecorProp) {
+          window.Sprites16Bit.drawDecorProp(ctx, prop, time);
+        }
+        return;
+      }
+      const drawH = prop.height || 38;
+      const drawW = drawH * (tImg.naturalWidth / tImg.naturalHeight);
+      const glowPulse = 0.24 + 0.08 * Math.sin((time || 0) * 14 + phase);
+      ctx.save();
+      const grad = ctx.createRadialGradient(prop.x, prop.y - drawH * 0.72, 2, prop.x, prop.y - drawH * 0.72, drawH * 0.9);
+      grad.addColorStop(0, `rgba(255, 190, 60, ${glowPulse.toFixed(2)})`);
+      grad.addColorStop(1, 'rgba(255, 120, 20, 0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(prop.x, prop.y - drawH * 0.72, drawH * 0.9, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.drawImage(tImg, prop.x - drawW / 2, prop.y - drawH, drawW, drawH);
+      ctx.restore();
+      return;
+    }
+
     const img = prop && assets.decor[prop.kind];
     if (!ready(img)) {
       if (window.Sprites16Bit && window.Sprites16Bit.drawDecorProp) {
@@ -1009,7 +1131,7 @@ window.SpritesHD = (function () {
     }
     const drawH = prop.height || 64;
     const drawW = drawH * (img.naturalWidth / img.naturalHeight);
-    const shouldSway = prop.kind !== 'wispyCloud' && prop.kind !== 'pirateShip';
+    const shouldSway = prop.kind.startsWith('palm') || prop.kind.startsWith('tree');
     const sway = shouldSway ? Math.sin(time * 1.4 + (prop.x || 0) * 0.03) * 0.02 : 0;
 
     ctx.save();
