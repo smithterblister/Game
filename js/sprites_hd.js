@@ -101,6 +101,7 @@ window.SpritesHD = (function () {
     checkpointRed: loadImg('assets/hd/checkpoint_red.png'),
     checkpointGreen: loadImg('assets/hd/checkpoint_green.png'),
     signWood: loadImg('assets/hd/sign_wood.png'),
+    signSkull: loadImg('assets/hd/sign_skull.png'),
     mathBlue: loadImg('assets/hd/math_blue.png'),
     mathGold: loadImg('assets/hd/math_gold.png'),
     mathRed: loadImg('assets/hd/math_red.png'),
@@ -167,6 +168,7 @@ window.SpritesHD = (function () {
 
   function getAsset(name) {
     if (name === 'sign_wood') return assets.signWood;
+    if (name === 'sign_skull') return assets.signSkull;
     if (name === 'math_blue') return assets.mathBlue;
     if (name === 'math_gold') return assets.mathGold;
     if (name === 'math_red') return assets.mathRed;
@@ -590,6 +592,15 @@ window.SpritesHD = (function () {
   function drawPipeSign(ctx, sign, time) {
     const cx = Math.round(sign.col * 16 + 8);
     const groundY = Math.round((sign.row + 1) * 16);
+
+    if (sign.icon === 'skullDown' && ready(assets.signSkull)) {
+      const sw = 34;
+      const sh = Math.round(sw * (assets.signSkull.naturalHeight / assets.signSkull.naturalWidth));
+      const bx = Math.round(cx - sw / 2);
+      const by = groundY - sh + 6;
+      ctx.drawImage(assets.signSkull, bx, by, sw, sh);
+      return;
+    }
 
     if (ready(assets.signWood)) {
       const sw = sign.icon === 'twoWay' ? 28 : 30;

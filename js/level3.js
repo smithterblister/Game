@@ -327,7 +327,7 @@
     const pipeSigns = [
       // Floor 2
       { col: 61,  row: 14, text: 'PZ1' },
-      { col: 114, row: 14, text: '' }, // Blank placeholder for future skull warning sign!
+      { col: 114, row: 14, icon: 'skullDown' }, // Pirate skull warning sign (danger / ship drop below!)
       // Floor 1
       { col: 16,  row: 31, icon: 'twoWay' },
       { col: 66,  row: 31, icon: 'twoWay' },

@@ -1794,6 +1794,46 @@ window.Sprites16Bit = (function () {
       return;
     }
 
+    if (sign.icon === 'skullDown') {
+      const boardW = 24;
+      const boardH = 22;
+      const bx = Math.round(cx - boardW / 2);
+      const by = groundY - 30;
+      const postH = groundY + 4 - (by + boardH);
+
+      // Post tucked behind ground tiles
+      px(ctx, cx - 2, by + boardH, 4, postH, '#5c3012');
+      px(ctx, cx - 1, by + boardH, 2, postH, '#8f4e22');
+
+      // Wooden board
+      px(ctx, bx, by, boardW, boardH, '#3b1d08');
+      px(ctx, bx + 2, by + 2, boardW - 4, boardH - 4, '#8b5125');
+      px(ctx, bx + 2, by + 2, boardW - 4, 2, '#b06c36');
+      px(ctx, bx + 2, by + 8, boardW - 4, 1, '#5c3012');
+      px(ctx, bx + 2, by + 14, boardW - 4, 1, '#5c3012');
+
+      // Red pirate bandana + knot
+      px(ctx, cx - 4, by + 4, 8, 2, '#dc2626');
+      px(ctx, cx - 5, by + 5, 1, 2, '#991b1b');
+      px(ctx, cx - 6, by + 6, 1, 1, '#dc2626');
+
+      // Crisp pixel skull
+      px(ctx, cx - 4, by + 6, 8, 5, '#fef9c3');
+      px(ctx, cx - 3, by + 11, 6, 2, '#f5e6b8');
+      px(ctx, cx - 3, by + 7, 2, 2, '#1f160f'); // Left eye
+      px(ctx, cx + 1, by + 7, 2, 2, '#1f160f'); // Right eye
+      px(ctx, cx - 1, by + 9, 2, 1, '#1f160f'); // Nose
+      px(ctx, cx - 2, by + 12, 1, 1, '#5c3012'); // Teeth gap
+      px(ctx, cx + 1, by + 12, 1, 1, '#5c3012'); // Teeth gap
+
+      // Downward arrow
+      px(ctx, cx - 1, by + 14, 2, 3, '#fef9c3');
+      px(ctx, cx - 3, by + 16, 6, 1, '#fef9c3');
+      px(ctx, cx - 2, by + 17, 4, 1, '#fef9c3');
+      px(ctx, cx - 1, by + 18, 2, 1, '#fef9c3');
+      return;
+    }
+
     const label = String(sign.text || '');
     const tw = Math.max(24, measurePixelText(label, 1) + 10);
     const boardW = tw;

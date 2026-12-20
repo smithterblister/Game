@@ -943,6 +943,30 @@ window.SpritesOriginal = (function () {
       return;
     }
 
+    if (sign.icon === 'skullDown') {
+      const boardW = 24;
+      const boardH = 22;
+      const bx = Math.round(cx - boardW / 2);
+      const by = groundY - 30;
+      px(ctx, cx - 2, by + boardH, 4, groundY + 4 - (by + boardH), '#5c3012');
+      px(ctx, bx, by, boardW, boardH, '#3b1d08');
+      px(ctx, bx + 2, by + 2, boardW - 4, boardH - 4, '#8b5125');
+      // Red bandana
+      px(ctx, cx - 4, by + 4, 8, 2, '#dc2626');
+      // Skull
+      px(ctx, cx - 4, by + 6, 8, 5, '#fef9c3');
+      px(ctx, cx - 3, by + 11, 6, 2, '#fef9c3');
+      px(ctx, cx - 3, by + 7, 2, 2, '#1f160f');
+      px(ctx, cx + 1, by + 7, 2, 2, '#1f160f');
+      px(ctx, cx - 1, by + 9, 2, 1, '#1f160f');
+      // Down arrow
+      px(ctx, cx - 1, by + 14, 2, 3, '#fef9c3');
+      px(ctx, cx - 3, by + 16, 6, 1, '#fef9c3');
+      px(ctx, cx - 2, by + 17, 4, 1, '#fef9c3');
+      px(ctx, cx - 1, by + 18, 2, 1, '#fef9c3');
+      return;
+    }
+
     const label = String(sign.text || '');
     const boardW = 28;
     const boardH = 15;
