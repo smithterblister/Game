@@ -633,6 +633,7 @@
       climbState: null,
       climbCooldown: 0,
       ridingPlatform: null,
+      springLaunch: false,
       fireCooldown: 0,
       power: rec.power,
       invulnTimer: 0,
@@ -1090,6 +1091,7 @@
     player.pipeState = null;
     player.pizzaRocket = null;
     player.ridingPlatform = null;
+    player.springLaunch = false;
     player.crouching = false;
     player.punchTimer = 0;
     player.punchHitDone = false;
@@ -1453,6 +1455,7 @@
           startY: player.y
         };
         player.ridingPlatform = null;
+        player.springLaunch = false;
         window.SoundFX.pipeWarp();
         return;
       }
@@ -1480,8 +1483,12 @@
       player.coyoteTimer = 0.11;
       player.doubleJumpAvailable = true;
       player.airDashAvailable = true;
+      player.springLaunch = false;
     } else if (player.coyoteTimer > 0) {
       player.coyoteTimer = Math.max(0, player.coyoteTimer - dt);
+    }
+    if (player.vy >= 0) {
+      player.springLaunch = false;
     }
 
     // Horizontal movement (unless currently in Bro B's dash burst, Bro A's planted punch, or crouching)
@@ -1552,8 +1559,8 @@
       spawnFartGag('jump');
     }
 
-    // Variable jump height (release Jump early for gentle hop)
-    if (!inp.jump && player.vy < -130 && player.dashTimer <= 0) {
+    // Variable jump height (release Jump early for gentle hop — never clip a spring launch!)
+    if (!inp.jump && !player.springLaunch && player.vy < -130 && player.dashTimer <= 0) {
       player.vy += stats.gravity * 1.15 * dt;
     }
 
@@ -1630,7 +1637,8 @@
     const footCol = Math.floor((player.x + player.w / 2) / TILE);
     const footRow = Math.floor((player.y + player.h - 1) / TILE);
     if (tileAt(footCol, footRow) === '^' && player.vy >= 0) {
-      player.vy = -445;
+      player.vy = -515;
+      player.springLaunch = true;
       player.onGround = false;
       player.doubleJumpAvailable = true;
       player.airDashAvailable = true;
@@ -1718,6 +1726,7 @@
         player.dashTimer = 0;
         player.punchTimer = 0;
         player.ridingPlatform = null;
+        player.springLaunch = false;
         if (pl.mode === 'arc') {
           player.pizzaRocket = {
             mode: 'arc',
@@ -2261,8 +2270,8 @@
     if (level.decorProps && window.Sprites.drawDecorProp) {
       for (const prop of level.decorProps) {
         if (
-          prop.x + 220 >= visLeft && prop.x - 220 <= visRight &&
-          prop.y + 40 >= visTop && prop.y - (prop.height || 180) - 40 <= visBottom
+          prop.x + 260 >= visLeft && prop.x - 260 <= visRight &&
+          prop.y + 40 >= visTop && prop.y - (prop.height || 260) - 40 <= visBottom
         ) {
           window.Sprites.drawDecorProp(ctx, prop, globalTime);
         }
@@ -2322,6 +2331,8 @@
               rightEdge: tileAt(c + 1, r) !== 'N' && tileAt(c + 1, r) !== 'n',
               col: c
             };
+          } else if (ch === 'L' || ch === 'R') {
+            meta = { tuckBottom: tileAt(c, r + 1) === 'O' };
           }
           window.Sprites.drawTile(ctx, ch, c * TILE, r * TILE, globalTime, bump, meta);
         }
@@ -2524,7 +2535,22 @@
         for (let c = startCol; c <= endCol; c++) {
           const ch = level.grid[r][c];
           if (ch === '[' || ch === ']' || ch === 'L' || ch === 'R') {
-            window.Sprites.drawTile(ctx, ch, c * TILE, r * TILE, globalTime, 0);
+            const pMeta = (ch === 'L' || ch === 'R') ? { tuckBottom: tileAt(c, r + 1) === 'O' } : null;
+            window.Sprites.drawTile(ctx, ch, c * TILE, r * TILE, globalTime, 0, pMeta);
+          }
+        }
+      }
+      // Keep cloud tops layered in front of tucked pipe bottoms during warp animation!
+      for (let r = startRow; r <= endRow; r++) {
+        for (let c = startCol; c <= endCol; c++) {
+          const ch = level.grid[r][c];
+          if (ch === 'O' && (tileAt(c, r - 1) === 'L' || tileAt(c, r - 1) === 'R')) {
+            const oMeta = {
+              leftEmpty: tileAt(c - 1, r) !== 'O' && tileAt(c - 1, r) !== 'o',
+              rightEmpty: tileAt(c + 1, r) !== 'O' && tileAt(c + 1, r) !== 'o',
+              belowCloud: tileAt(c, r + 1) === 'o' || tileAt(c, r + 1) === 'O'
+            };
+            window.Sprites.drawTile(ctx, 'O', c * TILE, r * TILE, globalTime, 0, oMeta);
           }
         }
       }

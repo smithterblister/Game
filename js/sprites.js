@@ -713,7 +713,7 @@ window.Sprites16Bit = (function () {
 
   // --- Upgraded 16x16 Tiles (Cached) ---
 
-  function drawTile(ctx, type, x, y, time, bumpY = 0) {
+  function drawTile(ctx, type, x, y, time, bumpY = 0, meta = null) {
     const ty = y + bumpY;
     const v = Math.abs(Math.floor(x / 16)) % 2;
 
@@ -845,6 +845,13 @@ window.Sprites16Bit = (function () {
         px(c, tx + 13, u, 3, 16, '#177829');
         px(c, tx + 2, u, 14, 2, '#0d4718'); // subtle lip cast shadow
       });
+      if (meta && meta.tuckBottom) {
+        px(ctx, x + 1, ty + 16, 15, 5, '#0d4718');
+        px(ctx, x + 2, ty + 16, 14, 5, '#24ad3d');
+        px(ctx, x + 3, ty + 16, 4, 5, '#62eb71');
+        px(ctx, x + 4, ty + 16, 2, 5, '#b8ffba');
+        px(ctx, x + 13, ty + 16, 3, 5, '#177829');
+      }
     } else if (type === 'R') {
       drawCached16(ctx, 'R', x, ty, (c, tx, u) => {
         px(c, tx, u, 15, 16, '#0d4718');
@@ -853,6 +860,12 @@ window.Sprites16Bit = (function () {
         px(c, tx + 11, u, 3, 16, '#105c1e');
         px(c, tx, u, 14, 2, '#0d4718');
       });
+      if (meta && meta.tuckBottom) {
+        px(ctx, x, ty + 16, 15, 5, '#0d4718');
+        px(ctx, x, ty + 16, 14, 5, '#24ad3d');
+        px(ctx, x + 7, ty + 16, 4, 5, '#177829');
+        px(ctx, x + 11, ty + 16, 3, 5, '#105c1e');
+      }
     } else if (type === '[') {
       drawCached16(ctx, '[', x, ty, (c, tx, u) => {
         px(c, tx, u, 16, 16, '#0b3d14');

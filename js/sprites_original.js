@@ -208,7 +208,7 @@ window.SpritesOriginal = (function () {
     px(ctx, x + 18, baseY - 6, 3, 3, '#ff6b8b');
   }
 
-  function drawTile(ctx, type, x, y, time, bumpY = 0) {
+  function drawTile(ctx, type, x, y, time, bumpY = 0, meta = null) {
     const ty = y + bumpY;
     if (type === 'G') {
       px(ctx, x, ty, 16, 16, '#b86f38');
@@ -287,15 +287,17 @@ window.SpritesOriginal = (function () {
       px(ctx, x + 1, ty + 1, 2, 14, '#92a8d9');
       px(ctx, x + 4, ty + 4, 8, 8, '#5a6e99');
     } else if (type === 'L') {
-      px(ctx, x + 1, ty, 15, 16, '#146b24');
-      px(ctx, x + 2, ty, 14, 16, '#28b842');
-      px(ctx, x + 4, ty, 4, 16, '#7bf075');
-      px(ctx, x + 13, ty, 3, 16, '#1c8c30');
+      const h = (meta && meta.tuckBottom) ? 21 : 16;
+      px(ctx, x + 1, ty, 15, h, '#146b24');
+      px(ctx, x + 2, ty, 14, h, '#28b842');
+      px(ctx, x + 4, ty, 4, h, '#7bf075');
+      px(ctx, x + 13, ty, 3, h, '#1c8c30');
     } else if (type === 'R') {
-      px(ctx, x, ty, 15, 16, '#146b24');
-      px(ctx, x, ty, 14, 16, '#28b842');
-      px(ctx, x + 8, ty, 4, 16, '#1c8c30');
-      px(ctx, x + 12, ty, 2, 16, '#11591e');
+      const h = (meta && meta.tuckBottom) ? 21 : 16;
+      px(ctx, x, ty, 15, h, '#146b24');
+      px(ctx, x, ty, 14, h, '#28b842');
+      px(ctx, x + 8, ty, 4, h, '#1c8c30');
+      px(ctx, x + 12, ty, 2, h, '#11591e');
     } else if (type === '[') {
       px(ctx, x, ty, 16, 16, '#11591e');
       px(ctx, x + 1, ty + 1, 15, 13, '#2ec74a');

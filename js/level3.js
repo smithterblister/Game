@@ -32,9 +32,9 @@
         setTile(c, r, 'L');
         setTile(c + 1, r, 'R');
       }
-      // Extend pipe body down through contiguous ground tiles on the same floor
+      // Extend pipe body down through solid ground tiles (skip 'O' clouds so clouds stay fluffy & unbroken in front!)
       const floorEnd = Math.min(ROWS - 1, Math.floor(baseBottomRow / FLOOR_H) * FLOOR_H + FLOOR_H - 1);
-      const groundChars = 'GDTtAaHNnOoX';
+      const groundChars = 'GDTtAaHNnX';
       for (let r = baseBottomRow + 1; r <= floorEnd; r++) {
         if (groundChars.includes(grid[r][c]) && groundChars.includes(grid[r][c + 1])) {
           setTile(c, r, 'L');
@@ -85,12 +85,13 @@
     // =========================================================
     // FLOOR 1 — PIRATE SEA (rows 17..33, ground row 32)
     // =========================================================
-    // 1. Start Shore (sand) + plank dock stairs + Pizza #1 + Two-Way Pipe <-> Floor 0
+    // 1. Start Shore (sand) + raised wooden stairs with walk-through tunnel underneath + Pizza #1 + Two-Way Pipe <-> Floor 0
     fillRect(0, 32, 17, 32, 'N');
     fillRect(0, 33, 17, 33, 'n');
-    for (let step = 0; step < 3; step++) {
-      fillRect(7 + step, 31 - step, 7 + step, 31, 'X');
-    }
+    setTile(6, 29, 'X');
+    setTile(7, 28, 'X');
+    setTile(8, 27, 'X');
+    setTile(9, 26, 'X');
     addPipe(13, 30, 31);
 
     // 2. Impossible Sea Gap #1 (cols 18..41)
@@ -227,7 +228,7 @@
       [192, 10], [194, 10],
 
       // Floor 1 — Pirate Sea
-      [7, 29], [8, 28], [9, 27],
+      [7, 26], [8, 25], [9, 24],
       [50, 29], [51, 29],
       [96, 28], [97, 28],
       [125, 23], [126, 23],
@@ -287,8 +288,8 @@
     // PIZZA LAUNCHERS (Vertical start + PZX-unlocked Ship Arc!)
     // =========================================================
     const pizzaLaunchers = [
-      // Start Shore -> rockets straight up to Floor 2 Cloud Skyway
-      { col: 10, row: 27, targetRow: 13, landCol: 22, mode: 'vertical' },
+      // Start Shore -> rockets straight up to Floor 2 Cloud Skyway (above raised stairs!)
+      { col: 10, row: 24, targetRow: 13, landCol: 22, mode: 'vertical' },
       // Pirate Ship stern -> unlocked by PZX -> rainbow arc to End Shore!
       {
         col: 127,
@@ -311,13 +312,13 @@
     ];
 
     // =========================================================
-    // 360-DEG ROTATING FIREBARS (Floor 0 Deep Cavern)
+    // 360-DEG ROTATING FIREBARS (Floor 0 Deep Cavern — extended & faster like Lvl 2!)
     // =========================================================
     const rotatingHazards = [
-      { col: 23, row: 48, kind: 'firebar', segments: 4, spacing: 8, speed:  1.95, startAngle: 0 },
-      { col: 32, row: 42, kind: 'firebar', segments: 5, spacing: 8, speed: -2.05, startAngle: Math.PI / 2 },
-      { col: 41, row: 48, kind: 'firebar', segments: 4, spacing: 8, speed:  2.10, startAngle: Math.PI },
-      { col: 97, row: 48, kind: 'firebar', segments: 4, spacing: 8, speed: -2.00, startAngle: 0 }
+      { col: 23, row: 48, kind: 'firebar', segments: 6, spacing: 8, speed:  2.20, startAngle: 0 },
+      { col: 32, row: 42, kind: 'firebar', segments: 6, spacing: 8, speed: -2.25, startAngle: Math.PI / 2 },
+      { col: 41, row: 48, kind: 'firebar', segments: 6, spacing: 8, speed:  2.30, startAngle: Math.PI },
+      { col: 97, row: 48, kind: 'firebar', segments: 6, spacing: 8, speed: -2.25, startAngle: 0 }
     ];
 
     // =========================================================
@@ -355,13 +356,12 @@
     const decorProps = [
       // Start Shore palm
       { kind: 'palm1', x: 2.5 * 16,   y: 32 * 16 + 5, height: 150 },
-      // Sand Island palms
-      { kind: 'palm2', x: 45.5 * 16,  y: 32 * 16 + 5, height: 172 },
-      { kind: 'palm3', x: 47.5 * 16,  y: 32 * 16 + 5, height: 112 },
+      // Sand Island palms (nudged slightly right of the small secret pipe!)
+      { kind: 'palm2', x: 46.6 * 16,  y: 32 * 16 + 5, height: 172 },
+      { kind: 'palm3', x: 48.2 * 16,  y: 32 * 16 + 5, height: 112 },
       { kind: 'palm4', x: 67 * 16,    y: 32 * 16 + 5, height: 158 },
-      // Pirate Ship masts
-      { kind: 'mastSail',   x: 96.5 * 16,  y: 30 * 16 + 4, height: 118 },
-      { kind: 'mastPirate', x: 114.5 * 16, y: 30 * 16 + 4, height: 128 },
+      // Giant centered Pirate Skull Mast on deck!
+      { kind: 'mastPirate', x: 105.5 * 16, y: 30 * 16 + 5, height: 232 },
       // End Shore palms
       { kind: 'palm5', x: 158 * 16,   y: 32 * 16 + 5, height: 152 },
       { kind: 'palm1', x: 173 * 16,   y: 32 * 16 + 5, height: 145, flipX: true }

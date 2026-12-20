@@ -374,7 +374,8 @@ window.SpritesHD = (function () {
       if (ready(img)) {
         const hw = img.naturalWidth / 2;
         const sx = type === 'L' ? 0 : hw;
-        ctx.drawImage(img, sx, 0, hw, img.naturalHeight, x, ty - 0.3, 16, 16.6);
+        const extraH = (meta && meta.tuckBottom) ? 5 : 0;
+        ctx.drawImage(img, sx, 0, hw, img.naturalHeight, x, ty - 0.3, 16, 16.6 + extraH);
         return;
       }
     } else if (type === 'G') {
