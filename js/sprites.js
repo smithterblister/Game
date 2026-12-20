@@ -1013,7 +1013,7 @@ window.Sprites16Bit = (function () {
         px(c, tx + (v ? 2 : 6), u + 3, 4, 3, '#a87431');
         px(c, tx + (v ? 9 : 3), u + 10, 4, 3, '#dba95c');
       });
-    } else if (type === 'X') {
+    } else if (type === 'X' || type === 'x') {
       drawCached16(ctx, `X_${v}`, x, ty, (c, tx, u) => {
         px(c, tx, u, 16, 16, '#3d200b');
         px(c, tx + 1, u + 1, 14, 6, '#9e612e');
@@ -1775,6 +1775,59 @@ window.Sprites16Bit = (function () {
 
     if (prop.kind === 'wispyCloud') {
       drawCloud(ctx, -20, -h * 0.55, h / 28);
+    } else if (prop.kind === 'pirateShip') {
+      // Retro 16-bit & Original modes keep the blocky plank ship + a classic skull mast!
+      ctx.restore();
+      const mh = 135;
+      const mx = Math.round(prop.x);
+      const my = Math.round(prop.mastBaseY || (31 * 16 + 2));
+      ctx.save();
+      ctx.translate(mx, my);
+      px(ctx, -3, -mh, 6, mh, '#542d12');
+      px(ctx, -2, -mh, 4, mh, '#995b2a');
+      px(ctx, -18, -mh * 0.74, 36, 4, '#6b3b14');
+      px(ctx, -11, -mh * 0.80, 22, 10, '#854c21');
+      px(ctx, 0, -mh + 2, 18 + sway, 10, '#1f2433');
+      px(ctx, 7 + sway, -mh + 5, 4, 4, '#ffffff');
+    } else if (prop.kind === 'treeOak' || prop.kind === 'treeBirch' || prop.kind === 'treeWide' || prop.kind === 'treeApple' || prop.kind === 'treeTwin') {
+      const isBirch = prop.kind === 'treeBirch';
+      const isWide = prop.kind === 'treeWide';
+      const isApple = prop.kind === 'treeApple';
+      const isTwin = prop.kind === 'treeTwin';
+      const tw = isBirch ? 8 : (isWide ? 14 : 11);
+      const trunkH = h * (isBirch ? 0.56 : 0.44);
+      const barkDark = isBirch ? '#7c6e5c' : '#4a2610';
+      const barkMid = isBirch ? '#e6dec8' : '#7d4722';
+      const barkLight = isBirch ? '#fff9eb' : '#a86737';
+      px(ctx, -tw / 2, -trunkH, tw, trunkH, barkDark);
+      px(ctx, -tw / 2 + 1, -trunkH, Math.max(2, tw - 2), trunkH, barkMid);
+      px(ctx, -tw / 2 + 2, -trunkH, Math.max(1, Math.floor(tw / 3)), trunkH, barkLight);
+      if (isBirch) {
+        px(ctx, -2, -trunkH * 0.72, 4, 2, '#4a3f33');
+        px(ctx, 0, -trunkH * 0.42, 4, 2, '#4a3f33');
+        px(ctx, -3, -trunkH * 0.22, 3, 2, '#4a3f33');
+      }
+      if (isTwin) {
+        px(ctx, tw * 0.4, -trunkH * 0.76, 7, trunkH * 0.76, barkDark);
+        px(ctx, tw * 0.4 + 1, -trunkH * 0.76, 5, trunkH * 0.76, barkMid);
+      }
+      const cw = isWide ? h * 0.96 : (isBirch ? h * 0.48 : h * 0.70);
+      const ch = isWide ? h * 0.56 : h * 0.60;
+      const cy = -trunkH - ch * 0.35;
+      const cx = sway * 0.6;
+      px(ctx, cx - cw / 2, cy - ch * 0.35, cw, ch * 0.75, '#195424');
+      px(ctx, cx - cw * 0.42, cy - ch * 0.52, cw * 0.84, ch * 0.85, '#2b8a3e');
+      px(ctx, cx - cw * 0.32, cy - ch * 0.48, cw * 0.64, ch * 0.45, '#52c445');
+      if (isTwin) {
+        px(ctx, tw * 0.4 + 4 - cw * 0.28 + cx, cy + ch * 0.16, cw * 0.56, ch * 0.42, '#195424');
+        px(ctx, tw * 0.4 + 4 - cw * 0.22 + cx, cy + ch * 0.12, cw * 0.44, ch * 0.34, '#3ea83a');
+      }
+      if (isApple) {
+        px(ctx, cx - cw * 0.26, cy - ch * 0.10, 4, 4, '#dc2626');
+        px(ctx, cx + cw * 0.16, cy - ch * 0.22, 4, 4, '#dc2626');
+        px(ctx, cx + cw * 0.04, cy + ch * 0.08, 4, 4, '#ef4444');
+        px(ctx, cx - cw * 0.12, cy - ch * 0.30, 3, 3, '#fbcfe8');
+      }
     } else if (prop.kind === 'mastPirate' || prop.kind === 'mastSail') {
       const poleW = Math.max(4, Math.round(h * 0.06));
       px(ctx, -poleW / 2, -h, poleW, h, '#542d12');

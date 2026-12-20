@@ -690,7 +690,7 @@
   function isSolidTile(ch) {
     return ch === 'G' || ch === 'D' || ch === 'B' || ch === 'C' || ch === 'c' ||
       ch === 'T' || ch === 't' || ch === 'A' || ch === 'a' ||
-      ch === 'o' || ch === 'N' || ch === 'n' || ch === 'X' ||
+      ch === 'o' || ch === 'N' || ch === 'n' || ch === 'X' || ch === 'x' ||
       ch === '?' || ch === 'P' || ch === 'S' || ch === 'U' || ch === 'M' ||
       ch === 'H' || ch === 'K' || ch === '[' || ch === ']' || ch === 'L' || ch === 'R';
   }
@@ -2282,8 +2282,8 @@
     if (level.decorProps && window.Sprites.drawDecorProp) {
       for (const prop of level.decorProps) {
         if (
-          prop.x + 260 >= visLeft && prop.x - 260 <= visRight &&
-          prop.y + 40 >= visTop && prop.y - (prop.height || 260) - 40 <= visBottom
+          prop.x + 380 >= visLeft && prop.x - 380 <= visRight &&
+          prop.y + 40 >= visTop && prop.y - (prop.height || 290) - 40 <= visBottom
         ) {
           window.Sprites.drawDecorProp(ctx, prop, globalTime);
         }

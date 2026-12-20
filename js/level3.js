@@ -104,30 +104,19 @@
     addPipe(43, 31, 31); // Smaller secret exit pipe from Floor 0 breakable wall!
     addPipe(63, 30, 31); // Two-way pipe <-> Floor 2 Island-Pipe cloud
 
-    // 4. Impossible Sea Gap #2 (cols 69..86)
-    fillRect(69, 32, 86, 32, 'W');
-    fillRect(69, 33, 86, 33, 'w');
+    // 4. Sea across Pirate Ship span & gaps (cols 69..155) — waves lap in front of the ship keel in HD!
+    fillRect(69, 32, 155, 32, 'W');
+    fillRect(69, 33, 155, 33, 'w');
 
-    // 5. Pirate Ship (cols 87..131, solid wooden plank hull 'X' floating on sea!)
-    fillRect(87, 32, 131, 32, 'W');
-    fillRect(87, 33, 131, 33, 'w');
-    // Stepped bowsprit & prow (cols 87..91)
-    setTile(87, 30, 'X');
-    fillRect(88, 30, 89, 31, 'X');
-    fillRect(90, 29, 91, 32, 'X');
-    // Wide flat main deck (cols 92..118)
-    fillRect(92, 30, 118, 32, 'X');
-    // Stepped stern rising to poop deck (cols 119..131)
-    fillRect(119, 29, 119, 32, 'X');
-    fillRect(120, 28, 120, 32, 'X');
-    fillRect(121, 27, 121, 32, 'X');
-    fillRect(122, 26, 122, 32, 'X');
-    fillRect(123, 25, 130, 32, 'X');
-    fillRect(131, 25, 131, 27, 'X'); // Stern overhang railing
-
-    // 6. Impossible Sea Gap #3 (cols 132..155)
-    fillRect(132, 32, 155, 32, 'W');
-    fillRect(132, 33, 155, 33, 'w');
+    // 5. Pirate Ship walkable deck & stair collision ('x' = invisible in HD over painted ship; wooden planks in 16-bit/Original!)
+    //    Centered at col 109, bottomY = 33.6*16, height = 264 (forecastle -> stairs -> main deck -> stairs -> mid-stern -> poop deck)
+    fillRect(99, 29, 102, 31, 'x');  // Left Forecastle deck (skip bowsprit!)
+    fillRect(103, 30, 103, 31, 'x'); // Left descending stairs
+    fillRect(104, 31, 113, 31, 'x'); // Flat Main Deck (PZX puzzle!)
+    fillRect(114, 30, 114, 31, 'x'); // Right ascending stairs
+    fillRect(115, 29, 118, 31, 'x'); // Mid-Stern deck
+    fillRect(119, 28, 119, 31, 'x'); // Poop Deck stairs
+    fillRect(120, 27, 123, 31, 'x'); // Captain's Poop Deck (Pizza #2!)
 
     // 7. End Shore (sand) + Two-Way Pipe <-> Floor 0 Upper Ledge + Final Stairs + Flagpole
     fillRect(156, 32, 209, 32, 'N');
@@ -230,8 +219,8 @@
       // Floor 1 — Pirate Sea
       [7, 26], [8, 25], [9, 24],
       [50, 29], [51, 29],
-      [96, 28], [97, 28],
-      [125, 23], [126, 23],
+      [106, 29], [108, 29],
+      [116, 27], [117, 27],
       [178, 29], [180, 27], [182, 25],
 
       // Floor 0 — Deep Cavern
@@ -254,8 +243,8 @@
       { kind: 'stomper', col: 32,  row: 11 },
 
       // Floor 1 — Pirate Ship
-      { kind: 'shell',   col: 94,  row: 29 },
-      { kind: 'stomper', col: 116, row: 29 },
+      { kind: 'shell',   col: 116, row: 28 },
+      { kind: 'stomper', col: 109, row: 30 },
 
       // Floor 0 — Deep Cavern
       { kind: 'stomper', col: 78,  row: 48 },
@@ -290,15 +279,15 @@
     const pizzaLaunchers = [
       // Start Shore -> rockets straight up to Floor 2 Cloud Skyway (above raised stairs!)
       { col: 10, row: 24, targetRow: 13, landCol: 22, mode: 'vertical' },
-      // Pirate Ship stern -> unlocked by PZX -> rainbow arc to End Shore!
+      // Pirate Ship Captain's Poop Deck -> unlocked by PZX -> rainbow arc to End Shore!
       {
-        col: 127,
-        row: 23,
+        col: 121,
+        row: 25,
         targetRow: 29,
         landCol: 162,
         mode: 'arc',
-        arcHeight: 68,
-        duration: 1.25,
+        arcHeight: 74,
+        duration: 1.35,
         unlockByPuzzle: 'PZX',
         showLockedHint: true
       }
@@ -360,8 +349,8 @@
       { kind: 'palm2', x: 46.6 * 16,  y: 32 * 16 + 5, height: 172 },
       { kind: 'palm3', x: 48.2 * 16,  y: 32 * 16 + 5, height: 112 },
       { kind: 'palm4', x: 67 * 16,    y: 32 * 16 + 5, height: 158 },
-      // Giant centered Pirate Skull Mast on deck!
-      { kind: 'mastPirate', x: 105.5 * 16, y: 30 * 16 + 5, height: 232 },
+      // Giant Illustrated Pirate Ship (HD mode draws full painting; 16-bit/Original draw blocky 'x' hull + skull mast!)
+      { kind: 'pirateShip', x: 109 * 16, y: 33.6 * 16, height: 264, mastBaseY: 31 * 16 + 2 },
       // End Shore palms
       { kind: 'palm5', x: 158 * 16,   y: 32 * 16 + 5, height: 152 },
       { kind: 'palm1', x: 173 * 16,   y: 32 * 16 + 5, height: 145, flipX: true }
@@ -438,11 +427,11 @@
       {
         id: 'PZX',
         label: 'PZX',
-        signCol: 99,
-        signRow: 29,
+        signCol: 100,
+        signRow: 28,
         blockCols: [104, 106, 108, 110],
         resetCol: 112,
-        blockRow: 26,
+        blockRow: 27,
         revealTiles: [],
         rewardExtraLife: false
       }

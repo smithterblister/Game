@@ -389,7 +389,7 @@ window.SpritesOriginal = (function () {
       px(ctx, x, ty, 16, 16, '#c79348');
       px(ctx, x + 3, ty + 4, 4, 3, '#a87431');
       px(ctx, x + 9, ty + 10, 4, 3, '#dba95c');
-    } else if (type === 'X') {
+    } else if (type === 'X' || type === 'x') {
       px(ctx, x, ty, 16, 16, '#3d200b');
       px(ctx, x + 1, ty + 1, 14, 6, '#9e612e');
       px(ctx, x + 1, ty + 9, 14, 6, '#875024');

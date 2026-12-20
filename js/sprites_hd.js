@@ -71,7 +71,13 @@ window.SpritesHD = (function () {
       palm5: loadImg('assets/hd/decor_palm_5.png'),
       mastPirate: loadImg('assets/hd/decor_mast_pirate.png'),
       mastSail: loadImg('assets/hd/decor_mast_sail.png'),
-      wispyCloud: loadImg('assets/hd/decor_wispy_cloud.png')
+      wispyCloud: loadImg('assets/hd/decor_wispy_cloud.png'),
+      pirateShip: loadImg('assets/hd/decor_pirate_ship.png'),
+      treeOak: loadImg('assets/hd/decor_tree_oak.png'),
+      treeBirch: loadImg('assets/hd/decor_tree_birch.png'),
+      treeWide: loadImg('assets/hd/decor_tree_wide.png'),
+      treeApple: loadImg('assets/hd/decor_tree_apple.png'),
+      treeTwin: loadImg('assets/hd/decor_tree_twin.png')
     },
     kraken: [
       loadImg('assets/hd/kraken_1.png'),
@@ -457,6 +463,9 @@ window.SpritesHD = (function () {
         ctx.drawImage(img, x - 0.3, ty - 0.3, 16.6, 16.6);
         return;
       }
+    } else if (type === 'x') {
+      // Invisible walkable collision block over illustrated HD structures (e.g. Pirate Ship decks)
+      return;
     } else if (type === 'X') {
       const img = assets.tiles.X;
       if (ready(img)) {
@@ -982,7 +991,7 @@ window.SpritesHD = (function () {
     }
     const drawH = prop.height || 64;
     const drawW = drawH * (img.naturalWidth / img.naturalHeight);
-    const shouldSway = prop.kind !== 'wispyCloud';
+    const shouldSway = prop.kind !== 'wispyCloud' && prop.kind !== 'pirateShip';
     const sway = shouldSway ? Math.sin(time * 1.4 + (prop.x || 0) * 0.03) * 0.02 : 0;
 
     ctx.save();

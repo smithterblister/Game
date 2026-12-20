@@ -381,6 +381,20 @@ window.LEVEL_1_V2 = (function () {
       }
     ];
 
+    // Illustrated Meadow Trees (roots tucked 11px behind grass/dirt tiles!)
+    const decorProps = [
+      { kind: 'treeOak',   x: 6.5 * 16,   y: 32 * 16 + 11, height: 152 },
+      { kind: 'treeBirch', x: 15.5 * 16,  y: 32 * 16 + 11, height: 168 },
+      { kind: 'treeWide',  x: 25.5 * 16,  y: 32 * 16 + 11, height: 146, flipX: true },
+      { kind: 'treeApple', x: 52.5 * 16,  y: 32 * 16 + 11, height: 156 },
+      { kind: 'treeTwin',  x: 70.0 * 16,  y: 32 * 16 + 11, height: 144 },
+      { kind: 'treeBirch', x: 82.0 * 16,  y: 32 * 16 + 11, height: 162, flipX: true },
+      { kind: 'treeOak',   x: 98.5 * 16,  y: 32 * 16 + 11, height: 158, flipX: true },
+      { kind: 'treeApple', x: 131.5 * 16, y: 32 * 16 + 11, height: 150, flipX: true },
+      { kind: 'treeWide',  x: 145.5 * 16, y: 32 * 16 + 11, height: 142 },
+      { kind: 'treeTwin',  x: 160.5 * 16, y: 32 * 16 + 11, height: 154, flipX: true }
+    ];
+
     return {
       name: 'WORLD 1-1',
       tileSize: 16,
@@ -392,6 +406,7 @@ window.LEVEL_1_V2 = (function () {
       coins,
       enemies,
       roadworksSigns: [],
+      decorProps,
       warpPipes,
       pizzaLaunchers,
       mathPuzzles,

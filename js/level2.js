@@ -378,6 +378,19 @@
       }
     ];
 
+    // Illustrated Meadow Trees (roots tucked 11px behind grass/dirt tiles!)
+    const decorProps = [
+      { kind: 'treeOak',   x: 6.0 * 16,   y: 32 * 16 + 11, height: 154 },
+      { kind: 'treeBirch', x: 23.0 * 16,  y: 32 * 16 + 11, height: 166 },
+      { kind: 'treeApple', x: 35.5 * 16,  y: 32 * 16 + 11, height: 150, flipX: true },
+      { kind: 'treeTwin',  x: 65.5 * 16,  y: 32 * 16 + 11, height: 148 },
+      { kind: 'treeWide',  x: 75.0 * 16,  y: 32 * 16 + 11, height: 144, flipX: true },
+      { kind: 'treeOak',   x: 90.5 * 16,  y: 32 * 16 + 11, height: 158, flipX: true },
+      { kind: 'treeBirch', x: 121.5 * 16, y: 32 * 16 + 11, height: 162, flipX: true },
+      { kind: 'treeApple', x: 139.5 * 16, y: 32 * 16 + 11, height: 152 },
+      { kind: 'treeTwin',  x: 155.5 * 16, y: 32 * 16 + 11, height: 146, flipX: true }
+    ];
+
     return {
       name: 'WORLD 1-2',
       subtitle: 'WORLD 1-2 — 3 FLOORS',
@@ -391,6 +404,7 @@
       coins,
       enemies,
       roadworksSigns: [],
+      decorProps,
       pipeSigns,
       warpPipes,
       pizzaLaunchers: [],
