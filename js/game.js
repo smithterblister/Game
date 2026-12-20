@@ -656,6 +656,7 @@
   function isSolidTile(ch) {
     return ch === 'G' || ch === 'D' || ch === 'B' || ch === 'C' || ch === 'c' ||
       ch === 'T' || ch === 't' || ch === 'A' || ch === 'a' ||
+      ch === 'O' || ch === 'o' || ch === 'N' || ch === 'n' || ch === 'X' ||
       ch === '?' || ch === 'P' || ch === 'S' || ch === 'U' || ch === 'M' ||
       ch === 'H' || ch === 'K' || ch === '[' || ch === ']' || ch === 'L' || ch === 'R';
   }
@@ -2068,7 +2069,7 @@
     }
 
     // World background
-    window.Sprites.drawBackground(ctx, camX, viewW, VIEW_H, globalTime, camY, level.floors || 1);
+    window.Sprites.drawBackground(ctx, camX, viewW, VIEW_H, globalTime, camY, level.floors || 1, level.floorThemes || null);
 
     ctx.save();
     ctx.translate(-Math.round(camX), -Math.round(camY));
@@ -2095,6 +2096,18 @@
             meta = { leftEdge: tileAt(c - 1, r) !== 'T', rightEdge: tileAt(c + 1, r) !== 'T' };
           } else if (ch === 'a') {
             meta = { isBurrowWall: tileAt(c, r - 1) !== 'A' };
+          } else if (ch === 'O') {
+            meta = {
+              leftEmpty: tileAt(c - 1, r) !== 'O' && tileAt(c - 1, r) !== 'o',
+              rightEmpty: tileAt(c + 1, r) !== 'O' && tileAt(c + 1, r) !== 'o',
+              belowCloud: tileAt(c, r + 1) === 'o' || tileAt(c, r + 1) === 'O'
+            };
+          } else if (ch === 'N') {
+            meta = {
+              leftEdge: tileAt(c - 1, r) !== 'N' && tileAt(c - 1, r) !== 'n',
+              rightEdge: tileAt(c + 1, r) !== 'N' && tileAt(c + 1, r) !== 'n',
+              col: c
+            };
           }
           window.Sprites.drawTile(ctx, ch, c * TILE, r * TILE, globalTime, bump, meta);
         }

@@ -29,6 +29,8 @@ window.SpritesHD = (function () {
     bgCanopy: loadImg('assets/hd/bg_canopy.jpg'),
     bgMeadow: loadImg('assets/hd/bg_meadow.jpg'),
     bgBurrow: loadImg('assets/hd/bg_burrow.jpg'),
+    bgCloud: loadImg('assets/hd/bg_cloud.jpg'),
+    bgSea: loadImg('assets/hd/bg_sea.jpg'),
     tiles: {
       G: loadImg('assets/hd/tile_grass.png'),
       D: loadImg('assets/hd/tile_dirt.png'),
@@ -48,8 +50,37 @@ window.SpritesHD = (function () {
       W: loadImg('assets/hd/tile_water_top.png'),
       w: loadImg('assets/hd/tile_water_fill.png'),
       V: loadImg('assets/hd/tile_lava_top.png'),
-      v: loadImg('assets/hd/tile_lava_fill.png')
+      v: loadImg('assets/hd/tile_lava_fill.png'),
+      O: loadImg('assets/hd/tile_cloud_top.png'),
+      o: loadImg('assets/hd/tile_cloud_fill.png'),
+      N: loadImg('assets/hd/tile_sand_top.png'),
+      n: loadImg('assets/hd/tile_sand_fill.png'),
+      X: loadImg('assets/hd/tile_plat.png')
     },
+    cloudLeft: loadImg('assets/hd/tile_cloud_left.png'),
+    cloudMid: loadImg('assets/hd/tile_cloud_mid.png'),
+    cloudRight: loadImg('assets/hd/tile_cloud_right.png'),
+    cloudBlock: loadImg('assets/hd/tile_cloud_block.png'),
+    sandShells: loadImg('assets/hd/tile_sand_shells.png'),
+    sandCorner: loadImg('assets/hd/tile_sand_corner.png'),
+    decor: {
+      palm1: loadImg('assets/hd/decor_palm_1.png'),
+      palm2: loadImg('assets/hd/decor_palm_2.png'),
+      palm3: loadImg('assets/hd/decor_palm_3.png'),
+      palm4: loadImg('assets/hd/decor_palm_4.png'),
+      palm5: loadImg('assets/hd/decor_palm_5.png'),
+      mastPirate: loadImg('assets/hd/decor_mast_pirate.png'),
+      mastSail: loadImg('assets/hd/decor_mast_sail.png'),
+      wispyCloud: loadImg('assets/hd/decor_wispy_cloud.png')
+    },
+    kraken: [
+      loadImg('assets/hd/kraken_1.png'),
+      loadImg('assets/hd/kraken_2.png'),
+      loadImg('assets/hd/kraken_3.png'),
+      loadImg('assets/hd/kraken_4.png'),
+      loadImg('assets/hd/kraken_5.png'),
+      loadImg('assets/hd/kraken_6.png')
+    ],
     lock: loadImg('assets/hd/tile_lock.png'),
     springCompressed: loadImg('assets/hd/tile_spring_compressed.png'),
     springLaunch: loadImg('assets/hd/tile_spring_launch.png'),
@@ -270,31 +301,48 @@ window.SpritesHD = (function () {
     }
   }
 
-  function drawBackground(ctx, camX, viewW, viewH, time, camY = 0, floorCount = 1) {
-    if (floorCount <= 1) {
+  function drawThemeBg(ctx, theme, camX, viewW, viewH) {
+    if (theme === 'cloud') {
+      drawMirroredBg(ctx, assets.bgCloud, 0.24, camX, viewW, viewH, '#4aa6e8', '#e8f6ff');
+    } else if (theme === 'sea') {
+      drawMirroredBg(ctx, assets.bgSea, 0.30, camX, viewW, viewH, '#3a9be0', '#0f5f8a');
+    } else if (theme === 'canopy') {
+      drawMirroredBg(ctx, assets.bgCanopy, 0.28, camX, viewW, viewH, '#2580f0', '#dcf5ff');
+    } else if (theme === 'burrow') {
+      drawMirroredBg(ctx, assets.bgBurrow, 0.24, camX, viewW, viewH, '#21120a', '#4f2812');
+    } else {
       drawMirroredBg(ctx, assets.bgMeadow, 0.34, camX, viewW, viewH, '#3896f5', '#cff2ff');
+    }
+  }
+
+  function drawBackground(ctx, camX, viewW, viewH, time, camY = 0, floorCount = 1, floorThemes = null) {
+    const themes = Array.isArray(floorThemes) && floorThemes.length >= 3
+      ? floorThemes
+      : ['canopy', 'meadow', 'burrow'];
+    if (floorCount <= 1) {
+      drawThemeBg(ctx, themes[0] === 'canopy' && !floorThemes ? 'meadow' : themes[0], camX, viewW, viewH);
       return;
     }
 
     const floorPos = Math.max(0, Math.min(2, camY / viewH));
     if (floorPos <= 0.01) {
-      drawMirroredBg(ctx, assets.bgCanopy, 0.28, camX, viewW, viewH, '#2580f0', '#dcf5ff');
+      drawThemeBg(ctx, themes[0], camX, viewW, viewH);
     } else if (floorPos < 0.99) {
-      drawMirroredBg(ctx, assets.bgCanopy, 0.28, camX, viewW, viewH, '#2580f0', '#dcf5ff');
+      drawThemeBg(ctx, themes[0], camX, viewW, viewH);
       ctx.save();
       ctx.globalAlpha = floorPos;
-      drawMirroredBg(ctx, assets.bgMeadow, 0.34, camX, viewW, viewH, '#3896f5', '#cff2ff');
+      drawThemeBg(ctx, themes[1], camX, viewW, viewH);
       ctx.restore();
     } else if (floorPos <= 1.01) {
-      drawMirroredBg(ctx, assets.bgMeadow, 0.34, camX, viewW, viewH, '#3896f5', '#cff2ff');
+      drawThemeBg(ctx, themes[1], camX, viewW, viewH);
     } else if (floorPos < 1.99) {
-      drawMirroredBg(ctx, assets.bgMeadow, 0.34, camX, viewW, viewH, '#3896f5', '#cff2ff');
+      drawThemeBg(ctx, themes[1], camX, viewW, viewH);
       ctx.save();
       ctx.globalAlpha = floorPos - 1;
-      drawMirroredBg(ctx, assets.bgBurrow, 0.24, camX, viewW, viewH, '#21120a', '#4f2812');
+      drawThemeBg(ctx, themes[2], camX, viewW, viewH);
       ctx.restore();
     } else {
-      drawMirroredBg(ctx, assets.bgBurrow, 0.24, camX, viewW, viewH, '#21120a', '#4f2812');
+      drawThemeBg(ctx, themes[2], camX, viewW, viewH);
     }
   }
 
@@ -360,6 +408,58 @@ window.SpritesHD = (function () {
         : assets.tiles.a;
       if (ready(img)) {
         ctx.drawImage(img, x - 0.3, ty - 0.3, 16.6, 16.6);
+        return;
+      }
+    } else if (type === 'O') {
+      if (meta && meta.belowCloud && ready(assets.tiles.O)) {
+        ctx.drawImage(assets.tiles.O, x - 0.3, ty, 16.6, 16.4);
+        return;
+      }
+      if (meta && meta.leftEmpty && meta.rightEmpty && ready(assets.cloudBlock)) {
+        ctx.drawImage(assets.cloudBlock, x - 1, ty - 1, 18, 18);
+        return;
+      }
+      if (meta && meta.leftEmpty && ready(assets.cloudLeft)) {
+        ctx.drawImage(assets.cloudLeft, x - 1, ty - 0.5, 17.3, 17);
+        return;
+      }
+      if (meta && meta.rightEmpty && ready(assets.cloudRight)) {
+        ctx.drawImage(assets.cloudRight, x - 0.3, ty - 0.5, 17.3, 17);
+        return;
+      }
+      if (ready(assets.cloudMid)) {
+        ctx.drawImage(assets.cloudMid, x - 0.3, ty - 0.5, 16.6, 17);
+        return;
+      }
+    } else if (type === 'N') {
+      if (meta && meta.leftEdge && !meta.rightEdge && ready(assets.sandCorner)) {
+        ctx.drawImage(assets.sandCorner, x - 0.3, ty, 16.6, 16.4);
+        return;
+      }
+      if (meta && meta.rightEdge && !meta.leftEdge && ready(assets.sandCorner)) {
+        ctx.save();
+        ctx.translate(x + 16.3, ty);
+        ctx.scale(-1, 1);
+        ctx.drawImage(assets.sandCorner, 0, 0, 16.6, 16.4);
+        ctx.restore();
+        return;
+      }
+      const useShells = meta && typeof meta.col === 'number' && ((meta.col * 7) % 5 === 0) && ready(assets.sandShells);
+      const sandImg = useShells ? assets.sandShells : assets.tiles.N;
+      if (ready(sandImg)) {
+        ctx.drawImage(sandImg, x - 0.3, ty, 16.6, 16.4);
+        return;
+      }
+    } else if (type === 'o' || type === 'n') {
+      const img = assets.tiles[type];
+      if (ready(img)) {
+        ctx.drawImage(img, x - 0.3, ty - 0.3, 16.6, 16.6);
+        return;
+      }
+    } else if (type === 'X') {
+      const img = assets.tiles.X;
+      if (ready(img)) {
+        ctx.drawImage(img, x - 0.2, ty - 0.2, 16.4, 16.4);
         return;
       }
     } else if (type === 'D' || type === 't' || type === 'w' || type === 'v') {
@@ -869,10 +969,59 @@ window.SpritesHD = (function () {
     }
   }
 
+  // --- Decorative Props (Palms, Pirate Ship Masts, Wispy Clouds) & Kraken Tentacles ---
+
+  function drawDecorProp(ctx, prop, time) {
+    const img = prop && assets.decor[prop.kind];
+    if (!ready(img)) {
+      if (window.Sprites16Bit && window.Sprites16Bit.drawDecorProp) {
+        window.Sprites16Bit.drawDecorProp(ctx, prop, time);
+      }
+      return;
+    }
+    const drawH = prop.height || 64;
+    const drawW = drawH * (img.naturalWidth / img.naturalHeight);
+    const shouldSway = prop.kind !== 'wispyCloud';
+    const sway = shouldSway ? Math.sin(time * 1.4 + (prop.x || 0) * 0.03) * 0.02 : 0;
+
+    ctx.save();
+    ctx.translate(prop.x, prop.y);
+    if (prop.flipX) ctx.scale(-1, 1);
+    if (sway) ctx.rotate(sway);
+    ctx.drawImage(img, -drawW / 2, -drawH, drawW, drawH);
+    ctx.restore();
+  }
+
+  const KRAKEN_SEQ = [0, 4, 1, 3, 1, 2, 5, 2];
+  function drawKraken(ctx, kraken, time) {
+    const phase = (kraken && kraken.phase) || 0;
+    const idx = KRAKEN_SEQ[Math.floor((time * 4.5 + phase) % KRAKEN_SEQ.length + KRAKEN_SEQ.length) % KRAKEN_SEQ.length];
+    const img = assets.kraken[idx];
+    if (!ready(img)) {
+      if (window.Sprites16Bit && window.Sprites16Bit.drawKraken) {
+        window.Sprites16Bit.drawKraken(ctx, kraken, time);
+      }
+      return;
+    }
+    const kScale = (kraken && kraken.scale) || 1;
+    const bob = Math.sin(time * 2.4 + phase) * 2.5;
+    // All 6 sliced frames share a uniform scale with tallest frame = 180px
+    const drawH = 46 * kScale * (img.naturalHeight / 180);
+    const drawW = drawH * (img.naturalWidth / img.naturalHeight);
+
+    ctx.save();
+    ctx.translate(kraken.x, kraken.y + bob);
+    if (kraken.flipX) ctx.scale(-1, 1);
+    ctx.drawImage(img, -drawW / 2, -drawH, drawW, drawH);
+    ctx.restore();
+  }
+
   return {
     getAsset,
     drawBackground,
     drawTile,
+    drawDecorProp,
+    drawKraken,
     drawWoodenGateHeader,
     drawPipeSign,
     drawRoadworksSign,

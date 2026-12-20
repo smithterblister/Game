@@ -491,35 +491,129 @@ window.Sprites16Bit = (function () {
     }
   }
 
+  function drawCloudFloorLayer(ctx, camX, viewW, viewH, time) {
+    const drewStrip = fillCachedSkyStrip(ctx, 'sky_cloud_floor', viewW, viewH, (sctx, h) => {
+      const grad = sctx.createLinearGradient(0, 0, 0, h);
+      grad.addColorStop(0, '#3693e8');
+      grad.addColorStop(0.55, '#8bd1ff');
+      grad.addColorStop(1, '#eef8ff');
+      sctx.fillStyle = grad;
+      sctx.fillRect(0, 0, 4, h);
+    });
+    if (!drewStrip) {
+      const grad = ctx.createLinearGradient(0, 0, 0, viewH);
+      grad.addColorStop(0, '#3693e8');
+      grad.addColorStop(0.55, '#8bd1ff');
+      grad.addColorStop(1, '#eef8ff');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, viewW, viewH);
+    }
+
+    const farClouds = -(camX * 0.10 + time * 5) % 190;
+    for (let x = farClouds - 100; x < viewW + 140; x += 190) {
+      drawCloud(ctx, x + 20, 26 + Math.sin(time * 0.6 + x) * 1.5, 1.15);
+      drawCloud(ctx, x + 114, 62 + Math.cos(time * 0.5 + x) * 1.5, 0.9);
+    }
+
+    // Sea of billowing horizon clouds along bottom edge
+    const bankOff = -(camX * 0.22) % 120;
+    for (let x = bankOff - 80; x < viewW + 140; x += 120) {
+      drawTallHill(ctx, x, viewH + 6, 86, 54, '#e6f3ff', '#ffffff', '#b8d7f0', '#7ca9d1');
+      drawTallHill(ctx, x + 58, viewH + 6, 72, 42, '#f0f8ff', '#ffffff', '#c5dff5', '#87b2d6');
+    }
+  }
+
+  function drawSeaLayer(ctx, camX, viewW, viewH, time) {
+    const horizon = Math.round(viewH * 0.56);
+    const drewStrip = fillCachedSkyStrip(ctx, 'sky_sea', viewW, viewH, (sctx, h) => {
+      const hz = Math.round(h * 0.56);
+      const skyG = sctx.createLinearGradient(0, 0, 0, hz);
+      skyG.addColorStop(0, '#2c8ae0');
+      skyG.addColorStop(0.65, '#87d4ff');
+      skyG.addColorStop(1, '#dff5ff');
+      sctx.fillStyle = skyG;
+      sctx.fillRect(0, 0, 4, hz);
+
+      const seaG = sctx.createLinearGradient(0, hz, 0, h);
+      seaG.addColorStop(0, '#2da8d8');
+      seaG.addColorStop(0.45, '#1979b3');
+      seaG.addColorStop(1, '#0d4e7d');
+      sctx.fillStyle = seaG;
+      sctx.fillRect(0, hz, 4, h - hz);
+    });
+    if (!drewStrip) {
+      const skyG = ctx.createLinearGradient(0, 0, 0, horizon);
+      skyG.addColorStop(0, '#2c8ae0');
+      skyG.addColorStop(0.65, '#87d4ff');
+      skyG.addColorStop(1, '#dff5ff');
+      ctx.fillStyle = skyG;
+      ctx.fillRect(0, 0, viewW, horizon);
+
+      const seaG = ctx.createLinearGradient(0, horizon, 0, viewH);
+      seaG.addColorStop(0, '#2da8d8');
+      seaG.addColorStop(0.45, '#1979b3');
+      seaG.addColorStop(1, '#0d4e7d');
+      ctx.fillStyle = seaG;
+      ctx.fillRect(0, horizon, viewW, viewH - horizon);
+    }
+
+    const cloudOff = -(camX * 0.12 + time * 4) % 210;
+    for (let x = cloudOff - 100; x < viewW + 140; x += 210) {
+      drawCloud(ctx, x + 24, 30, 1.05);
+      drawCloud(ctx, x + 128, 60, 0.8);
+    }
+
+    // Horizon sheen + gentle rolling sea glint lines
+    px(ctx, 0, horizon - 1, viewW, 2, 'rgba(255, 255, 255, 0.55)');
+    const waveOff = -(camX * 0.25 + time * 10) % 90;
+    for (let row = 0; row < 4; row++) {
+      const wy = horizon + 12 + row * 18;
+      for (let x = waveOff - 60 + row * 22; x < viewW + 90; x += 90) {
+        px(ctx, x, wy, 26 + row * 4, 2, row === 0 ? 'rgba(220,248,255,0.6)' : 'rgba(130,224,255,0.35)');
+      }
+    }
+  }
+
+  function drawThemeBg(ctx, theme, camX, viewW, viewH, time) {
+    if (theme === 'cloud') drawCloudFloorLayer(ctx, camX, viewW, viewH, time);
+    else if (theme === 'sea') drawSeaLayer(ctx, camX, viewW, viewH, time);
+    else if (theme === 'canopy') drawSkyCanopyLayer(ctx, camX, viewW, viewH, time);
+    else if (theme === 'burrow') drawAntBurrowLayer(ctx, camX, viewW, viewH, time);
+    else drawMeadowLayer(ctx, camX, viewW, viewH, time);
+  }
+
   /**
    * Draw parallax 16-bit SNES backgrounds (single-floor meadow or 3-floor vertical world)
    */
-  function drawBackground(ctx, camX, viewW, viewH, time, camY = 0, floorCount = 1) {
+  function drawBackground(ctx, camX, viewW, viewH, time, camY = 0, floorCount = 1, floorThemes = null) {
+    const themes = Array.isArray(floorThemes) && floorThemes.length >= 3
+      ? floorThemes
+      : ['canopy', 'meadow', 'burrow'];
     if (floorCount <= 1) {
-      drawMeadowLayer(ctx, camX, viewW, viewH, time);
+      drawThemeBg(ctx, themes[0] === 'canopy' && !floorThemes ? 'meadow' : themes[0], camX, viewW, viewH, time);
       return;
     }
 
-    // floorPos: 0 = Floor 1 (Sky Canopy), 1 = Floor 0 (Meadow), 2 = Floor -1 (Ant Burrow)
+    // floorPos: 0 = Floor 2 (Top), 1 = Floor 1 (Mid), 2 = Floor 0 (Bottom)
     const floorPos = Math.max(0, Math.min(2, camY / viewH));
     if (floorPos <= 0.01) {
-      drawSkyCanopyLayer(ctx, camX, viewW, viewH, time);
+      drawThemeBg(ctx, themes[0], camX, viewW, viewH, time);
     } else if (floorPos < 0.99) {
-      drawSkyCanopyLayer(ctx, camX, viewW, viewH, time);
+      drawThemeBg(ctx, themes[0], camX, viewW, viewH, time);
       ctx.save();
       ctx.globalAlpha = floorPos;
-      drawMeadowLayer(ctx, camX, viewW, viewH, time);
+      drawThemeBg(ctx, themes[1], camX, viewW, viewH, time);
       ctx.restore();
     } else if (floorPos <= 1.01) {
-      drawMeadowLayer(ctx, camX, viewW, viewH, time);
+      drawThemeBg(ctx, themes[1], camX, viewW, viewH, time);
     } else if (floorPos < 1.99) {
-      drawMeadowLayer(ctx, camX, viewW, viewH, time);
+      drawThemeBg(ctx, themes[1], camX, viewW, viewH, time);
       ctx.save();
       ctx.globalAlpha = floorPos - 1;
-      drawAntBurrowLayer(ctx, camX, viewW, viewH, time);
+      drawThemeBg(ctx, themes[2], camX, viewW, viewH, time);
       ctx.restore();
     } else {
-      drawAntBurrowLayer(ctx, camX, viewW, viewH, time);
+      drawThemeBg(ctx, themes[2], camX, viewW, viewH, time);
     }
   }
 
@@ -874,6 +968,47 @@ window.Sprites16Bit = (function () {
         px(c, tx, u, 16, 16, '#b52205');
         px(c, tx + 2, u + 4, 5, 3, '#eb4c14');
         px(c, tx + 9, u + 10, 4, 3, '#ff7b1c');
+      });
+    } else if (type === 'O') {
+      drawCached16(ctx, `O_${v}`, x, ty, (c, tx, u) => {
+        px(c, tx, u + 3, 16, 13, '#8fb8d9');
+        px(c, tx, u + 1, 16, 13, '#dceeff');
+        px(c, tx + 1, u, 6, 4, '#ffffff');
+        px(c, tx + 8, u + 1, 6, 4, '#ffffff');
+        px(c, tx + 1, u + 3, 14, 7, '#f5fbff');
+        px(c, tx + 2, u + 11, 12, 3, '#b8d7f0');
+      });
+    } else if (type === 'o') {
+      drawCached16(ctx, `o_${v}`, x, ty, (c, tx, u) => {
+        px(c, tx, u, 16, 16, '#c7e1f5');
+        px(c, tx + (v ? 1 : 3), u + 2, 6, 5, '#e8f5ff');
+        px(c, tx + (v ? 8 : 7), u + 9, 6, 5, '#e8f5ff');
+        px(c, tx + 2, u + 11, 4, 3, '#a8cceb');
+      });
+    } else if (type === 'N') {
+      drawCached16(ctx, `N_${v}`, x, ty, (c, tx, u) => {
+        px(c, tx, u, 16, 16, '#b8853f');
+        px(c, tx, u, 16, 8, '#f0c86e');
+        px(c, tx, u, 16, 2, '#ffe89c');
+        px(c, tx, u + 7, 16, 2, '#9e6d2f');
+        px(c, tx + (v ? 3 : 8), u + 3, 2, 2, '#e65a3c');
+        px(c, tx + (v ? 10 : 4), u + 11, 3, 2, '#8c5e27');
+      });
+    } else if (type === 'n') {
+      drawCached16(ctx, `n_${v}`, x, ty, (c, tx, u) => {
+        px(c, tx, u, 16, 16, '#c79348');
+        px(c, tx + (v ? 2 : 6), u + 3, 4, 3, '#a87431');
+        px(c, tx + (v ? 9 : 3), u + 10, 4, 3, '#dba95c');
+      });
+    } else if (type === 'X') {
+      drawCached16(ctx, `X_${v}`, x, ty, (c, tx, u) => {
+        px(c, tx, u, 16, 16, '#3d200b');
+        px(c, tx + 1, u + 1, 14, 6, '#9e612e');
+        px(c, tx + 1, u + 1, 14, 2, '#c98749');
+        px(c, tx + 1, u + 9, 14, 6, '#875024');
+        px(c, tx + 1, u + 9, 14, 2, '#b5743c');
+        px(c, tx + (v ? 3 : 11), u + 2, 1, 1, '#3d200b');
+        px(c, tx + (v ? 11 : 3), u + 10, 1, 1, '#3d200b');
       });
     }
   }
@@ -1617,9 +1752,75 @@ window.Sprites16Bit = (function () {
     });
   }
 
+  function drawDecorProp(ctx, prop, time) {
+    if (!prop) return;
+    const h = prop.height || 56;
+    const sway = Math.sin(time * 1.4 + (prop.x || 0) * 0.03) * 1.5;
+    ctx.save();
+    ctx.translate(Math.round(prop.x), Math.round(prop.y));
+    if (prop.flipX) ctx.scale(-1, 1);
+
+    if (prop.kind === 'wispyCloud') {
+      drawCloud(ctx, -20, -h * 0.55, h / 28);
+    } else if (prop.kind === 'mastPirate' || prop.kind === 'mastSail') {
+      const poleW = Math.max(4, Math.round(h * 0.06));
+      px(ctx, -poleW / 2, -h, poleW, h, '#542d12');
+      px(ctx, -poleW / 2 + 1, -h, Math.max(1, poleW - 2), h, '#995b2a');
+      if (prop.kind === 'mastSail') {
+        const sw = Math.round(h * 0.42);
+        const sh = Math.round(h * 0.34);
+        px(ctx, -sw / 2 + sway, -h * 0.78, sw, sh, '#d6ccb4');
+        px(ctx, -sw / 2 + 2 + sway, -h * 0.78 + 2, sw - 4, sh - 4, '#fff8e6');
+        px(ctx, 0, -h + 2, 16 + sway, 8, '#d62839');
+      } else {
+        px(ctx, -18, -h * 0.74, 36, 4, '#6b3b14');
+        px(ctx, -11, -h * 0.80, 22, 10, '#854c21');
+        px(ctx, 0, -h + 2, 18 + sway, 10, '#1f2433');
+        px(ctx, 7 + sway, -h + 5, 4, 4, '#ffffff');
+      }
+    } else {
+      // Palm tree pixel art
+      const tw = 6;
+      px(ctx, -tw / 2, -h * 0.78, tw, h * 0.78, '#542d12');
+      px(ctx, -tw / 2 + 1, -h * 0.78, tw - 2, h * 0.78, '#a66530');
+      const cx = sway;
+      const cy = -h * 0.78;
+      px(ctx, cx - 22, cy - 6, 44, 8, '#1b7a30');
+      px(ctx, cx - 18, cy - 12, 36, 10, '#2db846');
+      px(ctx, cx - 10, cy - 16, 20, 6, '#62e674');
+      px(ctx, cx - 4, cy + 1, 4, 4, '#6e3f19');
+      px(ctx, cx + 1, cy + 2, 4, 4, '#6e3f19');
+    }
+    ctx.restore();
+  }
+
+  function drawKraken(ctx, kraken, time) {
+    if (!kraken) return;
+    const phase = kraken.phase || 0;
+    const sc = kraken.scale || 1;
+    const h = 42 * sc;
+    const wave = Math.sin(time * 3.5 + phase) * 8 * sc;
+    const bob = Math.sin(time * 2.4 + phase) * 2.5;
+    ctx.save();
+    ctx.translate(kraken.x, kraken.y + bob);
+    if (kraken.flipX) ctx.scale(-1, 1);
+    for (let i = 0; i < 6; i++) {
+      const u = i / 5;
+      const sy = -u * h;
+      const sx = Math.sin(u * Math.PI * 1.1) * wave;
+      const rad = Math.max(2, (7 - u * 4.5) * sc);
+      px(ctx, sx - rad, sy - rad, rad * 2, rad * 2, '#5a2e7a');
+      px(ctx, sx - rad + 1, sy - rad + 1, rad * 1.6, rad * 1.6, '#9352b8');
+      if (i % 2 === 1) px(ctx, sx, sy, Math.max(1.5, rad * 0.5), Math.max(1.5, rad * 0.5), '#e3b5f5');
+    }
+    ctx.restore();
+  }
+
   return {
     drawBackground,
     drawTile,
+    drawDecorProp,
+    drawKraken,
     drawWoodenGateHeader,
     drawPipeSign,
     drawRoadworksSign,
@@ -1654,6 +1855,8 @@ window.Sprites = (function () {
   return {
     drawBackground() { return activeTheme().drawBackground.apply(null, arguments); },
     drawTile() { return activeTheme().drawTile.apply(null, arguments); },
+    drawDecorProp() { return (activeTheme().drawDecorProp || window.Sprites16Bit.drawDecorProp).apply(null, arguments); },
+    drawKraken() { return (activeTheme().drawKraken || window.Sprites16Bit.drawKraken).apply(null, arguments); },
     drawWoodenGateHeader() { return (activeTheme().drawWoodenGateHeader || window.Sprites16Bit.drawWoodenGateHeader).apply(null, arguments); },
     drawPipeSign() { return (activeTheme().drawPipeSign || window.Sprites16Bit.drawPipeSign).apply(null, arguments); },
     drawRoadworksSign() { return activeTheme().drawRoadworksSign.apply(null, arguments); },
