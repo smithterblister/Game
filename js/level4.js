@@ -525,6 +525,7 @@
       spawn: { col: 3, row: 30 },
       checkpoints: [
         { col: 191, row: 11 }, // Floor 2 balcony right out of Tower Door!
+        { col: 11,  row: 48 }, // Floor 0 dungeon entrance right out of Dungeon Door!
         { col: 158, row: 48 }  // Floor 0 right before King Chestnut boss bridge!
       ],
       checkpoint: { col: 158, row: 48 },

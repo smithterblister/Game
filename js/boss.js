@@ -111,7 +111,7 @@
       damage(amount, sourceLabel, xPos, yPos) {
         if (inst.state === 'defeated' || inst.state === 'dormant' || inst.hurtTimer > 0) return false;
         inst.hp = Math.max(0, inst.hp - amount);
-        inst.hurtTimer = 0.65;
+        inst.hurtTimer = 1.0;
         inst.slamActive = false;
 
         const fxX = xPos != null ? xPos : inst.x + inst.w / 2;
@@ -138,13 +138,13 @@
         if (!inst.phase2 && inst.hp <= Math.ceil(inst.maxHp / 2)) {
           inst.phase2 = true;
           inst.state = 'roar';
-          inst.stateTimer = 0.85;
+          inst.stateTimer = 0;
           inst.swingsSinceDizzy = 0;
           api.addPopup?.(inst.x + inst.w / 2, inst.y - 22, 'PHASE 2!', '#fb923c', true, '#7c2d12');
           api.sound?.wallCrack?.();
         } else {
           inst.state = 'hurt';
-          inst.stateTimer = 0.50;
+          inst.stateTimer = 0;
         }
         return true;
       },
@@ -238,13 +238,14 @@
             player.vy = -275;
             player.doubleJumpAvailable = true;
             player.airDashAvailable = true;
+            player.invulnTimer = Math.max(player.invulnTimer || 0, 0.75);
             inst.damage(1, 'WHAM!', bcx, inst.y + 6);
           }
           return;
         }
 
         // Standing contact (no punch, no dash) hits spiky crown / armor -> HURTS PLAYER!
-        if (inst.hurtTimer > 0) return;
+        if (inst.state === 'hurt' || inst.hurtTimer > 0) return;
         player.vx = pushDir * 130;
         player.vy = -170;
         api.addPopup?.(pcx, player.y - 8, 'SPIKY!', '#fca5a5', true, '#7f1d1d');
@@ -264,7 +265,7 @@
             inst.setGateTiles('K');
             inst.setExitGateTiles('K');
             inst.state = 'roar';
-            inst.stateTimer = 0.8;
+            inst.stateTimer = 0;
             api.sound?.wallCrack?.();
             api.spawnParticles?.(arenaLeftCol * TILE + 8, groundY - 24, '#cbd5e1', 12, 95);
             api.addPopup?.(inst.x + inst.w / 2, inst.y - 18, `${bossName}!`, '#fde047', true, '#7f1d1d');
@@ -322,7 +323,7 @@
             inst.stateTimer = 0;
           }
         } else if (inst.state === 'hurt') {
-          if (inst.stateTimer >= 0.50) {
+          if (inst.stateTimer >= 0.85) {
             inst.state = 'stalk';
             inst.stateTimer = 0;
           }
@@ -530,12 +531,6 @@
     const img = (hd && hd.getAsset) ? hd.getAsset(poseKey) : null;
 
     ctx.save();
-    // Warm golden halo behind Béla
-    const pulse = unlocked ? 0.45 + 0.25 * Math.sin(time * 6) : 0.20;
-    ctx.fillStyle = `rgba(253, 224, 71, ${pulse.toFixed(2)})`;
-    ctx.beginPath();
-    ctx.arc(cx, groundY - 21 - bob, 22, 0, Math.PI * 2);
-    ctx.fill();
 
     if (img && img.complete && img.naturalWidth > 0) {
       // Uniform big-bear scale: 220px PNG -> ~39 logical px tall (~1.5x Miksa/Marci!)
@@ -586,15 +581,6 @@
       ctx.fillRect(cx - 1, y - 14, 2, 3);
     }
 
-    if (window.Sprites && window.Sprites.drawPixelText) {
-      window.Sprites.drawPixelText(ctx, unlocked ? `♥ ${label}!` : label, cx, groundY - 50 - bob, {
-        align: 'center',
-        baseline: 'top',
-        scale: 0.78,
-        color: unlocked ? '#f9a8d4' : '#fde047',
-        shadow: '#090d1a'
-      });
-    }
     ctx.restore();
   }
 
