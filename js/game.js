@@ -39,6 +39,8 @@
   let pizzaLaunchers = [];
   let mathPuzzles = [];
   let rotatingHazards = [];
+  let movingPlatforms = [];
+  let lavaBubbles = [];
   let projectiles = []; // waterpolo balls & comic ants
   let fartClouds = [];
   let particles = [];
@@ -541,12 +543,24 @@
               if (level.woodenGates && level.woodenGates.some((g) => g.id === cfg.id)) {
                 addPopup(player.x + 6, player.y - 26, `${cfg.id} GATE OPEN!`, '#4ade80', true, '#14532d');
               }
+              for (const pl of pizzaLaunchers) {
+                if (pl.unlockByPuzzle === cfg.id) {
+                  addPopup(pl.x + 7, pl.y - 12, 'PIZZA UNLOCKED!', '#ffe033', true, '#d62839');
+                  spawnParticles(pl.x + 7, pl.y + 7, '#ffe033', 14, 110);
+                }
+              }
             }
           });
         })
       : [];
     rotatingHazards = (window.RotatingHazard && level.rotatingHazards)
       ? window.RotatingHazard.createList(level.rotatingHazards, { setTileAt })
+      : [];
+    movingPlatforms = (window.MovingPlatform && level.movingPlatforms)
+      ? window.MovingPlatform.createList(level.movingPlatforms)
+      : [];
+    lavaBubbles = (window.LavaBubble && level.lavaBubbles)
+      ? window.LavaBubble.createList(level.lavaBubbles)
       : [];
     projectiles = [];
     fartClouds = [];
@@ -601,6 +615,7 @@
       pizzaRocket: null,
       climbState: null,
       climbCooldown: 0,
+      ridingPlatform: null,
       fireCooldown: 0,
       power: rec.power,
       invulnTimer: 0,
@@ -1052,6 +1067,7 @@
     player.climbState = null;
     player.pipeState = null;
     player.pizzaRocket = null;
+    player.ridingPlatform = null;
     player.crouching = false;
     player.punchTimer = 0;
     player.punchHitDone = false;
@@ -1116,6 +1132,7 @@
       const midY = endY + 4;
 
       player.dashTimer = 0;
+      player.ridingPlatform = null;
       player.vx = 0;
       player.vy = 0;
       player.facing = dir;
@@ -1157,6 +1174,7 @@
           if (!canStandOnClimbLedge(endX, ledgeTopY)) continue;
 
           player.dashTimer = 0;
+          player.ridingPlatform = null;
           player.vx = 0;
           player.vy = 0;
           player.facing = dir;
@@ -1178,6 +1196,27 @@
     }
 
     return false;
+  }
+
+  function isPizzaUnlocked(pl) {
+    if (!pl || !pl.unlockByPuzzle) return true;
+    const rec = currentRecord();
+    return Boolean(rec && rec.solvedPuzzles && rec.solvedPuzzles[pl.unlockByPuzzle] && rec.solvedPuzzles[pl.unlockByPuzzle].solved);
+  }
+
+  function updateMovingPlatforms(dt) {
+    for (const mp of movingPlatforms) {
+      mp.update(dt);
+    }
+  }
+
+  function updateLavaBubbles(dt, checkCollision = true) {
+    for (const lb of lavaBubbles) {
+      lb.update(dt);
+      if (checkCollision && lb.hitsBox(player)) {
+        hurtPlayer(true);
+      }
+    }
   }
 
   function updateRotatingHazards(dt, checkCollision = true) {
@@ -1251,22 +1290,33 @@
       updatePickups(dt);
       updateProjectiles(dt);
       updateEnemies(dt);
+      updateMovingPlatforms(dt);
+      updateLavaBubbles(dt, false);
       updateRotatingHazards(dt, false);
       updateBumpedTiles(dt);
       updateParticlesAndPopups(dt);
       return;
     }
 
-    // Active Pizza Rocket (Mega-Fart up to Floor 1!)
+    // Active Pizza Rocket (Vertical Mega-Fart OR Rainbow Arc across sea!)
     if (player.pizzaRocket) {
       const rk = player.pizzaRocket;
       rk.timer += dt;
       rk.cloudTick -= dt;
-      player.vx = (rk.targetX - player.x) * 6;
-      player.x += player.vx * dt;
-      player.y -= 405 * dt;
-      player.vy = -405;
-      player.onGround = false;
+      if (rk.mode === 'arc') {
+        const u = Math.min(1, rk.timer / rk.duration);
+        player.x = rk.startX + (rk.targetX - rk.startX) * u;
+        player.y = (rk.startY + (rk.targetY - rk.startY) * u) - 4 * rk.arcHeight * u * (1 - u);
+        player.vx = (rk.targetX - rk.startX) / rk.duration;
+        player.vy = 0;
+        player.onGround = false;
+      } else {
+        player.vx = (rk.targetX - player.x) * 6;
+        player.x += player.vx * dt;
+        player.y -= 405 * dt;
+        player.vy = -405;
+        player.onGround = false;
+      }
 
       if (rk.cloudTick <= 0) {
         rk.cloudTick = 0.055;
@@ -1276,8 +1326,8 @@
           fartClouds.push({
             x: player.x + player.w / 2 + (Math.random() - 0.5) * 8,
             y: player.y + player.h,
-            vx: (Math.random() - 0.5) * 30,
-            vy: 55,
+            vx: rk.mode === 'arc' ? -player.vx * 0.15 : (Math.random() - 0.5) * 30,
+            vy: rk.mode === 'arc' ? 18 : 55,
             life: 0.60,
             maxLife: 0.60,
             hdKind,
@@ -1291,10 +1341,15 @@
         }
       }
 
-      if (player.y <= rk.targetY || rk.timer >= 1.25) {
+      if (rk.mode === 'arc' ? (rk.timer >= rk.duration) : (player.y <= rk.targetY || rk.timer >= 1.25)) {
+        if (rk.mode === 'arc') {
+          player.x = rk.targetX;
+          player.vy = -90;
+        } else {
+          player.vy = -115;
+        }
         player.y = rk.targetY;
         player.vx = 0;
-        player.vy = -115;
         player.doubleJumpAvailable = true;
         player.airDashAvailable = true;
         player.pizzaRocket = null;
@@ -1303,6 +1358,8 @@
       updatePickups(dt);
       updateProjectiles(dt);
       updateEnemies(dt);
+      updateMovingPlatforms(dt);
+      updateLavaBubbles(dt, false);
       updateRotatingHazards(dt, false);
       updateBumpedTiles(dt);
       updateParticlesAndPopups(dt);
@@ -1342,6 +1399,8 @@
       updatePickups(dt);
       updateProjectiles(dt);
       updateEnemies(dt);
+      updateMovingPlatforms(dt);
+      updateLavaBubbles(dt, false);
       updateRotatingHazards(dt, false);
       updateBumpedTiles(dt);
       updateParticlesAndPopups(dt);
@@ -1371,6 +1430,7 @@
           timer: 0,
           startY: player.y
         };
+        player.ridingPlatform = null;
         window.SoundFX.pipeWarp();
         return;
       }
@@ -1507,6 +1567,22 @@
       triggerSignatureAttack(charCfg);
     }
 
+    // --- Update Moving Platforms & carry rider ---
+    updateMovingPlatforms(dt);
+    if (player.ridingPlatform) {
+      const rp = player.ridingPlatform;
+      player.x += rp.dx;
+      player.y += rp.dy;
+      if (player.x < 0) player.x = 0;
+      else if (level && player.x > level.cols * TILE - player.w) player.x = level.cols * TILE - player.w;
+      if (rp.dx !== 0) {
+        const savedVx = player.vx;
+        player.vx = rp.dx > 0 ? 1 : -1;
+        resolvePlayerHorizontal();
+        player.vx = savedVx;
+      }
+    }
+
     // --- Move & Collide X ---
     player.x += player.vx * dt;
     if (player.x < 0) {
@@ -1522,6 +1598,7 @@
     const prevBottom = player.y + player.h;
     player.y += player.vy * dt;
     player.onGround = false;
+    player.ridingPlatform = null;
     resolvePlayerVertical(prevBottom);
 
     // Bro B Auto Ledge Grab & Climb
@@ -1589,6 +1666,7 @@
 
     // Floating Pizza Slice Mega-Fart Launchers
     for (const pl of pizzaLaunchers) {
+      if (!isPizzaUnlocked(pl)) continue;
       if (pl.respawnTimer > 0) {
         pl.respawnTimer = Math.max(0, pl.respawnTimer - dt);
         continue;
@@ -1598,12 +1676,29 @@
         player.crouching = false;
         player.dashTimer = 0;
         player.punchTimer = 0;
-        player.pizzaRocket = {
-          targetY: pl.targetRow * TILE,
-          targetX: pl.landCol * TILE,
-          timer: 0,
-          cloudTick: 0
-        };
+        player.ridingPlatform = null;
+        if (pl.mode === 'arc') {
+          player.pizzaRocket = {
+            mode: 'arc',
+            startX: player.x,
+            startY: player.y,
+            targetX: pl.landCol * TILE,
+            targetY: pl.targetRow * TILE,
+            arcHeight: pl.arcHeight || 72,
+            duration: pl.duration || 1.15,
+            timer: 0,
+            cloudTick: 0
+          };
+          player.facing = pl.landCol * TILE >= player.x ? 1 : -1;
+        } else {
+          player.pizzaRocket = {
+            mode: 'vertical',
+            targetY: pl.targetRow * TILE,
+            targetX: pl.landCol * TILE,
+            timer: 0,
+            cloudTick: 0
+          };
+        }
         if (tootMode) {
           window.SoundFX.megaFart();
           fartClouds.push({
@@ -1654,10 +1749,11 @@
       return;
     }
 
-    // Update Pickups, Projectiles, Enemies, Rotating Hazards
+    // Update Pickups, Projectiles, Enemies, Lava Bubbles, Rotating Hazards
     updatePickups(dt);
     updateProjectiles(dt);
     updateEnemies(dt);
+    updateLavaBubbles(dt, true);
     updateRotatingHazards(dt, true);
     updateBumpedTiles(dt);
     for (const mp of mathPuzzles) {
@@ -1729,6 +1825,24 @@
           player.vy = 0;
           player.onGround = true;
           break;
+        }
+      }
+      // One-way Moving Platforms (clouds / rafts / elevators)
+      if (!player.onGround) {
+        for (const mp of movingPlatforms) {
+          const padY = 6 + Math.max(0, mp.dy);
+          if (
+            player.x + player.w > mp.x + 2 &&
+            player.x < mp.x + mp.w - 2 &&
+            prevBottom <= mp.y + padY &&
+            player.y + player.h >= mp.y
+          ) {
+            player.y = mp.y - player.h;
+            player.vy = 0;
+            player.onGround = true;
+            player.ridingPlatform = mp;
+            break;
+          }
         }
       }
     } else if (player.vy < 0) {
@@ -2114,6 +2228,37 @@
       }
     }
 
+    // Draw Decorative Props (Palms, Pirate Ship Masts, Wispy Clouds)
+    if (level.decorProps && window.Sprites.drawDecorProp) {
+      for (const prop of level.decorProps) {
+        if (
+          prop.x + 120 >= visLeft && prop.x - 120 <= visRight &&
+          prop.y + 40 >= visTop && prop.y - (prop.height || 80) - 24 <= visBottom
+        ) {
+          window.Sprites.drawDecorProp(ctx, prop, globalTime);
+        }
+      }
+    }
+
+    // Draw Non-Interactive Animated Kraken Tentacles in Sea
+    if (level.krakens && window.Sprites.drawKraken) {
+      for (const kr of level.krakens) {
+        if (
+          kr.x + 60 >= visLeft && kr.x - 60 <= visRight &&
+          kr.y + 30 >= visTop && kr.y - 80 <= visBottom
+        ) {
+          window.Sprites.drawKraken(ctx, kr, globalTime);
+        }
+      }
+    }
+
+    // Draw Moving Platforms (Clouds / Rafts / Elevators)
+    for (const mp of movingPlatforms) {
+      if (!mp.isVisible || mp.isVisible(camX, camY, viewW, VIEW_H)) {
+        mp.draw(ctx, globalTime);
+      }
+    }
+
     // Draw Wooden Gate lock headers & PZ badges (Level 2)
     if (level.woodenGates && window.Sprites.drawWoodenGateHeader) {
       const solvedMap = currentRecord().solvedPuzzles;
@@ -2197,8 +2342,27 @@
       }
     }
     for (const pl of pizzaLaunchers) {
-      if (pl.respawnTimer <= 0 && pl.x + pl.w >= visLeft && pl.x <= visRight && pl.y + pl.h >= visTop && pl.y <= visBottom) {
-        window.Sprites.drawPizzaSlice(ctx, pl, globalTime);
+      if (pl.x + pl.w >= visLeft && pl.x <= visRight && pl.y + pl.h >= visTop && pl.y <= visBottom) {
+        if (isPizzaUnlocked(pl)) {
+          if (pl.respawnTimer <= 0) window.Sprites.drawPizzaSlice(ctx, pl, globalTime);
+        } else if (pl.showLockedHint) {
+          const pulse = 0.45 + 0.35 * Math.sin(globalTime * 4);
+          ctx.save();
+          ctx.globalAlpha = pulse;
+          ctx.strokeStyle = '#fde047';
+          ctx.lineWidth = 1.2;
+          ctx.setLineDash([2, 2]);
+          ctx.strokeRect(Math.round(pl.x) - 1, Math.round(pl.y) - 1, pl.w + 2, pl.h + 2);
+          ctx.setLineDash([]);
+          ctx.restore();
+          window.Sprites.drawPixelText(ctx, String(pl.unlockByPuzzle || 'PZ'), pl.x + pl.w / 2, pl.y - 9, {
+            align: 'center',
+            baseline: 'top',
+            scale: 0.9,
+            color: '#fde047',
+            shadow: '#090d1a'
+          });
+        }
       }
     }
 
@@ -2237,6 +2401,13 @@
         }
       }
       mp.draw(ctx, globalTime, bumpedTiles);
+    }
+
+    // Draw Bouncing Lava Fireballs (Podoboos)
+    for (const lb of lavaBubbles) {
+      if (!lb.isVisible || lb.isVisible(camX, camY, viewW, VIEW_H)) {
+        lb.draw(ctx, globalTime);
+      }
     }
 
     // Draw Rotating Hazards (360-deg firebars & treetop cutters)
