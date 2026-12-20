@@ -109,14 +109,14 @@
     fillRect(69, 33, 155, 33, 'w');
 
     // 5. Pirate Ship walkable deck & stair collision ('x' = invisible in HD over painted ship; wooden planks in 16-bit/Original!)
-    //    Centered at col 109, bottomY = 33.6*16, height = 264 (forecastle -> stairs -> main deck -> stairs -> mid-stern -> poop deck)
-    fillRect(99, 29, 102, 31, 'x');  // Left Forecastle deck (skip bowsprit!)
-    fillRect(103, 30, 103, 31, 'x'); // Left descending stairs
-    fillRect(104, 31, 113, 31, 'x'); // Flat Main Deck (PZX puzzle!)
-    fillRect(114, 30, 114, 31, 'x'); // Right ascending stairs
-    fillRect(115, 29, 118, 31, 'x'); // Mid-Stern deck
-    fillRect(119, 28, 119, 31, 'x'); // Poop Deck stairs
-    fillRect(120, 27, 123, 31, 'x'); // Captain's Poop Deck (Pizza #2!)
+    //    Raised buoyantly above waves: centered at col 109, bottomY = 32.75*16, height = 256 (lower cannons clear of water!)
+    fillRect(99, 28, 102, 31, 'x');  // Left Forecastle deck (skip bowsprit!)
+    fillRect(103, 29, 103, 31, 'x'); // Left descending stairs
+    fillRect(104, 30, 113, 31, 'x'); // Flat Main Deck (PZX puzzle!)
+    fillRect(114, 29, 114, 31, 'x'); // Right ascending stairs
+    fillRect(115, 28, 118, 31, 'x'); // Mid-Stern deck
+    fillRect(119, 27, 119, 31, 'x'); // Poop Deck stairs
+    fillRect(120, 26, 123, 31, 'x'); // Captain's Poop Deck (Pizza #2!)
 
     // 7. End Shore (sand) + Two-Way Pipe <-> Floor 0 Upper Ledge + Final Stairs + Flagpole
     fillRect(156, 32, 209, 32, 'N');
@@ -219,8 +219,8 @@
       // Floor 1 — Pirate Sea
       [7, 26], [8, 25], [9, 24],
       [50, 29], [51, 29],
-      [106, 29], [108, 29],
-      [116, 27], [117, 27],
+      [106, 28], [108, 28],
+      [116, 26], [117, 26],
       [178, 29], [180, 27], [182, 25],
 
       // Floor 0 — Deep Cavern
@@ -243,8 +243,8 @@
       { kind: 'stomper', col: 32,  row: 11 },
 
       // Floor 1 — Pirate Ship
-      { kind: 'shell',   col: 116, row: 28 },
-      { kind: 'stomper', col: 109, row: 30 },
+      { kind: 'shell',   col: 116, row: 27 },
+      { kind: 'stomper', col: 109, row: 29 },
 
       // Floor 0 — Deep Cavern
       { kind: 'stomper', col: 78,  row: 48 },
@@ -282,7 +282,7 @@
       // Pirate Ship Captain's Poop Deck -> unlocked by PZX -> rainbow arc to End Shore!
       {
         col: 121,
-        row: 25,
+        row: 24,
         targetRow: 29,
         landCol: 162,
         mode: 'arc',
@@ -349,8 +349,8 @@
       { kind: 'palm2', x: 46.6 * 16,  y: 32 * 16 + 5, height: 172 },
       { kind: 'palm3', x: 48.2 * 16,  y: 32 * 16 + 5, height: 112 },
       { kind: 'palm4', x: 67 * 16,    y: 32 * 16 + 5, height: 158 },
-      // Giant Illustrated Pirate Ship (HD mode draws full painting; 16-bit/Original draw blocky 'x' hull + skull mast!)
-      { kind: 'pirateShip', x: 109 * 16, y: 33.6 * 16, height: 264, mastBaseY: 31 * 16 + 2 },
+      // Giant Illustrated Pirate Ship (raised buoyantly so lower cannons sit clear above waves!)
+      { kind: 'pirateShip', x: 109 * 16, y: 32.75 * 16, height: 256, mastBaseY: 30 * 16 + 2 },
       // End Shore palms
       { kind: 'palm5', x: 158 * 16,   y: 32 * 16 + 5, height: 152 },
       { kind: 'palm1', x: 173 * 16,   y: 32 * 16 + 5, height: 145, flipX: true }
@@ -428,10 +428,10 @@
         id: 'PZX',
         label: 'PZX',
         signCol: 100,
-        signRow: 28,
+        signRow: 27,
         blockCols: [104, 106, 108, 110],
         resetCol: 112,
-        blockRow: 27,
+        blockRow: 25,
         revealTiles: [],
         rewardExtraLife: false
       }
