@@ -51,8 +51,38 @@
       slamActive: false,
       belaX: (c.rescueCol || 202) * TILE,
       belaY: ((c.rescueRow || 46) + 1) * TILE,
-      belaW: 24,
-      belaH: 32,
+      belaW: 30,
+      belaH: 40,
+      belaMinX: (arenaRightCol + 2.2) * TILE,
+      belaMaxX: ((c.rescueCol || 202) + 3.0) * TILE,
+      belaFacing: -1,
+      belaPaceDir: -1,
+      belaPauseTimer: 0,
+      belaWalkPhase: 0,
+
+      updateBela(dt) {
+        if (inst.state === 'defeated') {
+          inst.belaFacing = -1;
+          inst.belaPauseTimer = 0;
+          return;
+        }
+        if (inst.belaPauseTimer > 0) {
+          inst.belaPauseTimer = Math.max(0, inst.belaPauseTimer - dt);
+          return;
+        }
+        inst.belaX += inst.belaPaceDir * 22 * dt;
+        inst.belaWalkPhase += dt * 5.2;
+        inst.belaFacing = inst.belaPaceDir;
+        if (inst.belaX <= inst.belaMinX) {
+          inst.belaX = inst.belaMinX;
+          inst.belaPaceDir = 1;
+          inst.belaPauseTimer = 0.45;
+        } else if (inst.belaX >= inst.belaMaxX) {
+          inst.belaX = inst.belaMaxX;
+          inst.belaPaceDir = -1;
+          inst.belaPauseTimer = 0.45;
+        }
+      },
 
       setGateTiles(ch) {
         if (!api.setTileAt) return;
@@ -224,6 +254,7 @@
       update(dt, player, hurtPlayerFn) {
         if (inst.hurtTimer > 0) inst.hurtTimer = Math.max(0, inst.hurtTimer - dt);
         inst.walkPhase += dt * (inst.phase2 ? 8.5 : 6.2);
+        inst.updateBela(dt);
 
         if (inst.state === 'dormant') {
           if (!player) return;
@@ -372,8 +403,8 @@
           drawGateBars(ctx, arenaRightCol, gateTopRow, bridgeRow, '#f59e0b');
         }
 
-        // Draw Béla the Teddy Bear behind the right gate!
-        drawBelaTeddy(ctx, inst.belaX, inst.belaY, t, hd, rescueName, inst.state === 'defeated');
+        // Draw Béla the Big Teddy Bear pacing nervously behind the right gate (or cheering on rescue!)
+        drawBelaTeddy(ctx, inst, t, hd, rescueName, inst.state === 'defeated');
 
         // Draw King Chestnut Boss (fade slightly after defeat, blink when hurt)
         const blinkSkip = inst.hurtTimer > 0 && inst.state !== 'defeated' && Math.floor(t * 18) % 2 === 0;
@@ -484,22 +515,38 @@
     ctx.restore();
   }
 
-  function drawBelaTeddy(ctx, cx, groundY, time, hd, label, unlocked) {
-    const bob = unlocked ? Math.abs(Math.sin(time * 6)) * 4 : Math.sin(time * 2.2) * 1.2;
-    const img = (hd && hd.getAsset) ? hd.getAsset('bela_teddy') : null;
+  function drawBelaTeddy(ctx, inst, time, hd, label, unlocked) {
+    const cx = inst.belaX;
+    const groundY = inst.belaY;
+    const bob = unlocked ? Math.abs(Math.sin(time * 6)) * 4.5 : 0;
+
+    let poseKey = 'bela_nervous2';
+    if (unlocked) {
+      poseKey = Math.floor(time * 1.8) % 2 === 0 ? 'bela_wave' : 'bela_hug';
+    } else if (inst.belaPauseTimer <= 0) {
+      const seq = ['bela_nervous1', 'bela_nervous2', 'bela_nervous3', 'bela_nervous2'];
+      poseKey = seq[Math.floor(inst.belaWalkPhase) % seq.length];
+    }
+    const img = (hd && hd.getAsset) ? hd.getAsset(poseKey) : null;
 
     ctx.save();
     // Warm golden halo behind Béla
-    const pulse = unlocked ? 0.45 + 0.25 * Math.sin(time * 6) : 0.22;
+    const pulse = unlocked ? 0.45 + 0.25 * Math.sin(time * 6) : 0.20;
     ctx.fillStyle = `rgba(253, 224, 71, ${pulse.toFixed(2)})`;
     ctx.beginPath();
-    ctx.arc(cx, groundY - 17 - bob, 18, 0, Math.PI * 2);
+    ctx.arc(cx, groundY - 21 - bob, 22, 0, Math.PI * 2);
     ctx.fill();
 
     if (img && img.complete && img.naturalWidth > 0) {
-      const dh = 36;
-      const dw = dh * (img.naturalWidth / img.naturalHeight);
-      ctx.drawImage(img, Math.round(cx - dw / 2), Math.round(groundY - dh - bob), Math.round(dw), dh);
+      // Uniform big-bear scale: 220px PNG -> ~39 logical px tall (~1.5x Miksa/Marci!)
+      const scale = 39 / 220;
+      const dw = img.naturalWidth * scale;
+      const dh = img.naturalHeight * scale;
+      ctx.save();
+      ctx.translate(Math.round(cx), Math.round(groundY + 1 - bob));
+      if (inst.belaFacing < 0) ctx.scale(-1, 1);
+      ctx.drawImage(img, -dw / 2, -dh, dw, dh);
+      ctx.restore();
     } else {
       // Friendly placeholder illustrated Teddy Bear ("Béla") until sprite is added!
       const y = groundY - bob;
@@ -540,7 +587,7 @@
     }
 
     if (window.Sprites && window.Sprites.drawPixelText) {
-      window.Sprites.drawPixelText(ctx, unlocked ? `♥ ${label}!` : label, cx, groundY - 44 - bob, {
+      window.Sprites.drawPixelText(ctx, unlocked ? `♥ ${label}!` : label, cx, groundY - 50 - bob, {
         align: 'center',
         baseline: 'top',
         scale: 0.78,

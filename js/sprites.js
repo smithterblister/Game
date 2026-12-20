@@ -609,7 +609,7 @@ window.Sprites16Bit = (function () {
 
   function drawCastleInsideLayer(ctx, camX, viewW, viewH) {
     px(ctx, 0, 0, viewW, viewH, '#7c3219');
-    const ox = ((camX * 0.22) % 32 + 32) % 32;
+    const ox = ((camX * 1.0) % 32 + 32) % 32;
     for (let row = 0; row < Math.ceil(viewH / 16); row++) {
       const y = row * 16;
       const shift = (row % 2) * 16;
@@ -625,7 +625,7 @@ window.Sprites16Bit = (function () {
 
   function drawCastleDungeonLayer(ctx, camX, viewW, viewH) {
     px(ctx, 0, 0, viewW, viewH, '#161b26');
-    const ox = ((camX * 0.2) % 32 + 32) % 32;
+    const ox = ((camX * 1.0) % 32 + 32) % 32;
     for (let row = 0; row < Math.ceil(viewH / 16); row++) {
       const y = row * 16;
       const shift = (row % 2) * 16;

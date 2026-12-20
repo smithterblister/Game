@@ -146,7 +146,7 @@ window.SpritesOriginal = (function () {
       }
     } else if (theme === 'castle_inside') {
       px(ctx, 0, 0, viewW, viewH, '#7c3219');
-      const ox = ((camX * 0.2) % 32 + 32) % 32;
+      const ox = ((camX * 1.0) % 32 + 32) % 32;
       for (let row = 0; row < Math.ceil(viewH / 16); row++) {
         for (let x = -ox - (row % 2) * 16; x < viewW + 32; x += 32) {
           px(ctx, x + 1, row * 16 + 1, 30, 14, '#a64b25');
@@ -154,7 +154,7 @@ window.SpritesOriginal = (function () {
       }
     } else if (theme === 'castle_dungeon') {
       px(ctx, 0, 0, viewW, viewH, '#161b26');
-      const ox = ((camX * 0.2) % 32 + 32) % 32;
+      const ox = ((camX * 1.0) % 32 + 32) % 32;
       for (let row = 0; row < Math.ceil(viewH / 16); row++) {
         for (let x = -ox - (row % 2) * 16; x < viewW + 32; x += 32) {
           px(ctx, x + 1, row * 16 + 1, 30, 14, '#242c3c');

@@ -113,8 +113,25 @@
       ctx.arc(cx, cy + 16, 56 + Math.sin(t * 3) * 3, 0, Math.PI * 2);
       ctx.fill();
 
-      // Cute celebratory teddy bear Béla center stage
+      // Celebratory Béla the Big Teddy Bear center stage (uses real HD sprites when loaded!)
       const bob = Math.abs(Math.sin(t * 4.5)) * 6;
+      const hd = (typeof window !== 'undefined' && window.SpritesHD && window.SpritesHD.getAsset) ? window.SpritesHD : null;
+      const belaKey = Math.floor(t * 1.6) % 2 === 0 ? 'bela_wave' : 'bela_hug';
+      const belaImg = hd ? hd.getAsset(belaKey) : null;
+      if (belaImg && belaImg.complete && belaImg.naturalWidth > 0) {
+        const dh = 104;
+        const dw = dh * (belaImg.naturalWidth / belaImg.naturalHeight);
+        ctx.drawImage(belaImg, Math.round(cx - dw / 2), Math.round(cy + 34 - dh - bob), Math.round(dw), dh);
+        ctx.restore();
+        // Skip fallback vector bear below
+        const spr = typeof window !== 'undefined' ? window.Sprites : null;
+        if (spr && spr.drawPixelText) {
+          spr.drawPixelText(ctx, slide.title || 'VICTORY!', viewW / 2, 192, { align: 'center', baseline: 'top', scale: 1.85, color: '#fde047', shadow: '#090d1a' });
+          spr.drawPixelText(ctx, slide.subtitle || '', viewW / 2, 218, { align: 'center', baseline: 'top', scale: 1.0, color: '#e2e8f0', shadow: '#090d1a' });
+          spr.drawPixelText(ctx, slide.footer || 'PRESS A / ENTER TO CONTINUE', viewW / 2, 244, { align: 'center', baseline: 'top', scale: 0.9, color: Math.floor(t * 2.5) % 2 === 0 ? '#4ade80' : '#fef08a', shadow: '#090d1a' });
+        }
+        return;
+      }
       const y = cy + 28 - bob;
       ctx.fillStyle = '#92400e';
       ctx.beginPath(); ctx.arc(cx - 16, y - 54, 9, 0, Math.PI * 2); ctx.fill();

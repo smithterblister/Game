@@ -125,7 +125,14 @@ window.SpritesHD = (function () {
       loadImg('assets/hd/decor_torch_6.png')
     ],
     hazardArrow: loadImg('assets/hd/hazard_arrow.png'),
-    belaTeddy: loadImg('assets/hd/bela_teddy.png'),
+    bela: {
+      nervous1: loadImg('assets/hd/bela_nervous1.png'),
+      nervous2: loadImg('assets/hd/bela_nervous2.png'),
+      nervous3: loadImg('assets/hd/bela_nervous3.png'),
+      happy: loadImg('assets/hd/bela_happy.png'),
+      hug: loadImg('assets/hd/bela_hug.png'),
+      wave: loadImg('assets/hd/bela_wave.png')
+    },
     boss: {
       idle: loadImg('assets/hd/boss_idle.png'),
       walk1: loadImg('assets/hd/boss_walk1.png'),
@@ -239,7 +246,8 @@ window.SpritesHD = (function () {
     if (name === 'door_tower') return assets.doors.tower;
     if (name === 'door_dungeon') return assets.doors.dungeon;
     if (name === 'hazard_arrow') return assets.hazardArrow;
-    if (name === 'bela_teddy') return assets.belaTeddy;
+    if (name === 'bela_teddy') return assets.bela.happy;
+    if (name && name.startsWith('bela_')) return assets.bela[name.slice(5)] || null;
     if (name && name.startsWith('boss_')) return assets.boss[name.slice(5)] || null;
     return null;
   }
@@ -381,9 +389,9 @@ window.SpritesHD = (function () {
     if (theme === 'castle_deck') {
       drawMirroredBg(ctx, assets.bgCastleDeck, 0.24, camX, viewW, viewH, '#4aa6e8', '#7c2d12');
     } else if (theme === 'castle_inside') {
-      drawMirroredBg(ctx, assets.bgCastleInside, 0.20, camX, viewW, viewH, '#5c2412', '#3a160c');
+      drawMirroredBg(ctx, assets.bgCastleInside, 1.0, camX, viewW, viewH, '#5c2412', '#3a160c');
     } else if (theme === 'castle_dungeon') {
-      drawMirroredBg(ctx, assets.bgCastleDungeon, 0.20, camX, viewW, viewH, '#1e2430', '#0f131a');
+      drawMirroredBg(ctx, assets.bgCastleDungeon, 1.0, camX, viewW, viewH, '#1e2430', '#0f131a');
     } else if (theme === 'cloud') {
       drawMirroredBg(ctx, assets.bgCloud, 0.24, camX, viewW, viewH, '#4aa6e8', '#e8f6ff');
     } else if (theme === 'sea') {

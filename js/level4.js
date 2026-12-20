@@ -83,26 +83,27 @@
     fillRect(20, 9, 20, 14, 'K');
 
     // =========================================================
-    // FLOOR 1 — CASTLE INSIDE HALL (rows 17..33, ground row 32='r')
+    // FLOOR 1 — CASTLE INSIDE HALL (rows 17..33, ground row 32='e')
+    // Dark stone blocks pop crisply against the warm brick background!
     // Runs LEFT -> RIGHT!
     // =========================================================
-    fillRect(0, 17, COLS - 1, 17, 'b');   // Solid castle ceiling
-    fillRect(0, 32, COLS - 1, 32, 'r');   // Solid castle floor
-    fillRect(0, 33, COLS - 1, 33, 'b');   // Sub-floor brick
-    fillRect(0, 17, 1, 33, 'b');          // Left wall
-    fillRect(206, 17, 209, 33, 'b');      // Right wall
+    fillRect(0, 17, COLS - 1, 17, 'd');   // Solid castle ceiling (dark stone)
+    fillRect(0, 32, COLS - 1, 32, 'e');   // Solid castle floor (dark stone top)
+    fillRect(0, 33, COLS - 1, 33, 'd');   // Sub-floor (dark stone)
+    fillRect(0, 17, 1, 33, 'd');          // Left wall
+    fillRect(206, 17, 209, 33, 'd');      // Right wall
 
     // Starting stone stairs climbing up toward upper corridor
     for (let s = 0; s < 7; s++) {
       fillRect(11 + s, 31 - s, 11 + s, 31, 'j');
     }
 
-    // Two-story corridor divider slab (row 24='z')
-    fillRect(20, 24, 168, 24, 'z');
-    fillRect(172, 28, 176, 28, 'z');      // Stepping stone between lower & upper right
+    // Two-story corridor divider slab (dark stone beam for strong contrast!)
+    fillRect(20, 24, 168, 24, 'f');
+    fillRect(172, 28, 176, 28, 'f');      // Stepping stone between lower & upper right
 
     // Right chambers divider slab (separating upper COIN+1UP room from lower exit door)
-    fillRect(180, 24, 205, 24, 'z');
+    fillRect(180, 24, 205, 24, 'f');
     fillRect(183, 18, 183, 23, 'K');      // Upper Treasure Gate (unlocked by PZ1-2!)
     fillRect(183, 25, 183, 31, 'K');      // Lower Main Exit Gate (unlocked by PZ1-1!)
 
