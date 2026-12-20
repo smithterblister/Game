@@ -387,7 +387,8 @@
     }
 
     // =========================================================
-    // 4 MATH PUZZLES (PZ0, PZ1, PZ2 -> Bonus Gates; PZX -> Ship Pizza!)
+    // 3 MATH PUZZLES (PZ0, PZ1, PZ2 -> Bonus Gates)
+    // + 1 GERMAN "DER / DIE / DAS" PUZZLE (PZX -> Ship Pizza!)
     // =========================================================
     const mathPuzzles = [
       {
@@ -425,12 +426,13 @@
       },
       {
         id: 'PZX',
+        type: 'german',
         label: 'PZX',
-        signCol: 100,
-        signRow: 27,
-        blockCols: [104, 106, 108, 110],
-        resetCol: 112,
+        signCol: 108,
+        signRow: 22,
+        blockCols: [105, 108, 111],
         blockRow: 25,
+        targetCount: 3,
         revealTiles: [],
         rewardExtraLife: false
       }

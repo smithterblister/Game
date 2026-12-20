@@ -104,6 +104,7 @@ window.SpritesHD = (function () {
     mathBlue: loadImg('assets/hd/math_blue.png'),
     mathGold: loadImg('assets/hd/math_gold.png'),
     mathRed: loadImg('assets/hd/math_red.png'),
+    mathGreen: loadImg('assets/hd/math_green.png'),
     hazardHub: loadImg('assets/hd/hazard_hub.png'),
     hazardFireball: loadImg('assets/hd/hazard_fireball.png'),
     hazardSawblade: loadImg('assets/hd/hazard_sawblade.png'),
@@ -169,6 +170,7 @@ window.SpritesHD = (function () {
     if (name === 'math_blue') return assets.mathBlue;
     if (name === 'math_gold') return assets.mathGold;
     if (name === 'math_red') return assets.mathRed;
+    if (name === 'math_green') return assets.mathGreen;
     if (name === 'hazard_hub') return assets.hazardHub;
     if (name === 'hazard_fireball') return assets.hazardFireball;
     if (name === 'hazard_sawblade') return assets.hazardSawblade;

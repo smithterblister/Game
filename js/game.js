@@ -536,10 +536,14 @@
       h: 15,
       respawnTimer: 0
     }));
-    mathPuzzles = (window.MathPuzzle && level.mathPuzzles)
+    mathPuzzles = level.mathPuzzles
       ? level.mathPuzzles.map((cfg) => {
+          const puzzleMod = (cfg.type === 'german' && window.GermanPuzzle)
+            ? window.GermanPuzzle
+            : window.MathPuzzle;
+          if (!puzzleMod) return null;
           const savedState = (cfg.id && rec.solvedPuzzles) ? rec.solvedPuzzles[cfg.id] : null;
-          return window.MathPuzzle.create(cfg, {
+          return puzzleMod.create(cfg, {
             setTileAt,
             addPopup,
             spawnParticles,
@@ -552,11 +556,13 @@
             isAlreadySolved: Boolean(savedState && savedState.solved),
             onSolved: (inst) => {
               if (!cfg.id) return;
-              rec.solvedPuzzles[cfg.id] = {
-                solved: true,
-                eq: inst.eq,
-                digits: inst.digits.slice()
-              };
+              rec.solvedPuzzles[cfg.id] = inst.getSaveState
+                ? inst.getSaveState()
+                : {
+                    solved: true,
+                    eq: inst.eq,
+                    digits: inst.digits ? inst.digits.slice() : []
+                  };
               if (level.woodenGates && level.woodenGates.some((g) => g.id === cfg.id)) {
                 addPopup(player.x + 6, player.y - 26, `${cfg.id} GATE OPEN!`, '#4ade80', true, '#14532d');
               }
@@ -568,7 +574,7 @@
               }
             }
           });
-        })
+        }).filter(Boolean)
       : [];
     rotatingHazards = (window.RotatingHazard && level.rotatingHazards)
       ? window.RotatingHazard.createList(level.rotatingHazards, { setTileAt })
@@ -2312,8 +2318,8 @@
       const cfg = mp.cfg;
       if (!cfg || !mp.drawSign) continue;
       if (
-        cfg.signCol < startCol - 4 || cfg.signCol > endCol + 4 ||
-        cfg.signRow < startRow - 3 || cfg.signRow > endRow + 3
+        cfg.signCol < startCol - 6 || cfg.signCol > endCol + 6 ||
+        cfg.signRow < startRow - 5 || cfg.signRow > endRow + 5
       ) continue;
       mp.drawSign(ctx, globalTime);
     }
