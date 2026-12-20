@@ -2405,14 +2405,15 @@
     const poleX = level.flagpoleCol * TILE;
     const poleGroundY = level.groundRow * TILE;
     if (
-      poleX + 120 >= camX && poleX - 32 <= camX + viewW &&
-      poleGroundY >= camY - 24 && poleGroundY - 150 <= camY + VIEW_H
+      poleX + 260 >= camX && poleX - 32 <= camX + viewW &&
+      poleGroundY >= camY - 24 && poleGroundY - 180 <= camY + VIEW_H
     ) {
       window.Sprites.drawFlagpoleAndCastle(
         ctx,
         poleX,
         poleGroundY,
-        flagDropY
+        flagDropY,
+        level.castleStyle || 'normal'
       );
     }
 

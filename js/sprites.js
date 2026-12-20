@@ -1559,7 +1559,7 @@ window.Sprites16Bit = (function () {
   /**
    * Draw Finish Flagpole + Upgraded 16-bit Castle!
    */
-  function drawFlagpoleAndCastle(ctx, poleX, groundY, flagDropY) {
+  function drawFlagpoleAndCastle(ctx, poleX, groundY, flagDropY, castleStyle = 'normal') {
     px(ctx, poleX - 1, groundY - 137, 6, 137, '#232d45');
     px(ctx, poleX, groundY - 136, 4, 136, '#eef4ff');
     px(ctx, poleX + 3, groundY - 136, 1, 136, '#9cb0d9');
@@ -1571,6 +1571,53 @@ window.Sprites16Bit = (function () {
     px(ctx, poleX - 19, fy - 1, 19, 14, '#134a1e');
     px(ctx, poleX - 18, fy, 18, 12, '#2ec45c');
     px(ctx, poleX - 14, fy + 3, 8, 6, '#ffe033');
+
+    if (castleStyle === 'boss') {
+      const cx = poleX + 38;
+      // Fortified twin-turret brick & dark-stone boss fortress
+      px(ctx, cx - 1, groundY - 68, 22, 68, '#2d3340');
+      px(ctx, cx + 87, groundY - 68, 22, 68, '#2d3340');
+      px(ctx, cx + 19, groundY - 52, 70, 52, '#4d230d');
+      px(ctx, cx + 27, groundY - 90, 54, 42, '#4d230d');
+      px(ctx, cx, groundY - 67, 20, 67, '#b85c28');
+      px(ctx, cx + 88, groundY - 67, 20, 67, '#b85c28');
+      px(ctx, cx + 20, groundY - 51, 68, 51, '#c96a30');
+      px(ctx, cx + 28, groundY - 89, 52, 41, '#c96a30');
+      // Dark stone base rims & battlements
+      px(ctx, cx - 2, groundY - 10, 24, 10, '#475569');
+      px(ctx, cx + 86, groundY - 10, 24, 10, '#475569');
+      px(ctx, cx - 2, groundY - 75, 24, 10, '#475569');
+      px(ctx, cx + 86, groundY - 75, 24, 10, '#475569');
+      px(ctx, cx + 20, groundY - 57, 68, 8, '#64748b');
+      px(ctx, cx + 24, groundY - 97, 60, 11, '#475569');
+      for (let i = 0; i < 4; i++) {
+        px(ctx, cx + 26 + i * 16, groundY - 105, 8, 8, '#94a3b8');
+      }
+      // Brick rows
+      for (let by = groundY - 45; by < groundY; by += 9) {
+        px(ctx, cx + 20, by, 68, 1, '#8c3e18');
+      }
+      // Portcullis gate & torches
+      px(ctx, cx + 41, groundY - 30, 26, 30, '#6e3717');
+      px(ctx, cx + 43, groundY - 28, 22, 28, '#1a1624');
+      for (let gx = cx + 46; gx < cx + 63; gx += 4) px(ctx, gx, groundY - 28, 2, 28, '#64748b');
+      px(ctx, cx + 43, groundY - 16, 22, 2, '#64748b');
+      px(ctx, cx + 33, groundY - 22, 4, 8, '#54351e');
+      px(ctx, cx + 32, groundY - 29, 6, 7, '#f97316');
+      px(ctx, cx + 34, groundY - 28, 2, 4, '#fde047');
+      px(ctx, cx + 71, groundY - 22, 4, 8, '#54351e');
+      px(ctx, cx + 70, groundY - 29, 6, 7, '#f97316');
+      px(ctx, cx + 72, groundY - 28, 2, 4, '#fde047');
+      // Windows & black boss banner
+      px(ctx, cx + 8, groundY - 46, 5, 11, '#1a1624');
+      px(ctx, cx + 95, groundY - 46, 5, 11, '#1a1624');
+      px(ctx, cx + 37, groundY - 78, 7, 10, '#1a1624');
+      px(ctx, cx + 50, groundY - 78, 8, 10, '#1a1624');
+      px(ctx, cx + 64, groundY - 78, 7, 10, '#1a1624');
+      px(ctx, cx + 53, groundY - 117, 2, 16, '#94a3b8');
+      px(ctx, cx + 55, groundY - 116, 13, 8, '#1e293b');
+      return;
+    }
 
     const cx = poleX + 46;
     px(ctx, cx - 1, groundY - 57, 66, 57, '#4d230d');

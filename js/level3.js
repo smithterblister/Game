@@ -125,7 +125,6 @@
     for (let step = 0; step < 7; step++) {
       fillRect(177 + step, 31 - step, 177 + step, 31, 'H');
     }
-    fillRect(206, 18, 209, 31, 'H'); // Right-edge boundary wall
 
     // =========================================================
     // FLOOR 0 — DEEP CAVERN (rows 34..50, ground row 49='A')
@@ -472,7 +471,8 @@
       spawn: { col: 3, row: 30 },
       checkpoint: { col: 57, row: 14 },
       flagpoleCol: 191,
-      groundRow: 32
+      groundRow: 32,
+      castleStyle: 'boss'
     };
   }
 

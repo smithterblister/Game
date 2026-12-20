@@ -95,6 +95,7 @@ window.SpritesHD = (function () {
     pipeTop: loadImg('assets/hd/pipe_top.png'),
     pipeBody: loadImg('assets/hd/pipe_body.png'),
     castle: loadImg('assets/hd/castle.png'),
+    bossCastle: loadImg('assets/hd/boss_castle.png'),
     flagpolePole: loadImg('assets/hd/flagpole_pole.png'),
     flagpoleFlag: loadImg('assets/hd/flagpole_flag.png'),
     checkpointRed: loadImg('assets/hd/checkpoint_red.png'),
@@ -957,7 +958,7 @@ window.SpritesHD = (function () {
     ctx.drawImage(img, x + 2, y + 16 - drawH, drawW, drawH);
   }
 
-  function drawFlagpoleAndCastle(ctx, poleX, groundY, flagDropY) {
+  function drawFlagpoleAndCastle(ctx, poleX, groundY, flagDropY, castleStyle = 'normal') {
     if (ready(assets.flagpolePole)) {
       const poleH = 148;
       const poleW = poleH * (assets.flagpolePole.naturalWidth / assets.flagpolePole.naturalHeight);
@@ -968,11 +969,15 @@ window.SpritesHD = (function () {
         ctx.drawImage(assets.flagpoleFlag, poleX - fw + 1, groundY - 134 + flagDropY, fw, fh);
       }
     } else if (window.Sprites16Bit) {
-      window.Sprites16Bit.drawFlagpoleAndCastle(ctx, poleX, groundY, flagDropY);
+      window.Sprites16Bit.drawFlagpoleAndCastle(ctx, poleX, groundY, flagDropY, castleStyle);
       return;
     }
 
-    if (ready(assets.castle)) {
+    if (castleStyle === 'boss' && ready(assets.bossCastle)) {
+      const ch = 152;
+      const cw = ch * (assets.bossCastle.naturalWidth / assets.bossCastle.naturalHeight);
+      ctx.drawImage(assets.bossCastle, poleX + 36, groundY - ch + 3, cw, ch);
+    } else if (ready(assets.castle)) {
       const ch = 104;
       const cw = ch * (assets.castle.naturalWidth / assets.castle.naturalHeight);
       ctx.drawImage(assets.castle, poleX + 42, groundY - ch + 2, cw, ch);

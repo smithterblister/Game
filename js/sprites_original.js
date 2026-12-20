@@ -796,7 +796,7 @@ window.SpritesOriginal = (function () {
     px(ctx, x + 14, y - 29 + wave * 0.4, 4, 4, flagCol);
   }
 
-  function drawFlagpoleAndCastle(ctx, poleX, groundY, flagDropY) {
+  function drawFlagpoleAndCastle(ctx, poleX, groundY, flagDropY, castleStyle = 'normal') {
     px(ctx, poleX, groundY - 136, 4, 136, '#eef4ff');
     px(ctx, poleX + 3, groundY - 136, 1, 136, '#9cb0d9');
     px(ctx, poleX - 2, groundY - 142, 8, 8, '#ffe033');
@@ -806,6 +806,23 @@ window.SpritesOriginal = (function () {
     const fy = groundY - 132 + flagDropY;
     px(ctx, poleX - 18, fy, 18, 12, '#2ec45c');
     px(ctx, poleX - 14, fy + 3, 8, 6, '#ffe033');
+
+    if (castleStyle === 'boss') {
+      const cx = poleX + 38;
+      px(ctx, cx, groundY - 67, 20, 67, '#b85c28');
+      px(ctx, cx + 88, groundY - 67, 20, 67, '#b85c28');
+      px(ctx, cx + 20, groundY - 51, 68, 51, '#c96a30');
+      px(ctx, cx + 28, groundY - 89, 52, 41, '#c96a30');
+      px(ctx, cx - 2, groundY - 75, 24, 10, '#475569');
+      px(ctx, cx + 86, groundY - 75, 24, 10, '#475569');
+      px(ctx, cx + 24, groundY - 97, 60, 11, '#475569');
+      px(ctx, cx + 43, groundY - 28, 22, 28, '#1a1624');
+      px(ctx, cx + 32, groundY - 29, 6, 7, '#f97316');
+      px(ctx, cx + 70, groundY - 29, 6, 7, '#f97316');
+      px(ctx, cx + 53, groundY - 117, 2, 16, '#94a3b8');
+      px(ctx, cx + 55, groundY - 116, 13, 8, '#1e293b');
+      return;
+    }
 
     const cx = poleX + 46;
     px(ctx, cx, groundY - 56, 64, 56, '#c77c48');
