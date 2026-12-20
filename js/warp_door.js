@@ -18,7 +18,7 @@
     const dstRow = c.dstRow || 0;
     const cx = srcCol * TILE + 8;
     const groundY = (srcRow + 1) * TILE;
-    const drawH = style === 'tower' ? 68 : 42;
+    const drawH = style === 'tower' ? 104 : (style === 'dungeon' ? 60 : 62);
 
     const inst = {
       id: c.id || `${srcCol},${srcRow}`,
@@ -45,7 +45,7 @@
           cx + pad >= camX &&
           cx - pad <= camX + viewW &&
           groundY + 12 >= camY &&
-          groundY - drawH - 28 <= camY + viewH
+          groundY - drawH - 36 <= camY + viewH
         );
       },
 
@@ -122,43 +122,43 @@
 
   function drawRetroDoor(ctx, cx, groundY, style) {
     if (style === 'tower') {
-      const w = 36, h = 64;
+      const w = 48, h = 96;
       const x = Math.round(cx - w / 2);
       const y = Math.round(groundY - h + 2);
       ctx.fillStyle = '#334155';
-      ctx.fillRect(x, y + 8, w, h - 8);
+      ctx.fillRect(x, y + 12, w, h - 12);
       ctx.fillStyle = '#475569';
-      ctx.fillRect(x - 2, y, 10, 12);
-      ctx.fillRect(x + 13, y, 10, 12);
-      ctx.fillRect(x + 28, y, 10, 12);
+      ctx.fillRect(x - 2, y, 13, 16);
+      ctx.fillRect(x + 17, y, 14, 16);
+      ctx.fillRect(x + 37, y, 13, 16);
       // Red banner
       ctx.fillStyle = '#dc2626';
-      ctx.fillRect(cx - 5, y + 14, 10, 14);
+      ctx.fillRect(cx - 7, y + 20, 14, 22);
       ctx.fillStyle = '#facc15';
-      ctx.fillRect(cx - 4, y + 14, 8, 2);
+      ctx.fillRect(cx - 6, y + 20, 12, 3);
       // Door frame + wood door
       ctx.fillStyle = '#c2410c';
-      ctx.fillRect(cx - 10, groundY - 28, 20, 30);
+      ctx.fillRect(cx - 14, groundY - 40, 28, 42);
       ctx.fillStyle = '#78350f';
-      ctx.fillRect(cx - 7, groundY - 24, 14, 26);
+      ctx.fillRect(cx - 10, groundY - 35, 20, 37);
       ctx.fillStyle = '#0f172a';
-      ctx.fillRect(cx - 3, groundY - 20, 6, 6);
+      ctx.fillRect(cx - 4, groundY - 28, 8, 8);
     } else if (style === 'dungeon') {
-      const w = 32, h = 38;
+      const w = 42, h = 54;
       const x = Math.round(cx - w / 2);
       const y = Math.round(groundY - h + 2);
       ctx.fillStyle = '#374151';
       ctx.fillRect(x, y, w, h);
       ctx.fillStyle = '#090d16';
-      ctx.fillRect(x + 5, y + 6, w - 10, h - 6);
+      ctx.fillRect(x + 6, y + 8, w - 12, h - 8);
       ctx.fillStyle = '#6b7280';
-      for (let bx = x + 7; bx <= x + w - 8; bx += 5) {
-        ctx.fillRect(bx, y + 6, 2, h - 6);
+      for (let bx = x + 9; bx <= x + w - 10; bx += 6) {
+        ctx.fillRect(bx, y + 8, 2, h - 8);
       }
-      ctx.fillRect(x + 5, y + 16, w - 10, 2);
-      ctx.fillRect(x + 5, y + 26, w - 10, 2);
+      ctx.fillRect(x + 6, y + 22, w - 12, 2);
+      ctx.fillRect(x + 6, y + 36, w - 12, 2);
     } else {
-      const w = 32, h = 38;
+      const w = 42, h = 54;
       const x = Math.round(cx - w / 2);
       const y = Math.round(groundY - h + 2);
       ctx.fillStyle = '#b45309';
@@ -166,11 +166,11 @@
       ctx.fillStyle = '#c2410c';
       ctx.fillRect(x + 2, y + 2, w - 4, h - 2);
       ctx.fillStyle = '#0b0e14';
-      ctx.fillRect(x + 6, y + 7, w - 12, h - 7);
+      ctx.fillRect(x + 8, y + 9, w - 16, h - 9);
       // Open wooden doors on sides
       ctx.fillStyle = '#78350f';
-      ctx.fillRect(x + 6, y + 8, 5, h - 8);
-      ctx.fillRect(x + w - 11, y + 8, 5, h - 8);
+      ctx.fillRect(x + 8, y + 10, 6, h - 10);
+      ctx.fillRect(x + w - 14, y + 10, 6, h - 10);
       ctx.fillStyle = '#64748b';
       ctx.fillRect(x - 1, groundY - 2, w + 2, 4);
     }

@@ -106,9 +106,9 @@
     fillRect(183, 18, 183, 23, 'K');      // Upper Treasure Gate (unlocked by PZ1-2!)
     fillRect(183, 25, 183, 31, 'K');      // Lower Main Exit Gate (unlocked by PZ1-1!)
 
-    // Supply blocks along Floor 1
-    setTile(38, 20, '?');
-    setTile(39, 20, 'P');
+    // Supply blocks along Floor 1 (nudged slightly left of the taller knight armor!)
+    setTile(35, 20, '?');
+    setTile(36, 20, 'P');
     setTile(52, 28, '?');
     setTile(138, 20, '?');
     setTile(140, 28, 'P');
@@ -136,9 +136,9 @@
     fillRect(58, 45, 58, 48, 'C'); // Breakable wall #2
     fillRect(62, 45, 62, 48, 'C'); // Breakable wall #3
 
-    // 3 Lava Pools + 2 Stone Islands + 2 Overhead Platforms
-    fillRect(74, 49, 84, 49, 'V');
-    fillRect(74, 50, 84, 50, 'v');
+    // 3 Lava Pools + 2 Stone Islands + Lowered Overhead Platforms + Stepping Platform
+    fillRect(77, 49, 84, 49, 'V'); // Extended solid stone floor cols 74..76 so column sits on stone!
+    fillRect(77, 50, 84, 50, 'v');
     fillRect(85, 49, 87, 49, 'e');
     fillRect(85, 50, 87, 50, 'd');
     fillRect(88, 49, 94, 49, 'V');
@@ -147,8 +147,9 @@
     fillRect(95, 50, 97, 50, 'd');
     fillRect(98, 49, 108, 49, 'V');
     fillRect(98, 50, 108, 50, 'v');
-    fillRect(82, 39, 88, 39, 'f');
-    fillRect(98, 39, 104, 39, 'f');
+    fillRect(71, 41, 74, 41, 'f'); // Small stepping platform across stone column
+    fillRect(82, 42, 88, 42, 'f'); // Lowered overhead platform #1 (easier jump under ceiling!)
+    fillRect(98, 42, 104, 42, 'f'); // Lowered overhead platform #2 (easier jump under ceiling!)
 
     // Stairs leading toward Vertical Elevator & 2-Tier PZ01/PZ02 Puzzle Alcove
     for (let s = 0; s < 5; s++) {
@@ -158,7 +159,7 @@
     // 2-Tier Puzzle Alcove (cols 126..150)
     // - Upper tier (PZ02 German): floor row 41, ceiling row 34 -> 6 rows (96px) tall!
     // - Lower tier (PZ01 Math):   floor row 49, ceiling row 41 -> 7 rows (112px) tall!
-    fillRect(126, 41, 149, 41, 'f');
+    fillRect(126, 41, 156, 41, 'f'); // Extended right past PZ02 lock header so both locks sit in stone!
     fillRect(150, 35, 150, 41, 'd');      // Right seal wall of upper PZ02 room
 
     // Dual Boss-Bridge Gates unlocked by PZ01 & PZ02!
@@ -203,7 +204,7 @@
       // Floor 0 — Dungeon
       [35, 37], [37, 37], [39, 37],
       [66, 37], [68, 37],
-      [85, 37], [101, 37],
+      [85, 40], [101, 40],
       [118, 42], [119, 41], [121, 41]
     ];
 
@@ -299,16 +300,15 @@
       { col: 44,  row: 48, kind: 'firebar', segments: 6, spacing: 8, speed:  2.25, startAngle: Math.PI / 2 },
       { col: 37,  row: 39, kind: 'firebar', segments: 5, spacing: 8, speed: -2.15, startAngle: 0 },
       { col: 58,  row: 39, kind: 'firebar', segments: 5, spacing: 8, speed:  2.15, startAngle: Math.PI / 2 },
-      { col: 85,  row: 39, kind: 'firebar', segments: 5, spacing: 8, speed:  2.25, startAngle: 0 },
-      { col: 101, row: 39, kind: 'firebar', segments: 5, spacing: 8, speed: -2.25, startAngle: Math.PI }
+      { col: 85,  row: 42, kind: 'firebar', segments: 5, spacing: 8, speed:  2.25, startAngle: 0 },
+      { col: 101, row: 42, kind: 'firebar', segments: 5, spacing: 8, speed: -2.25, startAngle: Math.PI }
     ];
 
     // =========================================================
     // BOUNCING LAVA FIREBALLS (Floor 0 Lava Pools)
     // =========================================================
     const lavaBubbles = [
-      { col: 76,  baseRow: 49, jumpHeight: 72, waitSec: 1.15, phase: 0.0 },
-      { col: 82,  baseRow: 49, jumpHeight: 68, waitSec: 1.25, phase: 0.9 },
+      { col: 80,  baseRow: 49, jumpHeight: 68, waitSec: 1.35, phase: 0.2 }, // Single gentler fireball in Pool #1!
       { col: 91,  baseRow: 49, jumpHeight: 74, waitSec: 1.10, phase: 0.4 },
       { col: 100, baseRow: 49, jumpHeight: 66, waitSec: 1.20, phase: 1.2 },
       { col: 106, baseRow: 49, jumpHeight: 72, waitSec: 1.15, phase: 0.6 }
@@ -330,9 +330,9 @@
       const span = endCol - startCol;
       const y = groundRow * 16 + 2;
       decorProps.push({ kind: winKind,  x: (startCol + span * 0.14) * 16, y: y - 16, height: 48 });
-      decorProps.push({ kind: armA,     x: (startCol + span * 0.32) * 16, y, height: 46 });
-      decorProps.push({ kind: doorKind, x: (startCol + span * 0.50) * 16, y, height: 44 });
-      decorProps.push({ kind: armB,     x: (startCol + span * 0.68) * 16, y, height: 46 });
+      decorProps.push({ kind: armA,     x: (startCol + span * 0.32) * 16, y, height: 68 });
+      decorProps.push({ kind: doorKind, x: (startCol + span * 0.50) * 16, y, height: 64 });
+      decorProps.push({ kind: armB,     x: (startCol + span * 0.68) * 16, y, height: 68 });
       decorProps.push({ kind: winKind,  x: (startCol + span * 0.86) * 16, y: y - 16, height: 48 });
     }
 
@@ -344,9 +344,9 @@
     addHallSequence(122, 164, 32, 'window1', 'castleDoor1', 'armor1', 'armor2');
 
     // Extra hallway accent beside puzzle room
-    decorProps.push({ kind: 'armor1', x: 109 * 16, y: 24 * 16 + 2, height: 46 });
+    decorProps.push({ kind: 'armor1', x: 109 * 16, y: 24 * 16 + 2, height: 68 });
     decorProps.push({ kind: 'window2', x: 114 * 16, y: 24 * 16 - 14, height: 48 });
-    decorProps.push({ kind: 'armor3', x: 111 * 16, y: 32 * 16 + 2, height: 46 });
+    decorProps.push({ kind: 'armor3', x: 111 * 16, y: 32 * 16 + 2, height: 68 });
 
     // Floor 2 — Decorative Weapon Stands along the battlements!
     const weaponPlacements = [
@@ -362,11 +362,28 @@
     for (const c of [26, 72, 118, 156, 174, 192]) {
       decorProps.push({ kind: 'castleColumn', x: c * 16 + 8, y: 49 * 16 + 2, height: 236 });
     }
-    decorProps.push({ kind: 'dungeonDoor1', x: 32 * 16, y: 49 * 16 + 2, height: 42 });
-    decorProps.push({ kind: 'dungeonDoor2', x: 146 * 16, y: 49 * 16 + 2, height: 42 });
-    const torchCols = [12, 22, 38, 52, 68, 86, 96, 114, 134, 148, 160, 171, 179, 187, 195, 203];
-    torchCols.forEach((col, i) => {
-      decorProps.push({ kind: 'torch', x: col * 16 + 8, y: 45 * 16 + 4, height: 38, phase: i * 1.3 });
+    decorProps.push({ kind: 'dungeonDoor1', x: 32 * 16, y: 49 * 16 + 2, height: 60 });
+    decorProps.push({ kind: 'dungeonDoor2', x: 146 * 16, y: 49 * 16 + 2, height: 60 });
+    // Dungeon Knight Armor statues (including one guarding Béla's chamber!)
+    decorProps.push({ kind: 'armor1', x: 13 * 16, y: 49 * 16 + 2, height: 68 });
+    decorProps.push({ kind: 'armor3', x: 47 * 16, y: 49 * 16 + 2, height: 68 });
+    decorProps.push({ kind: 'armor2', x: 125 * 16, y: 49 * 16 + 2, height: 68 });
+    decorProps.push({ kind: 'armor3', x: 161 * 16, y: 49 * 16 + 2, height: 68 });
+    decorProps.push({ kind: 'armor1', x: 200 * 16, y: 47 * 16 + 2, height: 68 });
+    // Explicitly positioned torches so none sit behind platforms or stairs!
+    const torchPlacements = [
+      [12, 45 * 16 + 4], [22, 45 * 16 + 4],
+      [38, 42 * 16 + 10], [52, 42 * 16 + 10], // Above mid-platform, safely below upper platform!
+      [68, 45 * 16 + 4],
+      [86, 46 * 16 + 4], // Under lowered lava platform #1!
+      [96, 45 * 16 + 4],
+      [114, 42 * 16], // Above top step of stairs!
+      [134, 45 * 16 + 4], [148, 45 * 16 + 4],
+      [160, 44 * 16 + 4], [171, 44 * 16 + 4], [179, 44 * 16 + 4],
+      [187, 44 * 16 + 4], [195, 44 * 16 + 4], [203, 44 * 16 + 4]
+    ];
+    torchPlacements.forEach(([col, ty], i) => {
+      decorProps.push({ kind: 'torch', x: col * 16 + 8, y: ty, height: 38, phase: i * 1.3 });
     });
 
     // =========================================================
@@ -396,17 +413,17 @@
         revealTiles: gateRevealTiles(183, 25, 31),
         rewardExtraLife: false
       },
-      // Floor 1 Lower: PZ1-2 (German) -> opens upper COIN + 1UP treasure gate!
+      // Floor 1 Lower: PZ1-2 (German) -> board close to blocks & blocks raised 1 row!
       {
         id: 'PZ1-2',
         type: 'german',
         label: 'PZ1-2',
-        signCol: 82,
-        signRow: 25.4,
+        signCol: 87,
+        signRow: 25.2,
         useSignCol: true,
         useSignRow: true,
-        blockCols: [92, 95, 98],
-        blockRow: 29,
+        blockCols: [91, 93, 95],
+        blockRow: 28,
         targetCount: 3,
         revealTiles: gateRevealTiles(183, 18, 23),
         rewardExtraLife: false
@@ -435,16 +452,16 @@
         revealTiles: gateRevealTiles(151, 42, 48),
         rewardExtraLife: false
       },
-      // Floor 0 Upper Alcove: PZ02 (German) -> opens Gate #2 before Boss Bridge!
+      // Floor 0 Upper Alcove: PZ02 (German) -> board closer to blocks!
       {
         id: 'PZ02',
         type: 'german',
         label: 'PZ02',
-        signCol: 130,
-        signRow: 35.4,
+        signCol: 133,
+        signRow: 35.6,
         useSignCol: true,
         useSignRow: true,
-        blockCols: [139, 142, 145],
+        blockCols: [137, 139, 141],
         blockRow: 38,
         targetCount: 3,
         revealTiles: gateRevealTiles(155, 42, 48),

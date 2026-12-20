@@ -139,8 +139,47 @@
       checkPlayerContact(player, dt, hurtPlayerFn) {
         if (!player || inst.state === 'dormant' || inst.state === 'defeated') return;
 
-        // 1. Check active mace slam hitbox first
-        const slamBox = inst.getSlamHitbox();
+        const bcx = inst.x + inst.w / 2;
+        const pcx = player.x + player.w / 2;
+        const pushDir = pcx < bcx ? -1 : 1;
+
+        // 1. Miksa's Punch hurts King Chestnut anytime!
+        if (player.punchTimer > 0 && inst.hurtTimer <= 0) {
+          const punchX = player.facing > 0 ? player.x : player.x - 20;
+          const punchW = player.w + 20;
+          if (
+            punchX < inst.x + inst.w &&
+            punchX + punchW > inst.x &&
+            player.y < inst.y + inst.h &&
+            player.y + player.h > inst.y
+          ) {
+            player.invulnTimer = Math.max(player.invulnTimer || 0, 0.45);
+            inst.damage(1, 'POW!', bcx, inst.y + 12);
+            return;
+          }
+        }
+
+        // 2. Marci's Turbo Dash hurts King Chestnut anytime!
+        if (player.dashTimer > 0 && inst.hurtTimer <= 0) {
+          const dashX = player.facing > 0 ? player.x : player.x - 6;
+          const dashW = player.w + 6;
+          if (
+            dashX < inst.x + inst.w &&
+            dashX + dashW > inst.x &&
+            player.y < inst.y + inst.h &&
+            player.y + player.h > inst.y
+          ) {
+            player.dashTimer = 0;
+            player.vx = pushDir * 125;
+            player.vy = -145;
+            player.invulnTimer = Math.max(player.invulnTimer || 0, 0.55);
+            inst.damage(1, 'WHAM!', bcx, inst.y + 14);
+            return;
+          }
+        }
+
+        // 3. Active mace slam hitbox (when boss is NOT dizzy)
+        const slamBox = inst.state !== 'dizzy' ? inst.getSlamHitbox() : null;
         if (slamBox &&
           player.x < slamBox.x + slamBox.w &&
           player.x + player.w > slamBox.x &&
@@ -152,7 +191,7 @@
           return;
         }
 
-        // 2. Check boss body contact
+        // 4. Boss body contact
         if (!(
           player.x < inst.x + inst.w - 3 &&
           player.x + player.w > inst.x + 3 &&
@@ -162,26 +201,23 @@
           return;
         }
 
-        const prevBot = player.y + player.h - player.vy * dt;
-        const isStompFromAbove = player.vy > 0 && prevBot <= inst.y + 18;
-
-        // Dizzy & crown off -> stomping King Chestnut HURTS HIM!
-        if (inst.state === 'dizzy' && isStompFromAbove && player.punchTimer <= 0 && player.dashTimer <= 0) {
-          player.vy = -275;
-          player.doubleJumpAvailable = true;
-          player.airDashAvailable = true;
-          inst.damage(1, 'WHAM!', inst.x + inst.w / 2, inst.y + 6);
+        // While DIZZY (crown off!), King Chestnut can NEVER hurt the player!
+        // Any descending stomp deals 1 damage (generous for Marci's jump height).
+        if (inst.state === 'dizzy') {
+          if (player.vy > 0 && inst.hurtTimer <= 0) {
+            player.vy = -275;
+            player.doubleJumpAvailable = true;
+            player.airDashAvailable = true;
+            inst.damage(1, 'WHAM!', bcx, inst.y + 6);
+          }
           return;
         }
 
-        // Punch, dash, or standing contact hits spiky crown / armor -> HURTS PLAYER!
-        if (inst.hurtTimer > 0 && inst.state !== 'dizzy') return;
-        const pushDir = (player.x + player.w / 2) < (inst.x + inst.w / 2) ? -1 : 1;
-        player.punchTimer = 0;
-        player.dashTimer = 0;
+        // Standing contact (no punch, no dash) hits spiky crown / armor -> HURTS PLAYER!
+        if (inst.hurtTimer > 0) return;
         player.vx = pushDir * 130;
         player.vy = -170;
-        api.addPopup?.(player.x + player.w / 2, player.y - 8, 'SPIKY!', '#fca5a5', true, '#7f1d1d');
+        api.addPopup?.(pcx, player.y - 8, 'SPIKY!', '#fca5a5', true, '#7f1d1d');
         hurtPlayerFn?.(false);
       },
 
