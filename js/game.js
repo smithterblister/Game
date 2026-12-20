@@ -689,9 +689,13 @@
   function isSolidTile(ch) {
     return ch === 'G' || ch === 'D' || ch === 'B' || ch === 'C' || ch === 'c' ||
       ch === 'T' || ch === 't' || ch === 'A' || ch === 'a' ||
-      ch === 'O' || ch === 'o' || ch === 'N' || ch === 'n' || ch === 'X' ||
+      ch === 'o' || ch === 'N' || ch === 'n' || ch === 'X' ||
       ch === '?' || ch === 'P' || ch === 'S' || ch === 'U' || ch === 'M' ||
       ch === 'H' || ch === 'K' || ch === '[' || ch === ']' || ch === 'L' || ch === 'R';
+  }
+
+  function isOneWayTile(ch) {
+    return ch === '=' || ch === 'O';
   }
 
   function targetFloorCamY() {
@@ -1128,7 +1132,7 @@
     // Check 1: Side ledge grab (solid tiles or one-way '=' platforms)
     for (let r = minRow; r <= maxRow; r++) {
       const ch = tileAt(probeCol, r);
-      if (!isSolidTile(ch) && ch !== '=') continue;
+      if (!isSolidTile(ch) && !isOneWayTile(ch)) continue;
       const ledgeTopY = r * TILE;
       if (ledgeTopY < player.y - 7 || ledgeTopY > player.y + 12) continue;
       if (player.y + player.h <= ledgeTopY + 4) continue;
@@ -1180,7 +1184,7 @@
       const rEnd = Math.floor((player.y + 10) / TILE);
       for (const c of checkCols) {
         for (let r = rStart; r <= rEnd; r++) {
-          if (tileAt(c, r) !== '=') continue;
+          if (!isOneWayTile(tileAt(c, r))) continue;
           const ledgeTopY = r * TILE;
           if (ledgeTopY < player.y - 7 || ledgeTopY > player.y + 10) continue;
           if (player.y + player.h <= ledgeTopY + 4) continue;
@@ -1856,8 +1860,8 @@
           player.onGround = true;
           break;
         }
-        // One-way cloud/wooden platform ('=')
-        if (ch === '=' && prevBottom <= botRow * TILE + 4) {
+        // One-way wooden/cloud platform ('=' or 'O')
+        if (isOneWayTile(ch) && prevBottom <= botRow * TILE + 5) {
           player.y = botRow * TILE - player.h;
           player.vy = 0;
           player.onGround = true;
@@ -1914,7 +1918,7 @@
       p.y += p.vy * dt;
       const botR = Math.floor((p.y + p.h) / TILE);
       const midC = Math.floor((p.x + p.w / 2) / TILE);
-      if (p.vy > 0 && (isSolidTile(tileAt(midC, botR)) || tileAt(midC, botR) === '=')) {
+      if (p.vy > 0 && (isSolidTile(tileAt(midC, botR)) || isOneWayTile(tileAt(midC, botR)))) {
         p.y = botR * TILE - p.h;
         p.vy = p.kind === 'star' ? -220 : 0;
       }
@@ -1980,7 +1984,7 @@
       pr.y += pr.vy * dt;
       const botRow = Math.floor((pr.y + pr.h) / TILE);
       const midCol = Math.floor((pr.x + pr.w / 2) / TILE);
-      if (pr.vy >= 0 && (isSolidTile(tileAt(midCol, botRow)) || tileAt(midCol, botRow) === '=')) {
+      if (pr.vy >= 0 && (isSolidTile(tileAt(midCol, botRow)) || isOneWayTile(tileAt(midCol, botRow)))) {
         pr.y = botRow * TILE - pr.h;
         if (pr.kind === 'waterpolo') {
           pr.vy = -195; // Classic Mario-style bouncy waterpolo ball!
@@ -2052,14 +2056,14 @@
       e.y += e.vy * dt;
       const botRow = Math.floor((e.y + e.h) / TILE);
       const midCol = Math.floor((e.x + e.w / 2) / TILE);
-      if (e.vy >= 0 && (isSolidTile(tileAt(midCol, botRow)) || tileAt(midCol, botRow) === '=')) {
+      if (e.vy >= 0 && (isSolidTile(tileAt(midCol, botRow)) || isOneWayTile(tileAt(midCol, botRow)))) {
         e.y = botRow * TILE - e.h;
         e.vy = 0;
 
         // Avoid walking blindly into pits (except sliding shells)
         if (!e.shellSliding) {
           const aheadCol = e.vx > 0 ? Math.floor((e.x + e.w + 2) / TILE) : Math.floor((e.x - 2) / TILE);
-          if (!isSolidTile(tileAt(aheadCol, botRow)) && tileAt(aheadCol, botRow) !== '=') {
+          if (!isSolidTile(tileAt(aheadCol, botRow)) && !isOneWayTile(tileAt(aheadCol, botRow))) {
             e.vx = -e.vx;
           }
         }
@@ -2071,6 +2075,22 @@
             e.hopTimer = 1.05;
           }
         }
+      }
+
+      // Enemies splash / sizzle out if they fall or jump into water or lava!
+      const eHazRow = Math.floor((e.y + e.h - 3) / TILE);
+      const eHazCol = Math.floor((e.x + e.w / 2) / TILE);
+      const eHch = tileAt(eHazCol, eHazRow);
+      if (eHch === 'W' || eHch === 'w') {
+        e.alive = false;
+        spawnParticles(e.x + e.w / 2, e.y + e.h / 2, '#72d8ff', 8, 95);
+        continue;
+      }
+      if (eHch === 'V' || eHch === 'v') {
+        e.alive = false;
+        spawnParticles(e.x + e.w / 2, e.y + e.h / 2, '#ff7b1c', 8, 105);
+        spawnParticles(e.x + e.w / 2, e.y + e.h / 2, '#ffe047', 4, 80);
+        continue;
       }
 
       if (e.y > level.rows * TILE + 40) {
@@ -2235,6 +2255,49 @@
     const visTop = camY - 24;
     const visBottom = camY + VIEW_H + 24;
     const isPiping = !!player.pipeState;
+
+    // Layer 1 (BEHIND tiles): Towering Props, Giant Kraken Tentacles, & Grounded Signposts
+    // Drawing signposts & tree/mast trunks behind tiles hides cut-off bases seamlessly in sand/cloud/grass!
+    if (level.decorProps && window.Sprites.drawDecorProp) {
+      for (const prop of level.decorProps) {
+        if (
+          prop.x + 220 >= visLeft && prop.x - 220 <= visRight &&
+          prop.y + 40 >= visTop && prop.y - (prop.height || 180) - 40 <= visBottom
+        ) {
+          window.Sprites.drawDecorProp(ctx, prop, globalTime);
+        }
+      }
+    }
+    if (level.krakens && window.Sprites.drawKraken) {
+      for (const kr of level.krakens) {
+        if (
+          kr.x + 160 >= visLeft && kr.x - 160 <= visRight &&
+          kr.y + 40 >= visTop && kr.y - 220 <= visBottom
+        ) {
+          window.Sprites.drawKraken(ctx, kr, globalTime);
+        }
+      }
+    }
+    if (level.pipeSigns && window.Sprites.drawPipeSign) {
+      for (const ps of level.pipeSigns) {
+        if (
+          ps.col < startCol - 2 || ps.col > endCol + 2 ||
+          ps.row < startRow - 2 || ps.row > endRow + 2
+        ) continue;
+        window.Sprites.drawPipeSign(ctx, ps, globalTime);
+      }
+    }
+    for (const mp of mathPuzzles) {
+      const cfg = mp.cfg;
+      if (!cfg || !mp.drawSign) continue;
+      if (
+        cfg.signCol < startCol - 4 || cfg.signCol > endCol + 4 ||
+        cfg.signRow < startRow - 3 || cfg.signRow > endRow + 3
+      ) continue;
+      mp.drawSign(ctx, globalTime);
+    }
+
+    // Layer 2: World Tiles
     for (let r = startRow; r <= endRow; r++) {
       for (let c = startCol; c <= endCol; c++) {
         const ch = level.grid[r][c];
@@ -2265,30 +2328,6 @@
       }
     }
 
-    // Draw Decorative Props (Palms, Pirate Ship Masts, Wispy Clouds)
-    if (level.decorProps && window.Sprites.drawDecorProp) {
-      for (const prop of level.decorProps) {
-        if (
-          prop.x + 120 >= visLeft && prop.x - 120 <= visRight &&
-          prop.y + 40 >= visTop && prop.y - (prop.height || 80) - 24 <= visBottom
-        ) {
-          window.Sprites.drawDecorProp(ctx, prop, globalTime);
-        }
-      }
-    }
-
-    // Draw Non-Interactive Animated Kraken Tentacles in Sea
-    if (level.krakens && window.Sprites.drawKraken) {
-      for (const kr of level.krakens) {
-        if (
-          kr.x + 60 >= visLeft && kr.x - 60 <= visRight &&
-          kr.y + 30 >= visTop && kr.y - 80 <= visBottom
-        ) {
-          window.Sprites.drawKraken(ctx, kr, globalTime);
-        }
-      }
-    }
-
     // Draw Moving Platforms (Clouds / Rafts / Elevators)
     for (const mp of movingPlatforms) {
       if (!mp.isVisible || mp.isVisible(camX, camY, viewW, VIEW_H)) {
@@ -2306,17 +2345,6 @@
         ) continue;
         const isOpen = Boolean(solvedMap && solvedMap[gate.id] && solvedMap[gate.id].solved);
         window.Sprites.drawWoodenGateHeader(ctx, gate, isOpen, globalTime);
-      }
-    }
-
-    // Draw Pipe Destination & Two-Way Signs (Level 2)
-    if (level.pipeSigns && window.Sprites.drawPipeSign) {
-      for (const ps of level.pipeSigns) {
-        if (
-          ps.col < startCol - 2 || ps.col > endCol + 2 ||
-          ps.row < startRow - 2 || ps.row > endRow + 2
-        ) continue;
-        window.Sprites.drawPipeSign(ctx, ps, globalTime);
       }
     }
 
@@ -2472,7 +2500,7 @@
           continue;
         }
       }
-      mp.draw(ctx, globalTime, bumpedTiles);
+      mp.draw(ctx, globalTime, bumpedTiles, true);
     }
 
     // Draw Bouncing Lava Fireballs (Podoboos)

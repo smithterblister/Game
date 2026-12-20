@@ -48,12 +48,10 @@
     // =========================================================
     // FLOOR 2 — CLOUD SKYWAY (rows 0..16, ground row 15='O')
     // =========================================================
-    // 1. Left landing cloud (arrives from Start Shore Pizza #1) + stepped climb to PZ2
+    // 1. Left landing cloud (arrives from Start Shore Pizza #1) + jump-through cloud tiers to PZ2
     fillRect(18, 15, 36, 15, 'O');
-    fillRect(20, 13, 21, 13, 'O'); // Step 1 up
-    fillRect(23, 11, 35, 11, 'O'); // Mid tier
-    fillRect(36, 9,  37, 9,  'O'); // Step 2 up
-    fillRect(21, 7,  41, 7,  'O'); // High PZ2 cloud platform
+    fillRect(23, 12, 35, 12, 'O'); // Mid jump-through tier (3 tiles above row 15)
+    fillRect(21, 9,  41, 9,  'O'); // High PZ2 cloud platform (3 tiles above row 12)
 
     // 2. Mid-left stepping cloud with supplies
     fillRect(41, 15, 49, 15, 'O');
@@ -217,8 +215,8 @@
       [25, 13], [27, 13], [29, 13],
       [44, 13], [46, 13],
       [59, 13], [60, 13],
-      // Arc above Moving Cloud path
-      [76, 11], [81, 10], [86, 10], [91, 10], [96, 10], [101, 11],
+      // Arc above higher Moving Cloud path (glides past Warning-Sign cloud to second-to-last cloud!)
+      [76, 9], [82, 9], [88, 9], [94, 9], [100, 9], [106, 9], [112, 9],
       // Second-to-last cloud
       [129, 13], [131, 13], [135, 13], [139, 13], [142, 13], [145, 13],
       // Bonus Treasure Cloud hoard! (28 coins)
@@ -252,7 +250,7 @@
       // Floor 2 — Cloud Skyway
       { kind: 'stomper', col: 136, row: 14 },
       { kind: 'hopper',  col: 146, row: 14 },
-      { kind: 'stomper', col: 32,  row: 10 },
+      { kind: 'stomper', col: 32,  row: 11 },
 
       // Floor 1 — Pirate Ship
       { kind: 'shell',   col: 94,  row: 29 },
@@ -306,10 +304,10 @@
     ];
 
     // =========================================================
-    // MOVING CLOUD PLATFORM (Floor 2 Sky Gap)
+    // MOVING CLOUD PLATFORM (Floor 2 Sky Gap — higher, glides past Warning-Sign cloud!)
     // =========================================================
     const movingPlatforms = [
-      { col: 70, row: 13, widthTiles: 4, dxTiles: 34, dyTiles: 0, speed: 46, pauseSec: 0.65, phase: 0, style: 'cloud' }
+      { col: 69, row: 11.8, widthTiles: 4, dxTiles: 50, dyTiles: 0, speed: 58, pauseSec: 0.65, phase: 0, style: 'cloud' }
     ];
 
     // =========================================================
@@ -352,39 +350,35 @@
     ];
 
     // =========================================================
-    // DECORATIVE PROPS (Palms, Pirate Ship Masts, Wispy Clouds)
+    // DECORATIVE PROPS (Towering Palms & Pirate Ship Masts)
     // =========================================================
     const decorProps = [
       // Start Shore palm
-      { kind: 'palm1', x: 2.5 * 16,   y: 32 * 16 + 2, height: 62 },
+      { kind: 'palm1', x: 2.5 * 16,   y: 32 * 16 + 5, height: 150 },
       // Sand Island palms
-      { kind: 'palm2', x: 45.5 * 16,  y: 32 * 16 + 2, height: 76 },
-      { kind: 'palm3', x: 47.5 * 16,  y: 32 * 16 + 2, height: 48 },
-      { kind: 'palm4', x: 67 * 16,    y: 32 * 16 + 2, height: 68 },
+      { kind: 'palm2', x: 45.5 * 16,  y: 32 * 16 + 5, height: 172 },
+      { kind: 'palm3', x: 47.5 * 16,  y: 32 * 16 + 5, height: 112 },
+      { kind: 'palm4', x: 67 * 16,    y: 32 * 16 + 5, height: 158 },
       // Pirate Ship masts
-      { kind: 'mastSail',   x: 96.5 * 16,  y: 30 * 16 + 2, height: 118 },
-      { kind: 'mastPirate', x: 114.5 * 16, y: 30 * 16 + 2, height: 128 },
+      { kind: 'mastSail',   x: 96.5 * 16,  y: 30 * 16 + 4, height: 118 },
+      { kind: 'mastPirate', x: 114.5 * 16, y: 30 * 16 + 4, height: 128 },
       // End Shore palms
-      { kind: 'palm5', x: 158 * 16,   y: 32 * 16 + 2, height: 64 },
-      { kind: 'palm1', x: 173 * 16,   y: 32 * 16 + 2, height: 58, flipX: true },
-      // Subtle wispy clouds on Floor 2
-      { kind: 'wispyCloud', x: 50 * 16,  y: 6 * 16, height: 28 },
-      { kind: 'wispyCloud', x: 96 * 16,  y: 5 * 16, height: 32, flipX: true },
-      { kind: 'wispyCloud', x: 144 * 16, y: 6 * 16, height: 28 }
+      { kind: 'palm5', x: 158 * 16,   y: 32 * 16 + 5, height: 152 },
+      { kind: 'palm1', x: 173 * 16,   y: 32 * 16 + 5, height: 145, flipX: true }
     ];
 
     // =========================================================
-    // NON-INTERACTIVE ANIMATED KRAKEN TENTACLES IN SEA
+    // NON-INTERACTIVE ANIMATED GIANT KRAKEN TENTACLES IN SEA
     // =========================================================
     const krakens = [
       // Gap #1
-      { x: 28.5 * 16,  y: 32 * 16 + 14, scale: 1.05, phase: 0.0 },
-      { x: 34.5 * 16,  y: 32 * 16 + 15, scale: 0.78, flipX: true, phase: 2.4 },
+      { x: 28.5 * 16,  y: 32 * 16 + 10, scale: 1.05, phase: 0.0 },
+      { x: 34.5 * 16,  y: 32 * 16 + 10, scale: 0.80, flipX: true, phase: 2.4 },
       // Gap #2
-      { x: 77.5 * 16,  y: 32 * 16 + 14, scale: 1.10, phase: 1.3 },
+      { x: 77.5 * 16,  y: 32 * 16 + 10, scale: 1.10, phase: 1.3 },
       // Gap #3
-      { x: 141.0 * 16, y: 32 * 16 + 14, scale: 1.15, phase: 4.1 },
-      { x: 147.5 * 16, y: 32 * 16 + 15, scale: 0.85, flipX: true, phase: 0.7 }
+      { x: 141.0 * 16, y: 32 * 16 + 10, scale: 1.12, phase: 4.1 },
+      { x: 147.5 * 16, y: 32 * 16 + 10, scale: 0.85, flipX: true, phase: 0.7 }
     ];
 
     // =========================================================
@@ -434,10 +428,10 @@
         id: 'PZ2',
         label: 'PZ2',
         signCol: 23,
-        signRow: 6,
+        signRow: 8,
         blockCols: [28, 30, 32, 34],
         resetCol: 36,
-        blockRow: 3,
+        blockRow: 5,
         revealTiles: gateRevealTiles(182),
         rewardExtraLife: false
       },

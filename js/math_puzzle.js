@@ -259,8 +259,7 @@
         }
       },
 
-      draw(ctx, time, bumpedTiles) {
-        // 1. Draw Ledge Equation Sign at (signCol, signRow)
+      drawSign(ctx, time) {
         const sx = Math.round(cfg.signCol * TILE);
         const sy = Math.round(cfg.signRow * TILE);
         const label = instance.solved ? `${eq.text} = ${eq.answer}` : `${eq.text} = ?`;
@@ -271,7 +270,6 @@
         const bx = Math.round(sx + 8 - boardW / 2);
         const by = sy - 16;
 
-        // Check if HD Illustrated assets are active & ready
         const isHd = Boolean(
           typeof window !== 'undefined' &&
           window.GameOptions &&
@@ -281,19 +279,16 @@
         );
         const hdReady = (img) => Boolean(img && img.complete && img.naturalWidth > 0);
         const hdSign = isHd ? window.SpritesHD.getAsset('sign_wood') : null;
-        const hdBlue = isHd ? window.SpritesHD.getAsset('math_blue') : null;
-        const hdGold = isHd ? window.SpritesHD.getAsset('math_gold') : null;
-        const hdRed = isHd ? window.SpritesHD.getAsset('math_red') : null;
 
         if (hdReady(hdSign)) {
-          // Keep the HD wooden sign at a neat, regular size proportional to the players
+          // Keep the HD wooden sign at a neat, regular size proportional to the players; tuck base into ground behind tiles
           const sw = 52;
           const sh = Math.round(sw * 0.78);
           const sbx = Math.round(sx + 8 - sw / 2);
-          const sby = sy + TILE - sh + 2;
+          const sby = sy + TILE - sh + 6;
           ctx.drawImage(hdSign, sbx, sby, sw, sh);
 
-          // Optional puzzle identifier (PZ0, PZ1, PZ2) floats neatly above the wooden sign
+          // Optional puzzle identifier (PZ0, PZ1, PZ2, PZX) floats neatly above the wooden sign
           if (cfg.label) {
             const lbl = String(cfg.label);
             const lblTextW = (spr && spr.measurePixelText) ? spr.measurePixelText(lbl, 0.9) : lbl.length * 5.5;
@@ -357,11 +352,11 @@
             ctx.restore();
           }
         } else {
-          // Wooden post anchored onto row (signRow + 1)
+          // Wooden post anchored 4px into row (signRow + 1) so bottom hides cleanly behind tiles
           ctx.fillStyle = '#78350f';
-          ctx.fillRect(sx + 5, by + boardH, 6, sy + TILE - (by + boardH));
+          ctx.fillRect(sx + 5, by + boardH, 6, sy + TILE + 4 - (by + boardH));
           ctx.fillStyle = '#92400e';
-          ctx.fillRect(sx + 6, by + boardH, 2, sy + TILE - (by + boardH));
+          ctx.fillRect(sx + 6, by + boardH, 2, sy + TILE + 4 - (by + boardH));
 
           // Sign frame
           ctx.fillStyle = instance.solved ? '#854d0e' : '#451a03';
@@ -422,6 +417,26 @@
             ctx.restore();
           }
         }
+      },
+
+      draw(ctx, time, bumpedTiles, skipSign = false) {
+        // 1. Draw Ledge Equation Sign at (signCol, signRow) unless caller layered it behind tiles
+        if (!skipSign) {
+          instance.drawSign(ctx, time);
+        }
+
+        const spr = (typeof window !== 'undefined' && window.Sprites) ? window.Sprites : null;
+        const isHd = Boolean(
+          typeof window !== 'undefined' &&
+          window.GameOptions &&
+          window.GameOptions.graphics === 'hd' &&
+          window.SpritesHD &&
+          window.SpritesHD.getAsset
+        );
+        const hdReady = (img) => Boolean(img && img.complete && img.naturalWidth > 0);
+        const hdBlue = isHd ? window.SpritesHD.getAsset('math_blue') : null;
+        const hdGold = isHd ? window.SpritesHD.getAsset('math_gold') : null;
+        const hdRed = isHd ? window.SpritesHD.getAsset('math_red') : null;
 
         // 2. Draw 4 Bumpable Digit Blocks
         for (let i = 0; i < blockCols.length; i++) {

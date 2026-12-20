@@ -582,7 +582,7 @@ window.SpritesHD = (function () {
       const sw = sign.icon === 'twoWay' ? 28 : 30;
       const sh = Math.round(sw * (assets.signWood.naturalHeight / assets.signWood.naturalWidth));
       const bx = Math.round(cx - sw / 2);
-      const by = groundY - sh + 1;
+      const by = groundY - sh + 5;
       ctx.drawImage(assets.signWood, bx, by, sw, sh);
 
       if (sign.icon === 'twoWay') {
@@ -1005,8 +1005,8 @@ window.SpritesHD = (function () {
     }
     const kScale = (kraken && kraken.scale) || 1;
     const bob = Math.sin(time * 2.4 + phase) * 2.5;
-    // All 6 sliced frames share a uniform scale with tallest frame = 180px
-    const drawH = 46 * kScale * (img.naturalHeight / 180);
+    // All 6 sliced frames share a uniform scale with tallest frame = 460px, bottom root centered!
+    const drawH = 125 * kScale * (img.naturalHeight / 460);
     const drawW = drawH * (img.naturalWidth / img.naturalHeight);
 
     ctx.save();

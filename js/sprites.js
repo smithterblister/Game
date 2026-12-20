@@ -1699,7 +1699,7 @@ window.Sprites16Bit = (function () {
       const boardH = 22;
       const bx = Math.round(cx - boardW / 2);
       const by = groundY - 30;
-      const postH = groundY - (by + boardH);
+      const postH = groundY + 4 - (by + boardH);
 
       px(ctx, cx - 2, by + boardH, 4, postH, '#5c3012');
       px(ctx, cx - 1, by + boardH, 2, postH, '#8f4e22');
@@ -1732,7 +1732,7 @@ window.Sprites16Bit = (function () {
     const boardH = 15;
     const bx = Math.round(cx - boardW / 2);
     const by = groundY - 24;
-    const postH = groundY - (by + boardH);
+    const postH = groundY + 4 - (by + boardH);
 
     px(ctx, cx - 2, by + boardH, 4, postH, '#5c3012');
     px(ctx, cx - 1, by + boardH, 2, postH, '#8f4e22');
@@ -1798,7 +1798,7 @@ window.Sprites16Bit = (function () {
     if (!kraken) return;
     const phase = kraken.phase || 0;
     const sc = kraken.scale || 1;
-    const h = 42 * sc;
+    const h = 115 * sc;
     const wave = Math.sin(time * 3.5 + phase) * 8 * sc;
     const bob = Math.sin(time * 2.4 + phase) * 2.5;
     ctx.save();

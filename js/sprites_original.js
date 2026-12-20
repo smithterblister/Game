@@ -910,7 +910,7 @@ window.SpritesOriginal = (function () {
       const boardH = 22;
       const bx = Math.round(cx - boardW / 2);
       const by = groundY - 30;
-      px(ctx, cx - 2, by + boardH, 4, groundY - (by + boardH), '#5c3012');
+      px(ctx, cx - 2, by + boardH, 4, groundY + 4 - (by + boardH), '#5c3012');
       px(ctx, bx, by, boardW, boardH, '#3b1d08');
       px(ctx, bx + 2, by + 2, boardW - 4, boardH - 4, '#1e293b');
       const col = Math.floor((time || 0) * 4) % 2 === 0 ? '#4ade80' : '#22c55e';
@@ -929,7 +929,7 @@ window.SpritesOriginal = (function () {
     const boardH = 15;
     const bx = Math.round(cx - boardW / 2);
     const by = groundY - 24;
-    px(ctx, cx - 2, by + boardH, 4, groundY - (by + boardH), '#5c3012');
+    px(ctx, cx - 2, by + boardH, 4, groundY + 4 - (by + boardH), '#5c3012');
     px(ctx, bx, by, boardW, boardH, '#3b1d08');
     px(ctx, bx + 2, by + 2, boardW - 4, boardH - 4, '#1e293b');
     ctx.save();
