@@ -19,7 +19,7 @@
   let optCursor = 0; // 0 = Map, 1 = Graphics, 2 = Math, 3 = Toot, 4 = Sound, 5 = Back
   let pauseCursor = 0; // 0 = Continue, 1 = Back to Main Menu
   const gameOptions = {
-    map: 'v2',          // 'v2' (3 Floors) | 'level2' | 'original'
+    map: 'v2',          // 'v2' (Level 1) | 'level2' | 'level3' | 'original'
     graphics: 'hd',     // 'hd' (HD Illustrated) | '16bit' (16-Bit Plus) | 'original'
     mathMode: 'player'  // 'player' (easier for Marci) | 'same'
   };
@@ -36,6 +36,7 @@
   let player = null;
   let enemies = [];
   let pickups = [];
+  let extraLives = [];
   let pizzaLaunchers = [];
   let mathPuzzles = [];
   let rotatingHazards = [];
@@ -120,6 +121,8 @@
         optMapLabelEl.textContent = 'Map: Original map';
       } else if (gameOptions.map === 'level2') {
         optMapLabelEl.textContent = 'Map: Level 2 (3 Floors)';
+      } else if (gameOptions.map === 'level3') {
+        optMapLabelEl.textContent = 'Map: Level 3 (Pirate Sea)';
       } else {
         optMapLabelEl.textContent = 'Map: Level 1 (3 Floors)';
       }
@@ -162,7 +165,8 @@
   function activateOptionItem(idx) {
     if (idx === 0) {
       if (gameOptions.map === 'v2') gameOptions.map = 'level2';
-      else if (gameOptions.map === 'level2') gameOptions.map = 'original';
+      else if (gameOptions.map === 'level2') gameOptions.map = 'level3';
+      else if (gameOptions.map === 'level3') gameOptions.map = 'original';
       else gameOptions.map = 'v2';
     } else if (idx === 1) {
       if (gameOptions.graphics === 'hd') gameOptions.graphics = '16bit';
@@ -470,9 +474,10 @@
       score: 0,
       coins: 0,
       power: 0, // 0 = small, 1 = super, 2 = signature power-up
-      currentLevel: gameOptions.map === 'level2' ? 2 : 1,
+      currentLevel: gameOptions.map === 'level3' ? 3 : (gameOptions.map === 'level2' ? 2 : 1),
       pendingNextLevel: 0,
       solvedPuzzles: Object.create(null),
+      collectedExtraLives: Object.create(null),
       checkpointReached: false,
       cleared: false
     };
@@ -503,6 +508,8 @@
     const rec = currentRecord();
     if (gameOptions.map === 'original' || !window.LEVEL_1_V2) {
       level = window.LEVEL_1.build();
+    } else if (rec.currentLevel === 3 && window.LEVEL_3) {
+      level = window.LEVEL_3.build();
     } else if (rec.currentLevel === 2 && window.LEVEL_2) {
       level = window.LEVEL_2.build();
     } else {
@@ -511,6 +518,16 @@
     bumpedTiles.clear();
     springStates.clear();
     pickups = [];
+    extraLives = (level.extraLives || [])
+      .filter((el) => !(el.id && rec.collectedExtraLives && rec.collectedExtraLives[el.id]))
+      .map((el) => ({
+        ...el,
+        x: el.col * TILE + 1,
+        y: el.row * TILE,
+        w: 14,
+        h: 14,
+        collected: false
+      }));
     pizzaLaunchers = (level.pizzaLaunchers || []).map((pl) => ({
       ...pl,
       x: pl.col * TILE + 1,
@@ -634,11 +651,12 @@
 
   function switchToNextTurn() {
     const curRec = playersData[activeSlot];
-    if (curRec && curRec.pendingNextLevel === 2) {
-      curRec.currentLevel = 2;
+    if (curRec && curRec.pendingNextLevel > 0) {
+      curRec.currentLevel = curRec.pendingNextLevel;
       curRec.pendingNextLevel = 0;
       curRec.checkpointReached = false;
       curRec.solvedPuzzles = Object.create(null);
+      curRec.collectedExtraLives = Object.create(null);
     }
 
     if (numPlayers === 2) {
@@ -1629,6 +1647,21 @@
       }
     }
 
+    // Collect bonus +1 Extra Life medallions (e.g. Level 3 Bonus Cloud)
+    for (const el of extraLives) {
+      if (el.collected) continue;
+      if (aabb(player, el)) {
+        el.collected = true;
+        if (el.id) rec.collectedExtraLives[el.id] = true;
+        rec.lives++;
+        rec.score += 1000;
+        window.SoundFX.powerupCollect();
+        addPopup(el.x + 7, el.y - 10, '1-UP! ♥', '#4ade80', true, '#14532d');
+        spawnParticles(el.x + 7, el.y + 7, '#4ade80', 10, 95);
+        spawnParticles(el.x + 7, el.y + 7, '#ffe033', 8, 85);
+      }
+    }
+
     // Check Mid-Level Checkpoint
     if (!rec.checkpointReached) {
       const cpX = level.checkpoint.col * TILE;
@@ -1651,15 +1684,19 @@
       player.vx = 0;
       player.vy = 0;
       const advanceToLvl2 = gameOptions.map !== 'original' && rec.currentLevel === 1 && window.LEVEL_2;
+      const advanceToLvl3 = gameOptions.map !== 'original' && rec.currentLevel === 2 && window.LEVEL_3;
       if (advanceToLvl2) {
         rec.pendingNextLevel = 2;
+      } else if (advanceToLvl3) {
+        rec.pendingNextLevel = 3;
       } else {
         rec.cleared = true;
       }
       rec.score += 1000;
       window.SoundFX.stopMusic();
       window.SoundFX.flagpole();
-      addPopup(poleX, player.y - 10, advanceToLvl2 ? 'LEVEL 1 CLEAR!' : 'COURSE CLEAR!', '#ffe033', true);
+      const clearMsg = advanceToLvl2 ? 'LEVEL 1 CLEAR!' : (advanceToLvl3 ? 'LEVEL 2 CLEAR!' : 'COURSE CLEAR!');
+      addPopup(poleX, player.y - 10, clearMsg, '#ffe033', true);
       spawnParticles(poleX, player.y, '#ffe033', 18, 120);
       return;
     }
@@ -2335,10 +2372,45 @@
       }
     }
 
-    // Draw pickups & active Pizza Slice launchers
+    // Draw pickups, bonus +1 Extra Life medallions & active Pizza Slice launchers
     for (const p of pickups) {
       if (p.x + p.w >= visLeft && p.x <= visRight && p.y + p.h >= visTop && p.y <= visBottom) {
         window.Sprites.drawPickup(ctx, p, globalTime);
+      }
+    }
+    for (const el of extraLives) {
+      if (el.collected) continue;
+      if (el.x + el.w >= visLeft && el.x <= visRight && el.y + el.h >= visTop && el.y <= visBottom) {
+        const bob = Math.sin(globalTime * 4.5 + el.x * 0.1) * 2.2;
+        const cx = el.x + el.w / 2;
+        const cy = el.y + el.h / 2 + bob;
+        ctx.save();
+        ctx.fillStyle = 'rgba(74, 222, 128, 0.30)';
+        ctx.beginPath();
+        ctx.arc(cx, cy, 10 + Math.sin(globalTime * 6) * 1.4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#15803d';
+        ctx.strokeStyle = '#fde047';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 7.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        window.Sprites.drawPixelText(ctx, '♥', cx, cy + 0.5, {
+          align: 'center',
+          baseline: 'middle',
+          scale: 0.95,
+          color: '#fef08a',
+          shadow: '#052e16'
+        });
+        window.Sprites.drawPixelText(ctx, '1-UP', cx, cy - 12, {
+          align: 'center',
+          baseline: 'middle',
+          scale: 0.85,
+          color: '#86efac',
+          shadow: '#052e16'
+        });
+        ctx.restore();
       }
     }
     for (const pl of pizzaLaunchers) {
