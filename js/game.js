@@ -1674,11 +1674,17 @@
       }
     }
 
-    // Check Mid-Level Checkpoint
+    // Check Mid-Level Checkpoint (locked to checkpoint's own floor!)
     if (!rec.checkpointReached) {
       const cpX = level.checkpoint.col * TILE;
       const cpY = (level.checkpoint.row + 1) * TILE;
-      if (player.x + player.w >= cpX && Math.abs((player.y + player.h) - cpY) <= 96) {
+      const cpBot = player.y + player.h;
+      if (
+        player.x + player.w >= cpX &&
+        player.x <= cpX + 48 &&
+        cpBot >= cpY - 80 &&
+        cpBot <= cpY + 12
+      ) {
         rec.checkpointReached = true;
         window.SoundFX.checkpoint();
         addPopup(cpX + 8, level.checkpoint.row * TILE - 34, 'CHECKPOINT!', '#7bf075', true);
@@ -1686,10 +1692,16 @@
       }
     }
 
-    // Check Finish Flagpole!
+    // Check Finish Flagpole (strictly pole height above ground — never triggers from Floor 0 below!)
     const poleX = level.flagpoleCol * TILE;
     const poleBaseY = level.groundRow * TILE;
-    if (player.x + player.w >= poleX - 2 && Math.abs((player.y + player.h) - poleBaseY) <= 160) {
+    const poleBot = player.y + player.h;
+    if (
+      player.x + player.w >= poleX - 2 &&
+      player.x <= poleX + 32 &&
+      poleBot >= poleBaseY - 160 &&
+      poleBot <= poleBaseY + 12
+    ) {
       mode = 'flagpole';
       stateTimer = 0;
       player.x = poleX - player.w + 2;
