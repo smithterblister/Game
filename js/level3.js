@@ -88,10 +88,10 @@
     // 1. Start Shore (sand) + raised wooden stairs with walk-through tunnel underneath + Pizza #1 + Two-Way Pipe <-> Floor 0
     fillRect(0, 32, 17, 32, 'N');
     fillRect(0, 33, 17, 33, 'n');
-    setTile(6, 29, 'X');
-    setTile(7, 28, 'X');
-    setTile(8, 27, 'X');
-    setTile(9, 26, 'X');
+    setTile(6, 29, 'H');
+    setTile(7, 28, 'H');
+    setTile(8, 27, 'H');
+    setTile(9, 26, 'H');
     addPipe(13, 30, 31);
 
     // 2. Impossible Sea Gap #1 (cols 18..41)

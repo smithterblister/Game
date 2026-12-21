@@ -122,21 +122,21 @@
 
       // Live stats neatly centered inside the painted dark brick TV screen!
       const tvCx = dx + dw * 0.496;
-      const tvTop = dy + dh * 0.565;
-      const tvH = dh * 0.275;
+      const tvTop = dy + dh * 0.625;
+      const tvH = dh * 0.168;
       if (spr && spr.drawPixelText) {
-        spr.drawPixelText(ctx, slide.tvHeader || '', tvCx, tvTop + tvH * 0.14, {
-          align: 'center', baseline: 'middle', scale: 1.0, color: '#fde047', shadow: '#090d1a'
+        spr.drawPixelText(ctx, slide.tvHeader || '', tvCx, tvTop + tvH * 0.10, {
+          align: 'center', baseline: 'middle', scale: 0.88, color: '#fde047', shadow: '#090d1a'
         });
-        spr.drawPixelText(ctx, `SCORE: ${String(slide.score || 0).padStart(6, '0')}`, tvCx, tvTop + tvH * 0.39, {
-          align: 'center', baseline: 'middle', scale: 1.08, color: '#ffffff', shadow: '#090d1a'
+        spr.drawPixelText(ctx, `SCORE: ${String(slide.score || 0).padStart(6, '0')}`, tvCx, tvTop + tvH * 0.37, {
+          align: 'center', baseline: 'middle', scale: 0.98, color: '#ffffff', shadow: '#090d1a'
         });
-        spr.drawPixelText(ctx, `COINS: ${String(slide.coins || 0).padStart(2, '0')}   •   ♥ x ${slide.lives || 0}`, tvCx, tvTop + tvH * 0.63, {
-          align: 'center', baseline: 'middle', scale: 0.92, color: '#7dd3fc', shadow: '#090d1a'
+        spr.drawPixelText(ctx, `COINS: ${String(slide.coins || 0).padStart(2, '0')}   •   ♥ x ${slide.lives || 0}`, tvCx, tvTop + tvH * 0.64, {
+          align: 'center', baseline: 'middle', scale: 0.84, color: '#7dd3fc', shadow: '#090d1a'
         });
         const promptCol = Math.floor(t * 2.5) % 2 === 0 ? '#4ade80' : '#fef08a';
-        spr.drawPixelText(ctx, slide.footer || 'PRESS A / SPACE', tvCx, tvTop + tvH * 0.87, {
-          align: 'center', baseline: 'middle', scale: 0.82, color: promptCol, shadow: '#090d1a'
+        spr.drawPixelText(ctx, slide.footer || 'PRESS A / SPACE', tvCx, tvTop + tvH * 0.90, {
+          align: 'center', baseline: 'middle', scale: 0.74, color: promptCol, shadow: '#090d1a'
         });
       }
       ctx.restore();
