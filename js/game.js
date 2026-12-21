@@ -613,15 +613,14 @@
             rec.cleared = true;
             window.SoundFX.stopMusic();
             window.SoundFX.flagpole();
-            if (window.CutscenePlayer) {
+            if (gameOptions.graphics === 'hd' && window.CutscenePlayer) {
               mode = 'cutscene';
               window.CutscenePlayer.start([
                 {
-                  imageSrc: 'assets/hd/cutscene_win.png',
-                  title: 'BÉLA IS SAVED!',
-                  subtitle: `${rec.charCfg.name} DEFEATED KING CHESTNUT!`,
-                  footer: 'PRESS A / ENTER TO FINISH',
-                  kind: 'victory'
+                  imageSrc: 'assets/hd/cutscene_ending.jpg',
+                  fullScreen: true,
+                  barLeft: `BÉLA IS SAVED!  •  SCORE ${rec.score}  •  COINS ${rec.coins}`,
+                  footer: 'PRESS A / SPACE TO FINISH'
                 }
               ], () => {
                 mode = 'playing';
@@ -3155,14 +3154,48 @@
       flagDropY = Math.min(108, flagDropY + 120 * dt);
       updateParticlesAndPopups(dt);
       if (stateTimer > 2.2) {
-        switchToNextTurn();
+        const rec = currentRecord();
+        if (gameOptions.graphics === 'hd' && window.CutscenePlayer && rec) {
+          const broKey = rec.charCfg.id === 'broB' ? 'marci' : 'miksa';
+          mode = 'cutscene';
+          window.CutscenePlayer.start([
+            {
+              imageSrc: `assets/hd/cutscene_victory_${broKey}.jpg`,
+              fullScreen: true,
+              barLeft: `${(level && level.name) || 'COURSE'} CLEAR!  •  SCORE ${rec.score}  •  COINS ${rec.coins}`,
+              footer: 'PRESS A / SPACE'
+            }
+          ], () => {
+            mode = 'playing';
+            switchToNextTurn();
+          });
+        } else {
+          switchToNextTurn();
+        }
       }
     } else if (mode === 'dying') {
       stateTimer -= dt;
       player.vy += 820 * dt;
       player.y += player.vy * dt;
       if (stateTimer <= 0) {
-        switchToNextTurn();
+        const rec = currentRecord();
+        if (rec && rec.lives <= 0 && gameOptions.graphics === 'hd' && window.CutscenePlayer) {
+          const broKey = rec.charCfg.id === 'broB' ? 'marci' : 'miksa';
+          mode = 'cutscene';
+          window.CutscenePlayer.start([
+            {
+              imageSrc: `assets/hd/cutscene_defeat_${broKey}.jpg`,
+              fullScreen: true,
+              barLeft: `GAME OVER — ${rec.charCfg.name.toUpperCase()}  •  SCORE ${rec.score}  •  COINS ${rec.coins}`,
+              footer: 'PRESS A / SPACE'
+            }
+          ], () => {
+            mode = 'playing';
+            switchToNextTurn();
+          });
+        } else {
+          switchToNextTurn();
+        }
       }
     } else if (mode === 'cutscene' && window.CutscenePlayer) {
       window.CutscenePlayer.update(dt, inp);
@@ -3180,6 +3213,15 @@
     requestAnimationFrame(tick);
   }
 
+  if (window.CutscenePlayer && window.CutscenePlayer.preload) {
+    window.CutscenePlayer.preload([
+      'assets/hd/cutscene_victory_miksa.jpg',
+      'assets/hd/cutscene_victory_marci.jpg',
+      'assets/hd/cutscene_defeat_miksa.jpg',
+      'assets/hd/cutscene_defeat_marci.jpg',
+      'assets/hd/cutscene_ending.jpg'
+    ]);
+  }
   syncTitleScreenUI();
   syncPauseUI();
   requestAnimationFrame(tick);

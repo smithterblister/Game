@@ -24,6 +24,13 @@
     return img;
   }
 
+  function preload(urls) {
+    if (!Array.isArray(urls)) return;
+    for (const u of urls) {
+      if (u) loadCached(u);
+    }
+  }
+
   function start(slideList, callback) {
     slides = Array.isArray(slideList) && slideList.length > 0
       ? slideList
@@ -66,6 +73,48 @@
     const slide = slides[slideIdx];
     const t = time || 0;
     const img = slide.imageSrc ? loadCached(slide.imageSrc) : null;
+
+    // Full-screen painted cutscene mode (no duplicate sky title, slim bottom ribbon!)
+    if (slide.fullScreen && img && img.complete && img.naturalWidth > 0) {
+      ctx.save();
+      ctx.fillStyle = '#0b1020';
+      ctx.fillRect(0, 0, viewW, viewH);
+      const fade = Math.min(1, slideTimer / 0.30);
+      ctx.globalAlpha = fade;
+      const scale = Math.max(viewW / img.naturalWidth, viewH / img.naturalHeight);
+      const dw = img.naturalWidth * scale;
+      const dh = img.naturalHeight * scale;
+      ctx.drawImage(img, (viewW - dw) / 2, (viewH - dh) / 2, dw, dh);
+      ctx.globalAlpha = 1;
+
+      // Slim dark translucent ribbon along the bottom edge
+      const barH = 26;
+      ctx.fillStyle = 'rgba(10, 15, 30, 0.80)';
+      ctx.fillRect(0, viewH - barH, viewW, barH);
+      ctx.fillStyle = '#fbbf24';
+      ctx.fillRect(0, viewH - barH, viewW, 1.5);
+
+      const spr = typeof window !== 'undefined' ? window.Sprites : null;
+      if (spr && spr.drawPixelText) {
+        spr.drawPixelText(ctx, slide.barLeft || slide.title || '', 12, viewH - barH / 2, {
+          align: 'left',
+          baseline: 'middle',
+          scale: 0.88,
+          color: '#fef08a',
+          shadow: '#090d1a'
+        });
+        const promptCol = Math.floor(t * 2.5) % 2 === 0 ? '#4ade80' : '#ffffff';
+        spr.drawPixelText(ctx, slide.footer || 'PRESS A / SPACE', viewW - 12, viewH - barH / 2, {
+          align: 'right',
+          baseline: 'middle',
+          scale: 0.82,
+          color: promptCol,
+          shadow: '#090d1a'
+        });
+      }
+      ctx.restore();
+      return;
+    }
 
     ctx.save();
     // Royal storybook backdrop
@@ -190,6 +239,7 @@
 
   const root = typeof window !== 'undefined' ? window : globalThis;
   root.CutscenePlayer = {
+    preload,
     start,
     isActive,
     advance,
