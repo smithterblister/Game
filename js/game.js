@@ -511,7 +511,7 @@
       imageSrc: 'assets/hd/story_2.jpg',
       layout: 'story',
       allowSkip: true,
-      caption: 'Áthurcolták szegény Bélát a hídon, egyenesen a várba...'
+      caption: 'Áthurcolták szegényt a hídon, egyenesen a várba...'
     },
     {
       imageSrc: 'assets/hd/story_3.jpg',
@@ -523,7 +523,7 @@
       imageSrc: 'assets/hd/story_4.jpg',
       layout: 'story',
       allowSkip: true,
-      caption: 'Miksa és Marci azonnal útnak indulnak, hogy megmentsék Bélát!'
+      caption: 'Miksa és Marci azonnal útnak indultak, hogy megmentsék a barátjukat!'
     }
   ];
 
