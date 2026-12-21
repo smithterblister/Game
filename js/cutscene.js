@@ -48,22 +48,31 @@
     return active;
   }
 
+  function finishAll() {
+    active = false;
+    const done = onDone;
+    onDone = null;
+    if (done) done();
+  }
+
   function advance() {
     if (!active) return;
     slideIdx++;
     slideTimer = 0;
     if (slideIdx >= slides.length) {
-      active = false;
-      const done = onDone;
-      onDone = null;
-      if (done) done();
+      finishAll();
     }
   }
 
   function update(dt, inp) {
     if (!active) return;
     slideTimer += dt;
-    if (slideTimer >= 0.6 && inp && (inp.confirmPressed || inp.jumpPressed)) {
+    const cur = slides[slideIdx];
+    if (cur && cur.allowSkip && slideTimer >= 0.3 && inp && inp.backPressed) {
+      finishAll();
+      return;
+    }
+    if (slideTimer >= 0.55 && inp && (inp.confirmPressed || inp.jumpPressed)) {
       advance();
     }
   }
@@ -74,7 +83,128 @@
     const t = time || 0;
     const img = slide.imageSrc ? loadCached(slide.imageSrc) : null;
 
-    // Full-screen painted cutscene mode (no duplicate sky title, slim bottom ribbon!)
+    // 1. Brick-TV Scoreboard Layout (Victory_2 / Defeat_2!)
+    if (slide.layout === 'scoreboard' && img && img.complete && img.naturalWidth > 0) {
+      ctx.save();
+      ctx.fillStyle = '#0b1020';
+      ctx.fillRect(0, 0, viewW, viewH);
+      const fade = Math.min(1, slideTimer / 0.28);
+      ctx.globalAlpha = fade;
+      const scale = Math.max(viewW / img.naturalWidth, viewH / img.naturalHeight);
+      const dw = img.naturalWidth * scale;
+      const dh = img.naturalHeight * scale;
+      const dx = (viewW - dw) / 2;
+      const dy = (viewH - dh) / 2;
+      ctx.drawImage(img, dx, dy, dw, dh);
+      ctx.globalAlpha = 1;
+
+      const hd = (typeof window !== 'undefined' && window.SpritesHD) ? window.SpritesHD : null;
+      const spr = typeof window !== 'undefined' ? window.Sprites : null;
+
+      // Chunky Lilita One banner in the open blue sky!
+      if (slide.bannerTitle) {
+        const isDefeat = slide.isDefeat;
+        if (hd && hd.drawBannerText) {
+          hd.drawBannerText(ctx, slide.bannerTitle, viewW / 2, dy + dh * 0.22, {
+            size: 38,
+            align: 'center',
+            baseline: 'middle',
+            topColor: isDefeat ? '#fecaca' : '#fff59d',
+            botColor: isDefeat ? '#dc2626' : '#f59e0b',
+            outline: '#2b1b17'
+          });
+        } else if (spr && spr.drawPixelText) {
+          spr.drawPixelText(ctx, slide.bannerTitle, viewW / 2, dy + dh * 0.22, {
+            align: 'center', baseline: 'middle', scale: 2.8, color: isDefeat ? '#f87171' : '#fde047', shadow: '#2b1b17'
+          });
+        }
+      }
+
+      // Live stats neatly centered inside the painted dark brick TV screen!
+      const tvCx = dx + dw * 0.496;
+      const tvTop = dy + dh * 0.565;
+      const tvH = dh * 0.275;
+      if (spr && spr.drawPixelText) {
+        spr.drawPixelText(ctx, slide.tvHeader || '', tvCx, tvTop + tvH * 0.14, {
+          align: 'center', baseline: 'middle', scale: 1.0, color: '#fde047', shadow: '#090d1a'
+        });
+        spr.drawPixelText(ctx, `SCORE: ${String(slide.score || 0).padStart(6, '0')}`, tvCx, tvTop + tvH * 0.39, {
+          align: 'center', baseline: 'middle', scale: 1.08, color: '#ffffff', shadow: '#090d1a'
+        });
+        spr.drawPixelText(ctx, `COINS: ${String(slide.coins || 0).padStart(2, '0')}   •   ♥ x ${slide.lives || 0}`, tvCx, tvTop + tvH * 0.63, {
+          align: 'center', baseline: 'middle', scale: 0.92, color: '#7dd3fc', shadow: '#090d1a'
+        });
+        const promptCol = Math.floor(t * 2.5) % 2 === 0 ? '#4ade80' : '#fef08a';
+        spr.drawPixelText(ctx, slide.footer || 'PRESS A / SPACE', tvCx, tvTop + tvH * 0.87, {
+          align: 'center', baseline: 'middle', scale: 0.82, color: promptCol, shadow: '#090d1a'
+        });
+      }
+      ctx.restore();
+      return;
+    }
+
+    // 2. Opening Story Layout (Story1..4 with warm Hungarian storybook caption bar!)
+    if (slide.layout === 'story' && img && img.complete && img.naturalWidth > 0) {
+      ctx.save();
+      ctx.fillStyle = '#0b1020';
+      ctx.fillRect(0, 0, viewW, viewH);
+      const fade = Math.min(1, slideTimer / 0.35);
+      ctx.globalAlpha = fade;
+      const scale = Math.max(viewW / img.naturalWidth, viewH / img.naturalHeight);
+      const dw = img.naturalWidth * scale;
+      const dh = img.naturalHeight * scale;
+      ctx.drawImage(img, (viewW - dw) / 2, (viewH - dh) / 2, dw, dh);
+      ctx.globalAlpha = 1;
+
+      const barH = 38;
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.86)';
+      ctx.fillRect(0, viewH - barH, viewW, barH);
+      ctx.fillStyle = '#fbbf24';
+      ctx.fillRect(0, viewH - barH, viewW, 2);
+
+      const spr = typeof window !== 'undefined' ? window.Sprites : null;
+      if (spr && spr.drawPixelText) {
+        // Hungarian story caption
+        spr.drawPixelText(ctx, slide.caption || '', viewW / 2 - 14, viewH - barH / 2 + 1, {
+          align: 'center',
+          baseline: 'middle',
+          scale: 1.15,
+          color: '#fffbeb',
+          shadow: '#090d1a'
+        });
+        // Page indicator top-right inside bar
+        spr.drawPixelText(ctx, `${slideIdx + 1}/${slides.length}`, viewW - 10, viewH - barH + 9, {
+          align: 'right',
+          baseline: 'middle',
+          scale: 0.72,
+          color: '#fde047',
+          shadow: '#090d1a'
+        });
+        // Pulsing next arrow bottom-right
+        const nextCol = Math.floor(t * 2.8) % 2 === 0 ? '#4ade80' : '#fef08a';
+        spr.drawPixelText(ctx, 'A / SPACE ▶', viewW - 10, viewH - 10, {
+          align: 'right',
+          baseline: 'middle',
+          scale: 0.70,
+          color: nextCol,
+          shadow: '#090d1a'
+        });
+        // Subtle skip hint top-right of screen
+        if (slide.allowSkip) {
+          spr.drawPixelText(ctx, 'ESC: KIHAGYÁS', viewW - 10, 10, {
+            align: 'right',
+            baseline: 'top',
+            scale: 0.72,
+            color: '#e2e8f0',
+            shadow: '#090d1a'
+          });
+        }
+      }
+      ctx.restore();
+      return;
+    }
+
+    // 3. Full-screen painted cutscene mode (Ending.jpeg + slim bottom ribbon!)
     if (slide.fullScreen && img && img.complete && img.naturalWidth > 0) {
       ctx.save();
       ctx.fillStyle = '#0b1020';

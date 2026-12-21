@@ -455,7 +455,16 @@
     window.SoundFX.unlock();
     if (mode === 'title') window.SoundFX.startMusic('title');
   }, { passive: true });
-  canvas.addEventListener('pointerdown', () => {
+  canvas.addEventListener('pointerdown', (e) => {
+    if (mode === 'world_map' && window.WorldMap && window.WorldMap.handleTap) {
+      const rect = canvas.getBoundingClientRect();
+      if (rect.width > 0 && rect.height > 0) {
+        const nx = (e.clientX - rect.left) / rect.width;
+        const ny = (e.clientY - rect.top) / rect.height;
+        window.WorldMap.handleTap(nx, ny, window.SoundFX);
+      }
+      return;
+    }
     if ((mode === 'ready' || mode === 'summary' || mode === 'cutscene') && window.MobileControls && window.MobileControls.pulseConfirm) {
       window.MobileControls.pulseConfirm();
     }
@@ -491,6 +500,43 @@
     };
   }
 
+  const OPENING_STORY_SLIDES = [
+    {
+      imageSrc: 'assets/hd/story_1.jpg',
+      layout: 'story',
+      allowSkip: true,
+      caption: 'Egy szép, napos napon Gesztenye Király csatlósai elrabolták Bélát!'
+    },
+    {
+      imageSrc: 'assets/hd/story_2.jpg',
+      layout: 'story',
+      allowSkip: true,
+      caption: 'Áthurcolták szegény Bélát a hídon, egyenesen a várba...'
+    },
+    {
+      imageSrc: 'assets/hd/story_3.jpg',
+      layout: 'story',
+      allowSkip: true,
+      caption: '...és bezárták őt a sötét várbörtön mélyére!'
+    },
+    {
+      imageSrc: 'assets/hd/story_4.jpg',
+      layout: 'story',
+      allowSkip: true,
+      caption: 'Miksa és Marci azonnal útnak indulnak, hogy megmentsék Bélát!'
+    }
+  ];
+
+  const readyImgs = {};
+  function getReadyImg(broKey) {
+    if (readyImgs[broKey]) return readyImgs[broKey];
+    if (typeof Image === 'undefined') return null;
+    const img = new Image();
+    img.src = `assets/hd/ready_${broKey}.jpg`;
+    readyImgs[broKey] = img;
+    return img;
+  }
+
   function startNewGame(option) {
     if (option === 0) {
       numPlayers = 2;
@@ -504,6 +550,31 @@
       numPlayers = 1;
       playersData = [makePlayerRecord(1)];
       activeSlot = 0;
+    }
+    // HD Illustrated mode starting from Level 1: Title -> World Map -> Hungarian Opening Story -> Level 1!
+    if (gameOptions.graphics === 'hd' && gameOptions.map === 'v2' && window.WorldMap) {
+      mode = 'world_map';
+      const label = numPlayers === 2 ? 'MIKSA & MARCI' : playersData[0].charCfg.name;
+      window.WorldMap.open(
+        label,
+        () => {
+          if (window.CutscenePlayer) {
+            mode = 'cutscene';
+            window.CutscenePlayer.start(OPENING_STORY_SLIDES, () => {
+              beginTurn();
+            });
+          } else {
+            beginTurn();
+          }
+        },
+        () => {
+          mode = 'title';
+          titleSubmenu = 'main';
+          window.SoundFX.startMusic('title');
+          syncTitleScreenUI();
+        }
+      );
+      return;
     }
     beginTurn();
   }
@@ -2405,6 +2476,12 @@
       return;
     }
 
+    if (mode === 'world_map' && window.WorldMap) {
+      window.WorldMap.draw(ctx, viewW, VIEW_H, globalTime);
+      ctx.restore();
+      return;
+    }
+
     if (mode === 'cutscene' && window.CutscenePlayer) {
       window.CutscenePlayer.draw(ctx, viewW, VIEW_H, globalTime);
       ctx.restore();
@@ -2964,6 +3041,45 @@
     const rec = currentRecord();
     const cfg = rec.charCfg;
 
+    if (gameOptions.graphics === 'hd') {
+      const broKey = cfg.id === 'broB' ? 'marci' : 'miksa';
+      const rImg = getReadyImg(broKey);
+      if (rImg && rImg.complete && rImg.naturalWidth > 0) {
+        ctx.fillStyle = '#0b1020';
+        ctx.fillRect(0, 0, viewW, VIEW_H);
+        const scale = Math.max(viewW / rImg.naturalWidth, VIEW_H / rImg.naturalHeight);
+        const dw = rImg.naturalWidth * scale;
+        const dh = rImg.naturalHeight * scale;
+        ctx.drawImage(rImg, (viewW - dw) / 2, (VIEW_H - dh) / 2, dw, dh);
+
+        // Sleek bottom storybook info bar
+        const barH = 34;
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.86)';
+        ctx.fillRect(0, VIEW_H - barH, viewW, barH);
+        ctx.fillStyle = '#fbbf24';
+        ctx.fillRect(0, VIEW_H - barH, viewW, 2);
+
+        const lvlText = (level && level.name) || 'WORLD 1-1';
+        window.Sprites.drawPixelText(ctx, `${lvlText}   •   ♥ x ${rec.lives}   •   SCORE ${rec.score}`, 12, VIEW_H - barH + 10, {
+          align: 'left', baseline: 'middle', scale: 0.95, color: '#fef08a', shadow: '#090d1a'
+        });
+        if (rec.checkpointReached) {
+          window.Sprites.drawPixelText(ctx, '★ CHECKPOINT ★', 12, VIEW_H - barH + 24, {
+            align: 'left', baseline: 'middle', scale: 0.78, color: '#86efac', shadow: '#090d1a'
+          });
+        } else {
+          window.Sprites.drawPixelText(ctx, `${cfg.baselineName}  •  ${cfg.powerupName}`, 12, VIEW_H - barH + 24, {
+            align: 'left', baseline: 'middle', scale: 0.74, color: '#7dd3fc', shadow: '#090d1a'
+          });
+        }
+        const promptCol = Math.floor(globalTime * 2.5) % 2 === 0 ? '#4ade80' : '#ffffff';
+        window.Sprites.drawPixelText(ctx, 'PRESS A / SPACE', viewW - 12, VIEW_H - barH / 2, {
+          align: 'right', baseline: 'middle', scale: 0.85, color: promptCol, shadow: '#090d1a'
+        });
+        return;
+      }
+    }
+
     ctx.fillStyle = '#101628';
     ctx.fillRect(0, 0, viewW, VIEW_H);
 
@@ -3122,6 +3238,8 @@
           titleSubmenu = 'main';
         }
       }
+    } else if (mode === 'world_map' && window.WorldMap) {
+      window.WorldMap.update(dt, inp, window.SoundFX);
     } else if (mode === 'ready') {
       stateTimer -= dt;
       if (stateTimer <= 0 || inp.confirmPressed || inp.jumpPressed) {
@@ -3161,8 +3279,13 @@
           window.CutscenePlayer.start([
             {
               imageSrc: `assets/hd/cutscene_victory_${broKey}.jpg`,
-              fullScreen: true,
-              barLeft: `${(level && level.name) || 'COURSE'} CLEAR!  •  SCORE ${rec.score}  •  COINS ${rec.coins}`,
+              layout: 'scoreboard',
+              bannerTitle: 'VICTORY!',
+              isDefeat: false,
+              tvHeader: `${(level && level.name) || 'COURSE'} CLEAR!`,
+              score: rec.score,
+              coins: rec.coins,
+              lives: rec.lives,
               footer: 'PRESS A / SPACE'
             }
           ], () => {
@@ -3185,8 +3308,13 @@
           window.CutscenePlayer.start([
             {
               imageSrc: `assets/hd/cutscene_defeat_${broKey}.jpg`,
-              fullScreen: true,
-              barLeft: `GAME OVER — ${rec.charCfg.name.toUpperCase()}  •  SCORE ${rec.score}  •  COINS ${rec.coins}`,
+              layout: 'scoreboard',
+              bannerTitle: 'DEFEAT!',
+              isDefeat: true,
+              tvHeader: 'GAME OVER',
+              score: rec.score,
+              coins: rec.coins,
+              lives: 0,
               footer: 'PRESS A / SPACE'
             }
           ], () => {
@@ -3213,8 +3341,19 @@
     requestAnimationFrame(tick);
   }
 
+  if (window.WorldMap && window.WorldMap.preload) {
+    window.WorldMap.preload();
+  }
+  getReadyImg('miksa');
+  getReadyImg('marci');
   if (window.CutscenePlayer && window.CutscenePlayer.preload) {
     window.CutscenePlayer.preload([
+      'assets/hd/story_1.jpg',
+      'assets/hd/story_2.jpg',
+      'assets/hd/story_3.jpg',
+      'assets/hd/story_4.jpg',
+      'assets/hd/ready_miksa.jpg',
+      'assets/hd/ready_marci.jpg',
       'assets/hd/cutscene_victory_miksa.jpg',
       'assets/hd/cutscene_victory_marci.jpg',
       'assets/hd/cutscene_defeat_miksa.jpg',

@@ -284,7 +284,7 @@ window.SpritesHD = (function () {
     const mc = getMeasureCtx();
     const pxSize = Math.round(7.4 * scale);
     if (mc) {
-      mc.font = `800 ${pxSize}px "Trebuchet MS", "Segoe UI", system-ui, sans-serif`;
+      mc.font = `700 ${pxSize}px "Fredoka", "Trebuchet MS", "Segoe UI", system-ui, sans-serif`;
       return Math.ceil(mc.measureText(str).width);
     }
     return Math.ceil(str.length * 4.8 * scale);
@@ -300,9 +300,12 @@ window.SpritesHD = (function () {
     const color = o.color || '#ffffff';
     const shadow = o.shadow || '#0b1020';
     const pxSize = Math.round(7.4 * scale);
+    const fontFamily = o.display
+      ? `"Lilita One", "Fredoka", "Trebuchet MS", sans-serif`
+      : `"Fredoka", "Trebuchet MS", "Segoe UI", system-ui, sans-serif`;
 
     ctx.save();
-    ctx.font = `800 ${pxSize}px "Trebuchet MS", "Segoe UI", system-ui, sans-serif`;
+    ctx.font = `${o.display ? '400' : '700'} ${pxSize}px ${fontFamily}`;
     ctx.textAlign = align;
     ctx.textBaseline = baseline;
     ctx.lineJoin = 'round';
@@ -310,6 +313,42 @@ window.SpritesHD = (function () {
     ctx.strokeStyle = shadow;
     ctx.strokeText(str, x, y);
     ctx.fillStyle = color;
+    ctx.fillText(str, x, y);
+    ctx.restore();
+  }
+
+  function drawBannerText(ctx, text, x, y, opts) {
+    const str = String(text == null ? '' : text);
+    if (!str.length) return;
+    const o = opts || {};
+    const size = o.size || 30;
+    const align = o.align || 'center';
+    const baseline = o.baseline || 'middle';
+    const topColor = o.topColor || '#fff59d';
+    const botColor = o.botColor || '#f59e0b';
+    const outline = o.outline || '#2b1b17';
+
+    ctx.save();
+    ctx.font = `400 ${size}px "Lilita One", "Fredoka", "Trebuchet MS", sans-serif`;
+    ctx.textAlign = align;
+    ctx.textBaseline = baseline;
+    ctx.lineJoin = 'round';
+    ctx.miterLimit = 2;
+
+    // Hard 2D cel-shaded drop shadow
+    ctx.fillStyle = outline;
+    ctx.fillText(str, x + 2, y + 3);
+
+    // Thick dark cartoon outline
+    ctx.lineWidth = Math.max(3.5, size * 0.18);
+    ctx.strokeStyle = outline;
+    ctx.strokeText(str, x, y);
+
+    // Top-to-bottom vertical gradient fill
+    const grad = ctx.createLinearGradient(0, y - size * 0.55, 0, y + size * 0.55);
+    grad.addColorStop(0, topColor);
+    grad.addColorStop(1, botColor);
+    ctx.fillStyle = grad;
     ctx.fillText(str, x, y);
     ctx.restore();
   }
@@ -1195,6 +1234,7 @@ window.SpritesHD = (function () {
     drawCheckpoint,
     drawFlagpoleAndCastle,
     drawPixelText,
+    drawBannerText,
     measurePixelText
   };
 })();
