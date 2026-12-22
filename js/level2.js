@@ -34,7 +34,7 @@
       }
       // Extend pipe body down through contiguous ground tiles on the same floor
       const floorEnd = Math.min(ROWS - 1, Math.floor(baseBottomRow / 17) * 17 + 16);
-      const groundChars = 'GDTtAaH';
+      const groundChars = 'GDAaH';
       for (let r = baseBottomRow + 1; r <= floorEnd; r++) {
         if (groundChars.includes(grid[r][c]) && groundChars.includes(grid[r][c + 1])) {
           setTile(c, r, 'L');
@@ -50,14 +50,12 @@
     // =========================================================
     // Far-left PZ2 dead-end chamber (warp in from far-right pipe -> solve PZ2 -> jump down)
     fillRect(2, 15, 24, 15, 'T');
-    fillRect(2, 16, 24, 16, 't');
     addPipe(21, 13, 14);
 
     // Cols 25..38: Red "!" impossible jump gap (drops safely onto Floor 1 meadow)
 
     // Arrival platform from Floor 1's early upward pipe
     fillRect(39, 15, 51, 15, 'T');
-    fillRect(39, 16, 51, 16, 't');
     addPipe(42, 13, 14);
     setTile(47, 11, '?');
     setTile(48, 11, 'P');
@@ -72,11 +70,9 @@
     fillRect(92, 11, 101, 11, 'T');
     setTile(96, 7, '?');
     fillRect(106, 14, 119, 14, 'T');
-    fillRect(106, 15, 119, 15, 't');
 
     // Right canopy runway + Cutters #2 & #3 + Warp Pipe back to PZ2
     fillRect(124, 15, 184, 15, 'T');
-    fillRect(124, 16, 184, 16, 't');
     setTile(131, 11, '?');
     setTile(132, 11, 'B');
     setTile(133, 11, 'P');
@@ -388,7 +384,18 @@
       { kind: 'treeOak',   x: 90.5 * 16,  y: 32 * 16 + 11, height: 158, flipX: true },
       { kind: 'treeBirch', x: 121.5 * 16, y: 32 * 16 + 11, height: 162, flipX: true },
       { kind: 'treeApple', x: 139.5 * 16, y: 32 * 16 + 11, height: 152 },
-      { kind: 'treeTwin',  x: 155.5 * 16, y: 32 * 16 + 11, height: 146, flipX: true }
+      { kind: 'treeTwin',  x: 155.5 * 16, y: 32 * 16 + 11, height: 146, flipX: true },
+      // Floor 2 Canopy Holder Tree Branches (top tucked inside leaves, trunks clipped cleanly at y=272!)
+      { kind: 'canopyHolder2', x: 13.5 * 16,  y: 15 * 16 + 4, height: 118, anchorTop: true, clipMaxY: 272 },
+      { kind: 'canopyHolder1', x: 45.5 * 16,  y: 15 * 16 + 4, height: 118, anchorTop: true, clipMaxY: 272 },
+      { kind: 'canopyHolder3', x: 58.5 * 16,  y: 12 * 16 + 4, height: 140, anchorTop: true, clipMaxY: 272 },
+      { kind: 'canopyHolder3', x: 71.0 * 16,  y: 9 * 16 + 4,  height: 175, anchorTop: true, clipMaxY: 272, flipX: true },
+      { kind: 'canopyHolder3', x: 83.0 * 16,  y: 12 * 16 + 4, height: 140, anchorTop: true, clipMaxY: 272 },
+      { kind: 'canopyHolder3', x: 97.0 * 16,  y: 11 * 16 + 4, height: 155, anchorTop: true, clipMaxY: 272, flipX: true },
+      { kind: 'canopyHolder1', x: 113.0 * 16, y: 14 * 16 + 4, height: 118, anchorTop: true, clipMaxY: 272 },
+      { kind: 'canopyHolder2', x: 138.0 * 16, y: 15 * 16 + 4, height: 118, anchorTop: true, clipMaxY: 272 },
+      { kind: 'canopyHolder1', x: 156.0 * 16, y: 15 * 16 + 4, height: 118, anchorTop: true, clipMaxY: 272, flipX: true },
+      { kind: 'canopyHolder2', x: 172.0 * 16, y: 15 * 16 + 4, height: 118, anchorTop: true, clipMaxY: 272 }
     ];
 
     return {

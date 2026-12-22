@@ -613,6 +613,31 @@
     }
   }
 
+  function buildCanopyMeta(lvl, currentLvlNum) {
+    if (!lvl || !Array.isArray(lvl.grid)) return;
+    const map = Object.create(null);
+    let runIdx = 0;
+    for (let r = 0; r < lvl.grid.length; r++) {
+      const row = lvl.grid[r];
+      if (!row) continue;
+      let c = 0;
+      while (c < row.length) {
+        if (row[c] === 'T') {
+          const runStart = c;
+          const style = (runIdx + (currentLvlNum === 2 ? 1 : 0)) % 3;
+          runIdx++;
+          while (c < row.length && row[c] === 'T') {
+            map[`${c},${r}`] = { style, runOffset: c - runStart };
+            c++;
+          }
+        } else {
+          c++;
+        }
+      }
+    }
+    lvl._canopyMeta = map;
+  }
+
   function beginTurn() {
     const rec = currentRecord();
     if (gameOptions.map === 'original' || !window.LEVEL_1_V2) {
@@ -626,6 +651,7 @@
     } else {
       level = window.LEVEL_1_V2.build();
     }
+    buildCanopyMeta(level, rec.currentLevel);
     bumpedTiles.clear();
     springStates.clear();
     pickups = [];
@@ -854,7 +880,7 @@
 
   function isSolidTile(ch) {
     return ch === 'G' || ch === 'D' || ch === 'B' || ch === 'C' || ch === 'c' ||
-      ch === 'T' || ch === 't' || ch === 'A' || ch === 'a' ||
+      ch === 't' || ch === 'A' || ch === 'a' ||
       ch === 'o' || ch === 'N' || ch === 'n' || ch === 'X' || ch === 'x' ||
       ch === '?' || ch === 'P' || ch === 'S' || ch === 'U' || ch === 'M' ||
       ch === 'H' || ch === 'K' || ch === '[' || ch === ']' || ch === 'L' || ch === 'R' ||
@@ -863,7 +889,7 @@
   }
 
   function isOneWayTile(ch) {
-    return ch === '=' || ch === 'O';
+    return ch === '=' || ch === 'O' || ch === 'T';
   }
 
   function targetFloorCamY() {
@@ -2540,9 +2566,14 @@
     // Drawing signposts & tree/mast trunks behind tiles hides cut-off bases seamlessly in sand/cloud/grass!
     if (level.decorProps && window.Sprites.drawDecorProp) {
       for (const prop of level.decorProps) {
+        const pH = prop.height || 290;
+        const pTop = prop.anchorTop ? prop.y : (prop.y - pH);
+        const pBot = prop.anchorTop
+          ? (typeof prop.clipMaxY === 'number' ? Math.min(prop.clipMaxY, prop.y + pH) : (prop.y + pH))
+          : prop.y;
         if (
           prop.x + 380 >= visLeft && prop.x - 380 <= visRight &&
-          prop.y + 40 >= visTop && prop.y - (prop.height || 290) - 40 <= visBottom
+          pBot + 40 >= visTop && pTop - 40 <= visBottom
         ) {
           window.Sprites.drawDecorProp(ctx, prop, globalTime);
         }
@@ -2595,7 +2626,17 @@
           if (ch === '^') {
             meta = { springTimer: springStates.get(`${c},${r}`) || 0 };
           } else if (ch === 'T') {
-            meta = { leftEdge: tileAt(c - 1, r) !== 'T', rightEdge: tileAt(c + 1, r) !== 'T' };
+            const cm = level._canopyMeta && level._canopyMeta[`${c},${r}`];
+            meta = {
+              leftEdge: tileAt(c - 1, r) !== 'T',
+              rightEdge: tileAt(c + 1, r) !== 'T',
+              style: cm ? cm.style : 0,
+              runOffset: cm ? cm.runOffset : 0
+            };
+          } else if (ch === 'W' || ch === 'w') {
+            const flIdx = Math.max(0, Math.min(2, Math.floor(r / (level.floorHeightTiles || 17))));
+            const theme = Array.isArray(level.floorThemes) ? level.floorThemes[flIdx] : 'meadow';
+            meta = { theme, col: c };
           } else if (ch === 'a') {
             meta = { isBurrowWall: tileAt(c, r - 1) !== 'A' };
           } else if (ch === 'O') {
@@ -2611,7 +2652,7 @@
               col: c
             };
           } else if (ch === 'L' || ch === 'R') {
-            meta = { tuckBottom: tileAt(c, r + 1) === 'O' };
+            meta = { tuckBottom: tileAt(c, r + 1) === 'O' || tileAt(c, r + 1) === 'T' };
           } else if (ch === 'r' || ch === 'e') {
             meta = {
               leftEdge: tileAt(c - 1, r) !== ch,
@@ -2853,12 +2894,12 @@
         for (let c = startCol; c <= endCol; c++) {
           const ch = level.grid[r][c];
           if (ch === '[' || ch === ']' || ch === 'L' || ch === 'R') {
-            const pMeta = (ch === 'L' || ch === 'R') ? { tuckBottom: tileAt(c, r + 1) === 'O' } : null;
+            const pMeta = (ch === 'L' || ch === 'R') ? { tuckBottom: tileAt(c, r + 1) === 'O' || tileAt(c, r + 1) === 'T' } : null;
             window.Sprites.drawTile(ctx, ch, c * TILE, r * TILE, globalTime, 0, pMeta);
           }
         }
       }
-      // Keep cloud tops layered in front of tucked pipe bottoms during warp animation!
+      // Keep cloud & canopy tops layered in front of tucked pipe bottoms during warp animation!
       for (let r = startRow; r <= endRow; r++) {
         for (let c = startCol; c <= endCol; c++) {
           const ch = level.grid[r][c];
@@ -2869,6 +2910,15 @@
               belowCloud: tileAt(c, r + 1) === 'o' || tileAt(c, r + 1) === 'O'
             };
             window.Sprites.drawTile(ctx, 'O', c * TILE, r * TILE, globalTime, 0, oMeta);
+          } else if (ch === 'T' && (tileAt(c, r - 1) === 'L' || tileAt(c, r - 1) === 'R')) {
+            const cm = level._canopyMeta && level._canopyMeta[`${c},${r}`];
+            const tMeta = {
+              leftEdge: tileAt(c - 1, r) !== 'T',
+              rightEdge: tileAt(c + 1, r) !== 'T',
+              style: cm ? cm.style : 0,
+              runOffset: cm ? cm.runOffset : 0
+            };
+            window.Sprites.drawTile(ctx, 'T', c * TILE, r * TILE, globalTime, 0, tMeta);
           }
         }
       }

@@ -70,6 +70,16 @@ window.SpritesHD = (function () {
       u: loadImg('assets/hd/tile_castle_pedestal.png')
     },
     castleCorner: loadImg('assets/hd/tile_castle_corner.png'),
+    canopyCorner: loadImg('assets/hd/tile_canopy_corner.png'),
+    canopyStyles: [
+      { left: loadImg('assets/hd/tile_canopy_g1_left.png'), mid: loadImg('assets/hd/tile_canopy_g1_mid.png') },
+      { left: loadImg('assets/hd/tile_canopy_g2_left.png'), mid: loadImg('assets/hd/tile_canopy_g2_mid.png') },
+      { left: loadImg('assets/hd/tile_canopy_g3_left.png'), mid: loadImg('assets/hd/tile_canopy_g3_mid.png') }
+    ],
+    waterSeaTop: loadImg('assets/hd/tile_water_sea_top.png'),
+    waterSeaFill: loadImg('assets/hd/tile_water_sea_fill.png'),
+    waterLakeTop: loadImg('assets/hd/tile_water_lake_top.png'),
+    waterLakeFill: loadImg('assets/hd/tile_water_lake_fill.png'),
     dungeonCorner: loadImg('assets/hd/tile_dungeon_corner.png'),
     cloudLeft: loadImg('assets/hd/tile_cloud_left.png'),
     cloudMid: loadImg('assets/hd/tile_cloud_mid.png'),
@@ -92,6 +102,9 @@ window.SpritesHD = (function () {
       treeWide: loadImg('assets/hd/decor_tree_wide.png'),
       treeApple: loadImg('assets/hd/decor_tree_apple.png'),
       treeTwin: loadImg('assets/hd/decor_tree_twin.png'),
+      canopyHolder1: loadImg('assets/hd/decor_canopy_holder_1.png'),
+      canopyHolder2: loadImg('assets/hd/decor_canopy_holder_2.png'),
+      canopyHolder3: loadImg('assets/hd/decor_canopy_holder_3.png'),
       armor1: loadImg('assets/hd/decor_armor_1.png'),
       armor2: loadImg('assets/hd/decor_armor_2.png'),
       armor3: loadImg('assets/hd/decor_armor_3.png'),
@@ -562,22 +575,24 @@ window.SpritesHD = (function () {
         return;
       }
     } else if (type === 'N') {
+      const sy = ty - 0.8;
+      const sh = 17.2;
       if (meta && meta.leftEdge && !meta.rightEdge && ready(assets.sandCorner)) {
-        ctx.drawImage(assets.sandCorner, x - 0.3, ty, 16.6, 16.4);
+        ctx.drawImage(assets.sandCorner, x - 0.3, sy, 16.6, sh);
         return;
       }
       if (meta && meta.rightEdge && !meta.leftEdge && ready(assets.sandCorner)) {
         ctx.save();
-        ctx.translate(x + 16.3, ty);
+        ctx.translate(x + 16.3, sy);
         ctx.scale(-1, 1);
-        ctx.drawImage(assets.sandCorner, 0, 0, 16.6, 16.4);
+        ctx.drawImage(assets.sandCorner, 0, 0, 16.6, sh);
         ctx.restore();
         return;
       }
       const useShells = meta && typeof meta.col === 'number' && ((meta.col * 7) % 5 === 0) && ready(assets.sandShells);
       const sandImg = useShells ? assets.sandShells : assets.tiles.N;
       if (ready(sandImg)) {
-        ctx.drawImage(sandImg, x - 0.3, ty, 16.6, 16.4);
+        ctx.drawImage(sandImg, x - 0.3, sy, 16.6, sh);
         return;
       }
     } else if (type === 'r' || type === 'e') {
@@ -620,13 +635,50 @@ window.SpritesHD = (function () {
         ctx.drawImage(img, x - 0.2, ty - 0.2, 16.4, 16.4);
         return;
       }
-    } else if (type === 'D' || type === 't' || type === 'w' || type === 'v') {
+    } else if (type === 'D' || type === 't' || type === 'v') {
       const img = assets.tiles[type];
       if (ready(img)) {
         ctx.drawImage(img, x - 0.3, ty - 0.3, 16.6, 16.6);
         return;
       }
     } else if (type === 'T') {
+      const styleIdx = (meta && typeof meta.style === 'number') ? ((meta.style % 3) + 3) % 3 : 0;
+      const pair = assets.canopyStyles && assets.canopyStyles[styleIdx];
+      if (pair && ready(pair.left) && ready(pair.mid)) {
+        const drawH = 21;
+        const topY = ty - 2.2;
+        const leftW = drawH * (pair.left.naturalWidth / pair.left.naturalHeight);
+        const leftOnly = Boolean(meta && meta.leftEdge && !meta.rightEdge);
+        const rightOnly = Boolean(meta && meta.rightEdge && !meta.leftEdge);
+        const isolated = Boolean(meta && meta.leftEdge && meta.rightEdge);
+        if (isolated) {
+          const hw = pair.left.naturalWidth * 0.55;
+          ctx.drawImage(pair.left, 0, 0, hw, pair.left.naturalHeight, x - 3, topY, 11.4, drawH);
+          ctx.save();
+          ctx.translate(x + 19, topY);
+          ctx.scale(-1, 1);
+          ctx.drawImage(pair.left, 0, 0, hw, pair.left.naturalHeight, 0, 0, 11.4, drawH);
+          ctx.restore();
+          return;
+        }
+        if (leftOnly) {
+          ctx.drawImage(pair.left, x + 16.3 - leftW, topY, leftW, drawH);
+          return;
+        }
+        if (rightOnly) {
+          ctx.save();
+          ctx.translate(x - 0.3 + leftW, topY);
+          ctx.scale(-1, 1);
+          ctx.drawImage(pair.left, 0, 0, leftW, drawH);
+          ctx.restore();
+          return;
+        }
+        const half = ((meta && meta.runOffset) || 0) % 2;
+        const sw = pair.mid.naturalWidth / 2;
+        const sx = half === 0 ? 0 : sw;
+        ctx.drawImage(pair.mid, sx, 0, sw, pair.mid.naturalHeight, x - 0.3, topY, 16.6, drawH);
+        return;
+      }
       if (meta && meta.rightEdge && !meta.leftEdge && ready(assets.canopyCorner)) {
         ctx.drawImage(assets.canopyCorner, x - 0.3, ty, 16.6, 16.4);
         return;
@@ -672,7 +724,33 @@ window.SpritesHD = (function () {
         }
         return;
       }
-    } else if (type === 'W' || type === 'V') {
+    } else if (type === 'W' || type === 'w') {
+      const isSea = Boolean(meta && meta.theme === 'sea');
+      const isTop = type === 'W';
+      const img = isTop
+        ? (isSea ? assets.waterSeaTop : assets.waterLakeTop)
+        : (isSea ? assets.waterSeaFill : assets.waterLakeFill);
+      const fallback = assets.tiles[type];
+      const useImg = ready(img) ? img : fallback;
+      if (ready(useImg)) {
+        const iw = useImg.naturalWidth;
+        const ih = useImg.naturalHeight;
+        const speed = isTop ? (isSea ? 18 : 10) : (isSea ? 6 : 3.5);
+        const shift = (((time || 0) * speed) % 16 + 16) % 16;
+        const destY = isTop ? ty : ty - 0.3;
+        const destH = isTop ? 16.5 : 16.6;
+        if (shift < 0.15 || shift > 15.85) {
+          ctx.drawImage(useImg, x - 0.3, destY, 16.6, destH);
+        } else {
+          const splitSrc = (shift / 16) * iw;
+          const rightSrcW = iw - splitSrc;
+          const leftDestW = 16 - shift;
+          ctx.drawImage(useImg, splitSrc, 0, rightSrcW, ih, x - 0.25, destY, leftDestW + 0.55, destH);
+          ctx.drawImage(useImg, 0, 0, splitSrc, ih, x + leftDestW - 0.15, destY, shift + 0.55, destH);
+        }
+        return;
+      }
+    } else if (type === 'V') {
       const img = assets.tiles[type];
       if (ready(img)) {
         const bob = Math.sin(time * 5 + x * 0.15) * 0.9;
@@ -1182,10 +1260,18 @@ window.SpritesHD = (function () {
     const sway = shouldSway ? Math.sin(time * 1.4 + (prop.x || 0) * 0.03) * 0.02 : 0;
 
     ctx.save();
+    if (typeof prop.clipMaxY === 'number') {
+      const clipTop = prop.anchorTop ? (prop.y - 40) : (prop.y - drawH - 40);
+      const clipH = Math.max(0, prop.clipMaxY - clipTop);
+      ctx.beginPath();
+      ctx.rect(prop.x - drawW, clipTop, drawW * 2, clipH);
+      ctx.clip();
+    }
     ctx.translate(prop.x, prop.y);
     if (prop.flipX) ctx.scale(-1, 1);
     if (sway) ctx.rotate(sway);
-    ctx.drawImage(img, -drawW / 2, -drawH, drawW, drawH);
+    const destY = prop.anchorTop ? 0 : -drawH;
+    ctx.drawImage(img, -drawW / 2, destY, drawW, drawH);
     ctx.restore();
   }
 

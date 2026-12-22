@@ -1957,6 +1957,10 @@ window.Sprites16Bit = (function () {
     ctx.translate(Math.round(prop.x), Math.round(prop.y));
     if (prop.flipX) ctx.scale(-1, 1);
 
+    if (prop.kind && prop.kind.startsWith('canopyHolder')) {
+      ctx.restore();
+      return;
+    }
     if (prop.kind === 'torch') {
       const f = Math.floor((time * 8 + (prop.phase || 0)) % 3);
       px(ctx, -3, -18, 6, 18, '#5c3012');

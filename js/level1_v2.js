@@ -32,7 +32,7 @@ window.LEVEL_1_V2 = (function () {
       }
       // Extend pipe body down through contiguous ground tiles on the same floor
       const floorEnd = Math.min(ROWS - 1, Math.floor(baseBottomRow / 17) * 17 + 16);
-      const groundChars = 'GDTtAaH';
+      const groundChars = 'GDAaH';
       for (let r = baseBottomRow + 1; r <= floorEnd; r++) {
         if (groundChars.includes(grid[r][c]) && groundChars.includes(grid[r][c + 1])) {
           setTile(c, r, 'L');
@@ -48,14 +48,12 @@ window.LEVEL_1_V2 = (function () {
     // =========================================================
     // Far-left secret canopy island (Puzzle Reward -> Finish Pipe!)
     fillRect(2, 15, 11, 15, 'T');
-    fillRect(2, 16, 11, 16, 't');
     addPipe(5, 13, 14);
 
     // Cols 12..26: 15-tile Impossible Puzzle Gap (stepping ledge added in Part 3!)
 
     // Middle-left canopy (Cols 28..45 kept flat & open for Math Puzzle!)
     fillRect(27, 15, 60, 15, 'T');
-    fillRect(27, 16, 60, 16, 't');
     setTile(50, 11, 'B');
     setTile(51, 11, '?');
     setTile(52, 11, 'P');
@@ -68,7 +66,6 @@ window.LEVEL_1_V2 = (function () {
 
     // Middle-right canopy (Cols 71..98)
     fillRect(71, 15, 98, 15, 'T');
-    fillRect(71, 16, 98, 16, 't');
     setTile(76, 14, '^'); // Bouncy spring up to treetop branches!
     setTile(77, 11, '?');
     setTile(78, 11, 'B');
@@ -89,7 +86,6 @@ window.LEVEL_1_V2 = (function () {
 
     // Right canopy walkway (Cols 105..142)
     fillRect(105, 15, 142, 15, 'T');
-    fillRect(105, 16, 142, 16, 't');
     setTile(107, 14, 'H');
     fillRect(108, 13, 108, 14, 'H');
     fillRect(109, 12, 109, 14, 'H');
@@ -392,7 +388,14 @@ window.LEVEL_1_V2 = (function () {
       { kind: 'treeOak',   x: 98.5 * 16,  y: 32 * 16 + 11, height: 158, flipX: true },
       { kind: 'treeApple', x: 131.5 * 16, y: 32 * 16 + 11, height: 150, flipX: true },
       { kind: 'treeWide',  x: 145.5 * 16, y: 32 * 16 + 11, height: 142 },
-      { kind: 'treeTwin',  x: 160.5 * 16, y: 32 * 16 + 11, height: 154, flipX: true }
+      { kind: 'treeTwin',  x: 160.5 * 16, y: 32 * 16 + 11, height: 154, flipX: true },
+      // Floor 2 Canopy Holder Tree Branches (top tucked inside leaves, trunk clipped at floor boundary y=272!)
+      { kind: 'canopyHolder1', x: 7.0 * 16,   y: 15 * 16 + 4, height: 118, anchorTop: true, clipMaxY: 272 },
+      { kind: 'canopyHolder2', x: 38.0 * 16,  y: 15 * 16 + 4, height: 118, anchorTop: true, clipMaxY: 272 },
+      { kind: 'canopyHolder1', x: 52.0 * 16,  y: 15 * 16 + 4, height: 118, anchorTop: true, clipMaxY: 272, flipX: true },
+      { kind: 'canopyHolder2', x: 84.5 * 16,  y: 15 * 16 + 4, height: 118, anchorTop: true, clipMaxY: 272 },
+      { kind: 'canopyHolder1', x: 116.0 * 16, y: 15 * 16 + 4, height: 118, anchorTop: true, clipMaxY: 272 },
+      { kind: 'canopyHolder2', x: 132.5 * 16, y: 15 * 16 + 4, height: 118, anchorTop: true, clipMaxY: 272, flipX: true }
     ];
 
     return {
