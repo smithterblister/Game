@@ -415,6 +415,10 @@ html, body {
   display: none;
 }
 
+#title-menu-options {
+  gap: 1.4%;
+}
+
 .menu-btn {
   appearance: none;
   border: 2px solid transparent;
@@ -438,8 +442,8 @@ html, body {
 }
 
 .menu-btn.opt-btn {
-  font-size: clamp(7.5px, min(1.02vw, 1.81vh), 14.5px);
-  padding: 0.7% 3.5%;
+  font-size: clamp(7px, min(0.95vw, 1.68vh), 13.5px);
+  padding: 0.55% 3.2%;
 }
 
 .menu-btn .menu-arrow {
@@ -957,8 +961,11 @@ body.is-touch #btn-help {
     border-radius: 7px;
   }
   .menu-btn.opt-btn {
-    padding: 0.45% 3%;
+    padding: 0.35% 2.8%;
     border-width: 1px;
+  }
+  #title-menu-options {
+    gap: 0.8%;
   }
   .menu-hint {
     margin-top: 1%;

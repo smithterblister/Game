@@ -16,12 +16,13 @@
   let mode = 'title'; // 'title' | 'ready' | 'playing' | 'paused' | 'flagpole' | 'dying' | 'summary'
   let menuOption = 0; // 0 = 2P Alternating, 1 = 1P Miksa, 2 = 1P Marci, 3 = Options
   let titleSubmenu = 'main'; // 'main' | 'options'
-  let optCursor = 0; // 0 = Map, 1 = Graphics, 2 = Math, 3 = Toot, 4 = Sound, 5 = Back
+  let optCursor = 0; // 0 = Map, 1 = Graphics, 2 = Math, 3 = Toot, 4 = Sound, 5 = Dev Mode, 6 = Back
   let pauseCursor = 0; // 0 = Continue, 1 = Back to Main Menu
   const gameOptions = {
     map: 'v2',          // 'v2' (Level 1) | 'level2' | 'level3' | 'original'
     graphics: 'hd',     // 'hd' (HD Illustrated) | '16bit' (16-Bit Plus) | 'original'
-    mathMode: 'player'  // 'player' (easier for Marci) | 'same'
+    mathMode: 'player', // 'player' (easier for Marci) | 'same'
+    devMode: false      // When true, opens all gates & puzzle locks for testing
   };
   window.GameOptions = gameOptions;
 
@@ -75,6 +76,7 @@
   const optMathLabelEl = document.getElementById('opt-math-label');
   const optTootLabelEl = document.getElementById('opt-toot-label');
   const optSoundLabelEl = document.getElementById('opt-sound-label');
+  const optDevLabelEl = document.getElementById('opt-dev-label');
   const marciBlinkEl = document.getElementById('marci-blink');
   const miksaBlinkEl = document.getElementById('miksa-blink');
   const titleAntEl = document.getElementById('title-ant');
@@ -96,7 +98,7 @@
   function syncTitleScreenUI() {
     const muted = window.SoundFX.isMuted();
     const soundMode = window.SoundFX.getMode ? window.SoundFX.getMode() : (muted ? 'off' : '8bit');
-    const uiKey = `${mode === 'title'}|${titleSubmenu}|${menuOption}|${optCursor}|${gameOptions.map}|${gameOptions.graphics}|${gameOptions.mathMode}|${tootMode}|${soundMode}`;
+    const uiKey = `${mode === 'title'}|${titleSubmenu}|${menuOption}|${optCursor}|${gameOptions.map}|${gameOptions.graphics}|${gameOptions.mathMode}|${gameOptions.devMode}|${tootMode}|${soundMode}`;
     if (uiKey === lastTitleUiKey) return;
     lastTitleUiKey = uiKey;
 
@@ -154,6 +156,9 @@
       else if (soundMode === '8bit') optSoundLabelEl.textContent = 'Sound: 8-Bit';
       else optSoundLabelEl.textContent = 'Sound: OFF';
     }
+    if (optDevLabelEl) {
+      optDevLabelEl.textContent = gameOptions.devMode ? 'Dev Mode: ON' : 'Dev Mode: OFF';
+    }
   }
 
   function activateMainOption(idx) {
@@ -195,6 +200,8 @@
       }
       updateHudSafePad();
     } else if (idx === 5) {
+      gameOptions.devMode = !gameOptions.devMode;
+    } else if (idx === 6) {
       titleSubmenu = 'main';
     }
     syncTitleScreenUI();
@@ -583,6 +590,29 @@
     return playersData[activeSlot];
   }
 
+  function applyDevModeGates() {
+    if (!gameOptions.devMode || !level) return;
+    if (Array.isArray(level.mathPuzzles)) {
+      for (const cfg of level.mathPuzzles) {
+        if (!cfg || !Array.isArray(cfg.revealTiles)) continue;
+        for (const rt of cfg.revealTiles) {
+          setTileAt(rt.col, rt.row, rt.tile || '=');
+        }
+      }
+    }
+    if (Array.isArray(level.grid)) {
+      for (let r = 0; r < level.grid.length; r++) {
+        const row = level.grid[r];
+        if (!row) continue;
+        for (let c = 0; c < row.length; c++) {
+          if (row[c] === 'K') {
+            setTileAt(c, r, '.');
+          }
+        }
+      }
+    }
+  }
+
   function beginTurn() {
     const rec = currentRecord();
     if (gameOptions.map === 'original' || !window.LEVEL_1_V2) {
@@ -703,6 +733,7 @@
           }
         })
       : null;
+    applyDevModeGates();
     projectiles = [];
     fartClouds = [];
     particles = [];
@@ -1359,7 +1390,7 @@
   }
 
   function isPizzaUnlocked(pl) {
-    if (!pl || !pl.unlockByPuzzle) return true;
+    if (!pl || !pl.unlockByPuzzle || gameOptions.devMode) return true;
     const rec = currentRecord();
     return Boolean(rec && rec.solvedPuzzles && rec.solvedPuzzles[pl.unlockByPuzzle] && rec.solvedPuzzles[pl.unlockByPuzzle].solved);
   }
@@ -2607,7 +2638,7 @@
           gate.col < startCol - 2 || gate.col > endCol + 2 ||
           gate.lockRow < startRow - 2 || gate.lockRow > endRow + 2
         ) continue;
-        const isOpen = Boolean(solvedMap && solvedMap[gate.id] && solvedMap[gate.id].solved);
+        const isOpen = Boolean(gameOptions.devMode || (solvedMap && solvedMap[gate.id] && solvedMap[gate.id].solved));
         window.Sprites.drawWoodenGateHeader(ctx, gate, isOpen, globalTime);
       }
     }
@@ -2966,6 +2997,26 @@
         });
       }
     }
+
+    // Developer Mode indicator badge
+    if (gameOptions.devMode) {
+      const bx = 8;
+      const by = 27;
+      const bw = 96;
+      const bh = 11;
+      ctx.fillStyle = 'rgba(20, 83, 45, 0.85)';
+      ctx.fillRect(bx, by, bw, bh);
+      ctx.strokeStyle = '#4ade80';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(bx + 0.5, by + 0.5, bw - 1, bh - 1);
+      window.Sprites.drawPixelText(ctx, 'DEV: GATES OPEN', bx + bw / 2, by + bh / 2, {
+        align: 'center',
+        baseline: 'middle',
+        scale: 0.72,
+        color: '#bbf7d0',
+        shadow: '#052e16'
+      });
+    }
   }
 
   function renderTitle() {
@@ -3219,17 +3270,19 @@
           activateMainOption(menuOption);
         }
       } else {
+        const optCount = optBtns.length || 7;
+        const backIdx = optCount - 1;
         if (inp.upPressed || (inp.up && titleNavCooldown <= 0)) {
-          optCursor = (optCursor + 5) % 6;
+          optCursor = (optCursor + optCount - 1) % optCount;
           titleNavCooldown = 0.18;
           window.SoundFX.coin();
         } else if (inp.downPressed || (inp.down && titleNavCooldown <= 0)) {
-          optCursor = (optCursor + 1) % 6;
+          optCursor = (optCursor + 1) % optCount;
           titleNavCooldown = 0.18;
           window.SoundFX.coin();
         }
         if (inp.leftPressed || inp.rightPressed || inp.confirmPressed || inp.jumpPressed) {
-          if (optCursor < 5 || inp.confirmPressed || inp.jumpPressed) {
+          if (optCursor < backIdx || inp.confirmPressed || inp.jumpPressed) {
             window.SoundFX.coin();
             activateOptionItem(optCursor);
           }

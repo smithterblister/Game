@@ -3,6 +3,10 @@
 
   const TILE = 16;
 
+  function isDevMode() {
+    return Boolean(typeof window !== 'undefined' && window.GameOptions && window.GameOptions.devMode);
+  }
+
   /**
    * Reusable PLC-style Function Block for Boss Fights (King Chestnut & future bosses).
    * Features:
@@ -28,6 +32,25 @@
     const maxHp = c.maxHp || 6;
     const bossName = c.name || 'KING CHESTNUT';
     const rescueName = c.rescueName || 'BÉLA';
+
+    function checkBelaRescue(player) {
+      if (inst.rescued || !player) return;
+      const bx = inst.belaX - inst.belaW / 2;
+      const by = inst.belaY - inst.belaH;
+      if (
+        player.x < bx + inst.belaW + 6 &&
+        player.x + player.w > bx - 6 &&
+        player.y < by + inst.belaH &&
+        player.y + player.h > by
+      ) {
+        inst.rescued = true;
+        api.grantScore?.(2000);
+        api.sound?.flagpole?.();
+        api.spawnParticles?.(inst.belaX, inst.belaY - 16, '#ffe033', 20, 120);
+        api.spawnParticles?.(inst.belaX, inst.belaY - 20, '#f472b6', 14, 100);
+        api.onRescue?.();
+      }
+    }
 
     const inst = {
       cfg: c,
@@ -261,9 +284,11 @@
           if (!player) return;
           const onBridgeBand = player.y >= (gateTopRow - 2) * TILE && player.y + player.h <= (bridgeRow + 2) * TILE;
           if (onBridgeBand && player.x >= (arenaLeftCol + 2.5) * TILE) {
-            inst.arenaLocked = true;
-            inst.setGateTiles('K');
-            inst.setExitGateTiles('K');
+            if (!isDevMode()) {
+              inst.arenaLocked = true;
+              inst.setGateTiles('K');
+              inst.setExitGateTiles('K');
+            }
             inst.state = 'roar';
             inst.stateTimer = 0;
             api.sound?.wallCrack?.();
@@ -275,25 +300,12 @@
 
         if (inst.state === 'defeated') {
           inst.stateTimer += dt;
-          // Check rescuing Béla!
-          if (!inst.rescued && player) {
-            const bx = inst.belaX - inst.belaW / 2;
-            const by = inst.belaY - inst.belaH;
-            if (
-              player.x < bx + inst.belaW + 6 &&
-              player.x + player.w > bx - 6 &&
-              player.y < by + inst.belaH &&
-              player.y + player.h > by
-            ) {
-              inst.rescued = true;
-              api.grantScore?.(2000);
-              api.sound?.flagpole?.();
-              api.spawnParticles?.(inst.belaX, inst.belaY - 16, '#ffe033', 20, 120);
-              api.spawnParticles?.(inst.belaX, inst.belaY - 20, '#f472b6', 14, 100);
-              api.onRescue?.();
-            }
-          }
+          checkBelaRescue(player);
           return;
+        }
+
+        if (isDevMode()) {
+          checkBelaRescue(player);
         }
 
         inst.stateTimer += dt;
@@ -400,7 +412,7 @@
         if (inst.arenaLocked) {
           drawGateBars(ctx, arenaLeftCol, gateTopRow, bridgeRow, '#94a3b8');
         }
-        if (inst.state !== 'defeated') {
+        if (inst.state !== 'defeated' && !isDevMode()) {
           drawGateBars(ctx, arenaRightCol, gateTopRow, bridgeRow, '#f59e0b');
         }
 
