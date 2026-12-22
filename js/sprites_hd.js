@@ -426,7 +426,7 @@ window.SpritesHD = (function () {
 
   function drawThemeBg(ctx, theme, camX, viewW, viewH) {
     if (theme === 'castle_deck') {
-      drawMirroredBg(ctx, assets.bgCastleDeck, 0.24, camX, viewW, viewH, '#4aa6e8', '#7c2d12');
+      drawMirroredBg(ctx, assets.bgCastleDeck, 1.0, camX, viewW, viewH, '#4aa6e8', '#7c2d12');
     } else if (theme === 'castle_inside') {
       drawMirroredBg(ctx, assets.bgCastleInside, 1.0, camX, viewW, viewH, '#5c2412', '#3a160c');
     } else if (theme === 'castle_dungeon') {

@@ -598,7 +598,7 @@ window.Sprites16Bit = (function () {
     const wallY = viewH - 68;
     px(ctx, 0, wallY + 20, viewW, 48, '#9a4320');
     const step = 32;
-    const off = ((camX * 0.35) % step + step) % step;
+    const off = ((camX * 1.0) % step + step) % step;
     for (let x = -off; x < viewW + step; x += step) {
       px(ctx, x, wallY, 18, 22, '#b44d22');
       px(ctx, x, wallY, 18, 5, '#64748b');

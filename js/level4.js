@@ -289,12 +289,12 @@
     // =========================================================
     const rotatingHazards = [
       // Floor 2 — Battlements
-      { col: 132, row: 14, kind: 'firebar', segments: 5, spacing: 8, speed:  2.10, startAngle: 0 },
-      { col: 108, row: 14, kind: 'firebar', segments: 5, spacing: 8, speed: -2.15, startAngle: Math.PI / 2 },
-      { col: 121, row: 10, kind: 'firebar', segments: 5, spacing: 8, speed:  2.20, startAngle: 0 },
-      { col: 99,  row: 10, kind: 'firebar', segments: 5, spacing: 8, speed: -2.15, startAngle: Math.PI },
-      { col: 35,  row: 10, kind: 'firebar', segments: 5, spacing: 8, speed:  2.20, startAngle: 0 },
-      { col: 45,  row: 10, kind: 'firebar', segments: 5, spacing: 8, speed: -2.25, startAngle: Math.PI / 2 },
+      { col: 132, row: 14, kind: 'firebar', segments: 6, spacing: 8, speed:  2.10, startAngle: 0 },
+      { col: 108, row: 14, kind: 'firebar', segments: 6, spacing: 8, speed: -2.15, startAngle: Math.PI / 2 },
+      { col: 121, row: 10, kind: 'firebar', segments: 8, spacing: 8, speed:  2.20, startAngle: 0 },
+      { col: 99,  row: 10, kind: 'firebar', segments: 8, spacing: 8, speed: -2.15, startAngle: Math.PI },
+      { col: 35,  row: 10, kind: 'firebar', segments: 8, spacing: 8, speed:  2.20, startAngle: 0 },
+      { col: 45,  row: 10, kind: 'firebar', segments: 8, spacing: 8, speed: -2.25, startAngle: Math.PI / 2 },
       // Floor 0 — Dungeon Gauntlet & Lava Pools
       { col: 36,  row: 44, kind: 'firebar', segments: 6, spacing: 8, speed:  2.20, startAngle: 0 },
       { col: 56,  row: 44, kind: 'firebar', segments: 6, spacing: 8, speed: -2.20, startAngle: Math.PI },

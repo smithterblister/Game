@@ -139,7 +139,7 @@ window.SpritesOriginal = (function () {
       g.addColorStop(0, '#3898e8'); g.addColorStop(1, '#dcefff');
       ctx.fillStyle = g; ctx.fillRect(0, 0, viewW, viewH);
       px(ctx, 0, viewH - 52, viewW, 52, '#9a4320');
-      const off = ((camX * 0.3) % 32 + 32) % 32;
+      const off = ((camX * 1.0) % 32 + 32) % 32;
       for (let x = -off; x < viewW + 32; x += 32) {
         px(ctx, x, viewH - 68, 18, 18, '#b44d22');
         px(ctx, x, viewH - 68, 18, 4, '#64748b');

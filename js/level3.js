@@ -78,7 +78,6 @@
 
     // 8. Far-right Bonus Treasure Cloud (reachable via Floor 0 pipe behind 3 gates!)
     fillRect(172, 15, 204, 15, 'O');
-    fillRect(172, 16, 204, 16, 'o');
     addPipe(176, 13, 14);
     fillRect(205, 2, 207, 16, 'H'); // Right-edge boundary wall
 
