@@ -2651,6 +2651,11 @@
               rightEdge: tileAt(c + 1, r) !== 'N' && tileAt(c + 1, r) !== 'n',
               col: c
             };
+          } else if (ch === 'G') {
+            meta = {
+              leftEdge: tileAt(c - 1, r) !== 'G' && tileAt(c - 1, r) !== 'D',
+              rightEdge: tileAt(c + 1, r) !== 'G' && tileAt(c + 1, r) !== 'D'
+            };
           } else if (ch === 'L' || ch === 'R') {
             meta = { tuckBottom: tileAt(c, r + 1) === 'O' || tileAt(c, r + 1) === 'T' };
           } else if (ch === 'r' || ch === 'e') {
