@@ -182,6 +182,13 @@ window.SpritesHD = (function () {
     checkpointGreen: loadImg('assets/hd/checkpoint_green.png'),
     signWood: loadImg('assets/hd/sign_wood.png'),
     signSkull: loadImg('assets/hd/sign_skull.png'),
+    puzzleSignposts: [
+      loadImg('assets/hd/puzzle_signpost_0.png'),
+      loadImg('assets/hd/puzzle_signpost_1.png'),
+      loadImg('assets/hd/puzzle_signpost_2.png'),
+      loadImg('assets/hd/puzzle_signpost_3.png')
+    ],
+    puzzleSignpostRed: loadImg('assets/hd/puzzle_signpost_red.png'),
     mathBlue: loadImg('assets/hd/math_blue.png'),
     mathGold: loadImg('assets/hd/math_gold.png'),
     mathRed: loadImg('assets/hd/math_red.png'),
@@ -249,6 +256,11 @@ window.SpritesHD = (function () {
   function getAsset(name) {
     if (name === 'sign_wood') return assets.signWood;
     if (name === 'sign_skull') return assets.signSkull;
+    if (name === 'puzzle_sign_0') return assets.puzzleSignposts[0];
+    if (name === 'puzzle_sign_1') return assets.puzzleSignposts[1];
+    if (name === 'puzzle_sign_2') return assets.puzzleSignposts[2];
+    if (name === 'puzzle_sign_3') return assets.puzzleSignposts[3];
+    if (name === 'puzzle_sign_red') return assets.puzzleSignpostRed;
     if (name === 'math_blue') return assets.mathBlue;
     if (name === 'math_gold') return assets.mathGold;
     if (name === 'math_red') return assets.mathRed;

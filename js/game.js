@@ -2609,9 +2609,11 @@
     for (const mp of mathPuzzles) {
       const cfg = mp.cfg;
       if (!cfg || !mp.drawSign) continue;
+      const sCol = (gameOptions.graphics === 'hd' && typeof cfg.hdSignCol === 'number') ? cfg.hdSignCol : cfg.signCol;
+      const sRow = (gameOptions.graphics === 'hd' && typeof cfg.hdGroundRow === 'number') ? (cfg.hdGroundRow - 3) : cfg.signRow;
       if (
-        cfg.signCol < startCol - 6 || cfg.signCol > endCol + 6 ||
-        cfg.signRow < startRow - 5 || cfg.signRow > endRow + 5
+        sCol < startCol - 6 || sCol > endCol + 6 ||
+        sRow < startRow - 5 || sRow > endRow + 5
       ) continue;
       mp.drawSign(ctx, globalTime);
     }

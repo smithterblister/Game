@@ -341,14 +341,156 @@
           ? (cfg.signCol * TILE + 8)
           : (((blockCols[0] + blockCols[blockCols.length - 1]) / 2 + 0.5) * TILE);
 
-        const boardW = 84;
-        const boardH = 70;
         const fb = instance.feedback;
         let shakeX = 0;
         if (fb && fb.kind === 'wrong') {
           const progress = 1 - Math.max(0, fb.timer / fb.duration);
           shakeX = Math.sin(progress * Math.PI * 5) * 3.5;
         }
+
+        const isHd = Boolean(
+          typeof window !== 'undefined' &&
+          window.GameOptions &&
+          window.GameOptions.graphics === 'hd' &&
+          window.SpritesHD &&
+          window.SpritesHD.getAsset
+        );
+
+        if (isHd) {
+          const signKey = (fb && fb.kind === 'wrong')
+            ? 'puzzle_sign_red'
+            : (instance.solved ? 'puzzle_sign_3' : `puzzle_sign_${Math.max(0, Math.min(3, instance.streak))}`);
+          const signImg = window.SpritesHD.getAsset(signKey);
+          if (isReady(signImg)) {
+            const hdCenterX = (typeof cfg.hdSignCol === 'number' ? cfg.hdSignCol * TILE + 8 : centerX) + shakeX;
+            const groundY = (typeof cfg.hdGroundRow === 'number' ? cfg.hdGroundRow : (cfg.blockRow + 4)) * TILE +
+              (typeof cfg.hdTuckY === 'number' ? cfg.hdTuckY : 5);
+            const drawH = cfg.hdSignHeight || 104;
+            const drawW = drawH * (signImg.naturalWidth / Math.max(1, signImg.naturalHeight));
+            const topY = groundY - drawH;
+
+            ctx.save();
+            ctx.drawImage(signImg, hdCenterX - drawW / 2, topY, drawW, drawH);
+
+            // Exact measured wooden plank center & tilt inside 219x402 aligned signposts
+            const boardCx = hdCenterX;
+            const boardCy = topY + drawH * 0.428;
+            const boardW = drawW * 0.86;
+            const boardH = drawH * 0.337;
+            const tiltRad = -0.1095;
+
+            ctx.translate(boardCx, boardCy);
+            ctx.rotate(tiltRad);
+
+            const displayWord = instance.solved
+              ? (lastSolvedWord || instance.currentWord)
+              : (fb && fb.wordObj ? fb.wordObj : instance.currentWord);
+
+            const iconCy = -boardH * 0.14;
+            if (instance.solved || (fb && fb.kind === 'correct')) {
+              const pulse = 0.28 + 0.14 * Math.sin((time || 0) * 6);
+              ctx.fillStyle = instance.solved
+                ? `rgba(250, 204, 21, ${pulse.toFixed(2)})`
+                : `rgba(74, 222, 128, ${pulse.toFixed(2)})`;
+              ctx.beginPath();
+              ctx.arc(0, iconCy, boardH * 0.34, 0, Math.PI * 2);
+              ctx.fill();
+            }
+
+            const iconImg = displayWord ? getWordImage(displayWord.img) : null;
+            if (isReady(iconImg)) {
+              const maxW = boardW * 0.70;
+              const maxH = boardH * 0.62;
+              const aspect = iconImg.naturalWidth / Math.max(1, iconImg.naturalHeight);
+              let dw = maxW;
+              let dh = dw / aspect;
+              if (dh > maxH) {
+                dh = maxH;
+                dw = dh * aspect;
+              }
+              const bob = (instance.solved || !fb) ? Math.sin((time || 0) * 3.2) * 0.6 : 0;
+              ctx.save();
+              ctx.shadowColor = 'rgba(28, 12, 3, 0.55)';
+              ctx.shadowBlur = 3;
+              ctx.shadowOffsetY = 1;
+              ctx.drawImage(iconImg, -dw / 2, iconCy - dh / 2 + bob, dw, dh);
+              ctx.restore();
+            }
+
+            // Bold outlined word label directly on the lower tilted plank
+            const woodArticleTint = { der: '#93c5fd', die: '#fca5a5', das: '#86efac' };
+            let bannerText = '';
+            let bannerColor = '#fffbeb';
+            let artPrefix = null;
+            let artColor = null;
+
+            if (instance.solved) {
+              bannerText = 'PRIMA!';
+              bannerColor = '#fef08a';
+            } else if (fb && fb.kind === 'correct') {
+              artPrefix = `${fb.wordObj.article.toUpperCase()} `;
+              artColor = woodArticleTint[fb.wordObj.article] || '#86efac';
+              bannerText = `${fb.wordObj.word.toUpperCase()}!`;
+              bannerColor = '#fffbeb';
+            } else if (fb && fb.kind === 'wrong') {
+              bannerText = 'TRY NEXT!';
+              bannerColor = '#fecaca';
+            } else {
+              bannerText = `___ ${displayWord ? displayWord.word.toUpperCase() : ''}`;
+              bannerColor = '#fffbeb';
+            }
+
+            const fullLabel = artPrefix ? (artPrefix + bannerText) : bannerText;
+            const maxTextW = boardW * 0.86;
+            const baseW = (spr && spr.measurePixelText) ? spr.measurePixelText(fullLabel, 1) : fullLabel.length * 6;
+            const textScale = Math.min(0.86, maxTextW / Math.max(1, baseW));
+            const textCy = boardH * 0.34;
+
+            if (spr && spr.drawPixelText) {
+              if (artPrefix) {
+                const totalW = spr.measurePixelText(fullLabel, textScale);
+                const startX = -totalW / 2;
+                const artW = spr.measurePixelText(artPrefix, textScale);
+                spr.drawPixelText(ctx, artPrefix, startX, textCy, {
+                  align: 'left',
+                  baseline: 'middle',
+                  scale: textScale,
+                  color: artColor,
+                  shadow: '#240f04'
+                });
+                spr.drawPixelText(ctx, bannerText, startX + artW, textCy, {
+                  align: 'left',
+                  baseline: 'middle',
+                  scale: textScale,
+                  color: bannerColor,
+                  shadow: '#240f04'
+                });
+              } else {
+                spr.drawPixelText(ctx, bannerText, 0, textCy, {
+                  align: 'center',
+                  baseline: 'middle',
+                  scale: textScale,
+                  color: bannerColor,
+                  shadow: '#240f04'
+                });
+              }
+            } else {
+              ctx.font = `bold ${Math.max(5, Math.round(8 * textScale))}px monospace`;
+              ctx.textAlign = 'center';
+              ctx.textBaseline = 'middle';
+              ctx.fillStyle = '#240f04';
+              ctx.fillText(fullLabel, 0.8, textCy + 0.8);
+              ctx.fillStyle = bannerColor;
+              ctx.fillText(fullLabel, 0, textCy);
+            }
+
+            ctx.restore();
+            return;
+          }
+        }
+
+        const boardW = 84;
+        const boardH = 70;
 
         const bx = Math.round(centerX - boardW / 2 + shakeX);
         const by = cfg.useSignRow
