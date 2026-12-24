@@ -46,6 +46,7 @@
   let warpDoors = [];
   let arrowHazards = [];
   let bossFight = null;
+  let autumnMobs = null;
   let projectiles = []; // waterpolo balls & comic ants
   let fartClouds = [];
   let particles = [];
@@ -757,6 +758,20 @@
               switchToNextTurn();
             }
           }
+        })
+      : null;
+    autumnMobs = (window.AutumnMobs && level.autumnMobs && level.autumnMobs.length > 0)
+      ? window.AutumnMobs.createManager(level.autumnMobs, {
+          tileAt,
+          isSolidTile,
+          isOneWayTile,
+          levelRows: level.rows,
+          spawnParticles,
+          addPopup,
+          grantScore: (pts) => { currentRecord().score += pts; },
+          sound: window.SoundFX,
+          triggerShake: (t) => { screenShake = Math.max(screenShake, t); },
+          pickActionBubble
         })
       : null;
     applyDevModeGates();
@@ -2085,6 +2100,9 @@
     if (bossFight) {
       bossFight.update(dt, player, hurtPlayer);
     }
+    if (autumnMobs) {
+      autumnMobs.update(dt, player, hurtPlayer);
+    }
     updateBumpedTiles(dt);
     for (const mp of mathPuzzles) {
       mp.update(dt);
@@ -2288,6 +2306,11 @@
 
       // Hit boss (Waterpolo Ball & Comic Ant Hero hurt King Chestnut anytime!)
       if (bossFight && bossFight.checkProjectile(pr)) {
+        continue;
+      }
+
+      // Hit Autumn World mushroom mobs!
+      if (autumnMobs && autumnMobs.checkProjectile(pr)) {
         continue;
       }
 
@@ -2827,6 +2850,11 @@
       if (e.x + e.w >= visLeft && e.x <= visRight && e.y + e.h >= visTop && e.y <= visBottom) {
         window.Sprites.drawEnemy(ctx, e, globalTime);
       }
+    }
+
+    // Draw Autumn World mushroom mobs & floating spore clouds
+    if (autumnMobs) {
+      autumnMobs.draw(ctx, globalTime);
     }
 
     // Draw projectiles (Waterpolo Ball & Comic Ant Hero!)
