@@ -76,6 +76,15 @@ window.SpritesHD = (function () {
       { left: loadImg('assets/hd/tile_canopy_g2_left.png'), mid: loadImg('assets/hd/tile_canopy_g2_mid.png') },
       { left: loadImg('assets/hd/tile_canopy_g3_left.png'), mid: loadImg('assets/hd/tile_canopy_g3_mid.png') }
     ],
+    canopyAutumnStyles: [
+      { left: loadImg('assets/hd/tile_canopy_a1_left.png'), mid: loadImg('assets/hd/tile_canopy_a1_mid.png') },
+      { left: loadImg('assets/hd/tile_canopy_a2_left.png'), mid: loadImg('assets/hd/tile_canopy_a2_mid.png') },
+      { left: loadImg('assets/hd/tile_canopy_a3_left.png'), mid: loadImg('assets/hd/tile_canopy_a3_mid.png') }
+    ],
+    autumnGrass: loadImg('assets/hd/tile_autumn_grass.png'),
+    autumnGrassCorner: loadImg('assets/hd/tile_autumn_grass_corner.png'),
+    autumnDirt: loadImg('assets/hd/tile_autumn_dirt.png'),
+    autumnCastle1: loadImg('assets/hd/castle_autumn_1.png'),
     waterSeaTop: loadImg('assets/hd/tile_water_sea_top.png'),
     waterSeaFill: loadImg('assets/hd/tile_water_sea_fill.png'),
     waterLakeTop: loadImg('assets/hd/tile_water_lake_top.png'),
@@ -106,6 +115,15 @@ window.SpritesHD = (function () {
       canopyHolder1: loadImg('assets/hd/decor_canopy_holder_1.png'),
       canopyHolder2: loadImg('assets/hd/decor_canopy_holder_2.png'),
       canopyHolder3: loadImg('assets/hd/decor_canopy_holder_3.png'),
+      autumnTree1: loadImg('assets/hd/decor_autumn_tree_1.png'),
+      autumnTree2: loadImg('assets/hd/decor_autumn_tree_2.png'),
+      autumnTree3: loadImg('assets/hd/decor_autumn_tree_3.png'),
+      autumnTree4: loadImg('assets/hd/decor_autumn_tree_4.png'),
+      autumnTree5: loadImg('assets/hd/decor_autumn_tree_5.png'),
+      autumnTree6: loadImg('assets/hd/decor_autumn_tree_6.png'),
+      autumnTrunk1: loadImg('assets/hd/decor_autumn_trunk_1.png'),
+      autumnTrunk2: loadImg('assets/hd/decor_autumn_trunk_2.png'),
+      autumnTrunk3: loadImg('assets/hd/decor_autumn_trunk_3.png'),
       armor1: loadImg('assets/hd/decor_armor_1.png'),
       armor2: loadImg('assets/hd/decor_armor_2.png'),
       armor3: loadImg('assets/hd/decor_armor_3.png'),
@@ -653,34 +671,36 @@ window.SpritesHD = (function () {
     } else if (type === 'G') {
       const gy = ty - 1.75;
       const gh = 18.05;
+      const isAutumn = Boolean(meta && meta.palette === 'autumn');
+      const gCorner = (isAutumn && ready(assets.autumnGrassCorner)) ? assets.autumnGrassCorner : assets.grassCorner;
+      const gMid = (isAutumn && ready(assets.autumnGrass)) ? assets.autumnGrass : assets.tiles.G;
       const leftOnly = Boolean(meta && meta.leftEdge && !meta.rightEdge);
       const rightOnly = Boolean(meta && meta.rightEdge && !meta.leftEdge);
       const isolated = Boolean(meta && meta.leftEdge && meta.rightEdge);
-      if (isolated && ready(assets.grassCorner)) {
-        const hw = Math.round(assets.grassCorner.naturalWidth * (90 / 154));
-        ctx.drawImage(assets.grassCorner, 0, 0, hw, assets.grassCorner.naturalHeight, x - 3.7, gy, 11.7, gh);
+      if (isolated && ready(gCorner)) {
+        const hw = Math.round(gCorner.naturalWidth * (90 / 154));
+        ctx.drawImage(gCorner, 0, 0, hw, gCorner.naturalHeight, x - 3.7, gy, 11.7, gh);
         ctx.save();
         ctx.translate(x + 19.7, gy);
         ctx.scale(-1, 1);
-        ctx.drawImage(assets.grassCorner, 0, 0, hw, assets.grassCorner.naturalHeight, 0, 0, 11.7, gh);
+        ctx.drawImage(gCorner, 0, 0, hw, gCorner.naturalHeight, 0, 0, 11.7, gh);
         ctx.restore();
         return;
       }
-      if (leftOnly && ready(assets.grassCorner)) {
-        ctx.drawImage(assets.grassCorner, x - 3.7, gy, 20.0, gh);
+      if (leftOnly && ready(gCorner)) {
+        ctx.drawImage(gCorner, x - 3.7, gy, 20.0, gh);
         return;
       }
-      if (rightOnly && ready(assets.grassCorner)) {
+      if (rightOnly && ready(gCorner)) {
         ctx.save();
         ctx.translate(x + 19.7, gy);
         ctx.scale(-1, 1);
-        ctx.drawImage(assets.grassCorner, 0, 0, 20.0, gh);
+        ctx.drawImage(gCorner, 0, 0, 20.0, gh);
         ctx.restore();
         return;
       }
-      const grassImg = assets.tiles.G;
-      if (ready(grassImg)) {
-        ctx.drawImage(grassImg, x - 0.3, gy, 16.6, gh);
+      if (ready(gMid)) {
+        ctx.drawImage(gMid, x - 0.3, gy, 16.6, gh);
         return;
       }
     } else if (type === '^') {
@@ -790,14 +810,19 @@ window.SpritesHD = (function () {
         return;
       }
     } else if (type === 'D' || type === 't' || type === 'v') {
-      const img = assets.tiles[type];
+      const img = (type === 'D' && meta && meta.palette === 'autumn' && ready(assets.autumnDirt))
+        ? assets.autumnDirt
+        : assets.tiles[type];
       if (ready(img)) {
         ctx.drawImage(img, x - 0.3, ty - 0.3, 16.6, 16.6);
         return;
       }
     } else if (type === 'T') {
       const styleIdx = (meta && typeof meta.style === 'number') ? ((meta.style % 3) + 3) % 3 : 0;
-      const pair = assets.canopyStyles && assets.canopyStyles[styleIdx];
+      const canopySet = (meta && meta.palette === 'autumn' && assets.canopyAutumnStyles)
+        ? assets.canopyAutumnStyles
+        : assets.canopyStyles;
+      const pair = canopySet && canopySet[styleIdx];
       if (pair && ready(pair.left) && ready(pair.mid)) {
         const drawH = 21;
         const topY = ty - 2.2;
@@ -1365,6 +1390,10 @@ window.SpritesHD = (function () {
       const ch = 152;
       const cw = ch * (assets.bossCastle.naturalWidth / assets.bossCastle.naturalHeight);
       ctx.drawImage(assets.bossCastle, poleX + 36, groundY - ch + 3, cw, ch);
+    } else if (castleStyle === 'autumn1' && ready(assets.autumnCastle1)) {
+      const ch = 132;
+      const cw = ch * (assets.autumnCastle1.naturalWidth / assets.autumnCastle1.naturalHeight);
+      ctx.drawImage(assets.autumnCastle1, poleX + 34, groundY - ch + 5, cw, ch);
     } else if (ready(assets.castle)) {
       const ch = 104;
       const cw = ch * (assets.castle.naturalWidth / assets.castle.naturalHeight);
@@ -1410,7 +1439,7 @@ window.SpritesHD = (function () {
     }
     const drawH = prop.height || 64;
     const drawW = drawH * (img.naturalWidth / img.naturalHeight);
-    const shouldSway = prop.kind.startsWith('palm') || prop.kind.startsWith('tree');
+    const shouldSway = prop.kind.startsWith('palm') || prop.kind.startsWith('tree') || prop.kind.startsWith('autumnTree');
     const sway = shouldSway ? Math.sin(time * 1.4 + (prop.x || 0) * 0.03) * 0.02 : 0;
 
     ctx.save();

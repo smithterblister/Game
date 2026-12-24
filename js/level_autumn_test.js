@@ -177,6 +177,7 @@
       subtitle: 'AUTUMN TEST — 3 FLOORS',
       floorLabels: ['FLOOR 2 — CLOUDS', 'FLOOR 1 — CANOPY', 'FLOOR 0 — FOREST'],
       floorThemes: ['autumn_cloud', 'autumn_canopy', 'autumn_forest'],
+      themePalette: 'autumn',
       tileSize: 16,
       rows: ROWS,
       cols: COLS,
