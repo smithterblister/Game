@@ -450,8 +450,125 @@ window.SpritesHD = (function () {
     }
   }
 
-  function drawThemeBg(ctx, theme, camX, viewW, viewH) {
-    if (theme === 'castle_deck') {
+  const AUTUMN_BG_FILES = {
+    forest1: 'assets/hd/autumn_bg/autumn_forest_1_far.jpg',
+    forest2: 'assets/hd/autumn_bg/autumn_forest_2_mid.png',
+    forest3: 'assets/hd/autumn_bg/autumn_forest_3_near.png',
+    canopy1: 'assets/hd/autumn_bg/autumn_canopy_1_far.jpg',
+    canopy2: 'assets/hd/autumn_bg/autumn_canopy_2_mid.png',
+    canopy3: 'assets/hd/autumn_bg/autumn_canopy_3_near.png',
+    cloud1:  'assets/hd/autumn_bg/autumn_cloud_1_far.jpg',
+    cloud2:  'assets/hd/autumn_bg/autumn_cloud_2_mid.png',
+    cloud3:  'assets/hd/autumn_bg/autumn_cloud_3_near.png'
+  };
+  const autumnBgCache = {};
+
+  function getAutumnBg(key) {
+    if (!AUTUMN_BG_FILES[key] || typeof Image === 'undefined') return null;
+    if (!autumnBgCache[key]) {
+      autumnBgCache[key] = loadImg(AUTUMN_BG_FILES[key]);
+    }
+    return autumnBgCache[key];
+  }
+
+  function drawMirroredLayer(ctx, img, parallaxSpeed, camX, viewW, viewH, yOffsetFrac = 0, driftPx = 0) {
+    if (!ready(img)) return;
+    const dyBase = Math.round(viewH * yOffsetFrac);
+    const px = camX * parallaxSpeed + driftPx;
+    const strip = getMirroredBgStrip(img, viewH);
+    if (strip) {
+      const stripW = strip.width;
+      const offset = ((px % stripW) + stripW) % stripW;
+      for (let dx = -offset; dx < viewW; dx += stripW) {
+        ctx.drawImage(strip, Math.round(dx), dyBase, stripW + 1, viewH);
+      }
+      return;
+    }
+    const trim = 6;
+    const srcW = Math.max(16, img.naturalWidth - trim * 2);
+    const spanW = Math.round(viewH * (srcW / img.naturalHeight));
+    const first = Math.floor(px / spanW);
+    const last = Math.ceil((px + viewW) / spanW);
+    for (let idx = first; idx <= last; idx++) {
+      const dx = Math.round(idx * spanW - px);
+      if (Math.abs(idx) % 2 === 1) {
+        ctx.save();
+        ctx.translate(dx + spanW, dyBase);
+        ctx.scale(-1, 1);
+        ctx.drawImage(img, trim, 0, srcW, img.naturalHeight, 0, 0, spanW + 1, viewH);
+        ctx.restore();
+      } else {
+        ctx.drawImage(img, trim, 0, srcW, img.naturalHeight, dx, dyBase, spanW + 1, viewH);
+      }
+    }
+  }
+
+  function drawPannedBackdrop(ctx, img, panSpeed, camX, viewW, viewH, zoom, yOffsetFrac, fallbackTop, fallbackBot) {
+    if (!ready(img)) {
+      const g = ctx.createLinearGradient(0, 0, 0, viewH);
+      g.addColorStop(0, fallbackTop);
+      g.addColorStop(1, fallbackBot);
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, viewW, viewH);
+      return;
+    }
+    const aspect = img.naturalWidth / Math.max(1, img.naturalHeight);
+    let drawH = Math.round(viewH * zoom);
+    let drawW = Math.round(drawH * aspect);
+    if (drawW < viewW) {
+      drawW = viewW;
+      drawH = Math.round(drawW / aspect);
+    }
+    const maxPan = Math.max(0, drawW - viewW);
+    const panX = Math.max(0, Math.min(maxPan, camX * panSpeed));
+    let dy = Math.round(viewH * yOffsetFrac);
+    if (dy + drawH < viewH) dy = viewH - drawH;
+    if (dy > 0) dy = 0;
+    ctx.drawImage(img, Math.round(-panX), dy, drawW, drawH);
+  }
+
+  const LEAF_COLORS = ['#f59e0b', '#ea580c', '#dc2626', '#fbbf24', '#d97706'];
+  function drawAutumnLeaves(ctx, camX, viewW, viewH, time, count = 14) {
+    const t = time || 0;
+    ctx.save();
+    for (let i = 0; i < count; i++) {
+      const seed = i * 37.7 + 11.3;
+      const speedY = 10 + (i % 5) * 3.2;
+      const swayAmp = 8 + (i % 4) * 3;
+      const speedX = 7 + (i % 3) * 4;
+      const rawX = seed * 29 - t * speedX - camX * (0.28 + (i % 3) * 0.14);
+      const x = ((rawX % (viewW + 40)) + (viewW + 40)) % (viewW + 40) - 20 + Math.sin(t * 1.4 + seed) * swayAmp;
+      const y = ((seed * 19 + t * speedY) % (viewH + 24)) - 12;
+      const rot = t * (1.2 + (i % 3) * 0.5) + seed;
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(rot);
+      ctx.globalAlpha = 0.72;
+      ctx.fillStyle = LEAF_COLORS[i % LEAF_COLORS.length];
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 2.8, 1.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
+  function drawThemeBg(ctx, theme, camX, viewW, viewH, time) {
+    if (theme === 'autumn_forest') {
+      drawMirroredBg(ctx, getAutumnBg('forest1'), 0.10, camX, viewW, viewH, '#f3d293', '#a66832');
+      drawMirroredLayer(ctx, getAutumnBg('forest2'), 0.26, camX, viewW, viewH, 0, 0);
+      drawMirroredLayer(ctx, getAutumnBg('forest3'), 0.48, camX, viewW, viewH, 0, 0);
+      drawAutumnLeaves(ctx, camX, viewW, viewH, time, 14);
+    } else if (theme === 'autumn_canopy') {
+      drawPannedBackdrop(ctx, getAutumnBg('canopy1'), 0.04, camX, viewW, viewH, 1.18, -0.22, '#62a9e8', '#fbd69b');
+      drawMirroredLayer(ctx, getAutumnBg('canopy2'), 0.22, camX, viewW, viewH, 0.18, 0);
+      drawMirroredLayer(ctx, getAutumnBg('canopy3'), 0.44, camX, viewW, viewH, 0.14, 0);
+      drawAutumnLeaves(ctx, camX, viewW, viewH, time, 10);
+    } else if (theme === 'autumn_cloud') {
+      drawMirroredBg(ctx, getAutumnBg('cloud1'), 0.06, camX, viewW, viewH, '#2579cb', '#fef5de');
+      drawMirroredLayer(ctx, getAutumnBg('cloud2'), 0.20, camX, viewW, viewH, 0.02, (time || 0) * 3);
+      drawMirroredLayer(ctx, getAutumnBg('cloud3'), 0.38, camX, viewW, viewH, 0.04, (time || 0) * 7);
+    } else if (theme === 'castle_deck') {
       drawMirroredBg(ctx, assets.bgCastleDeck, 1.0, camX, viewW, viewH, '#4aa6e8', '#7c2d12');
     } else if (theme === 'castle_inside') {
       drawMirroredBg(ctx, assets.bgCastleInside, 1.0, camX, viewW, viewH, '#5c2412', '#3a160c');
@@ -475,29 +592,29 @@ window.SpritesHD = (function () {
       ? floorThemes
       : ['canopy', 'meadow', 'burrow'];
     if (floorCount <= 1) {
-      drawThemeBg(ctx, themes[0] === 'canopy' && !floorThemes ? 'meadow' : themes[0], camX, viewW, viewH);
+      drawThemeBg(ctx, themes[0] === 'canopy' && !floorThemes ? 'meadow' : themes[0], camX, viewW, viewH, time);
       return;
     }
 
     const floorPos = Math.max(0, Math.min(2, camY / viewH));
     if (floorPos <= 0.01) {
-      drawThemeBg(ctx, themes[0], camX, viewW, viewH);
+      drawThemeBg(ctx, themes[0], camX, viewW, viewH, time);
     } else if (floorPos < 0.99) {
-      drawThemeBg(ctx, themes[0], camX, viewW, viewH);
+      drawThemeBg(ctx, themes[0], camX, viewW, viewH, time);
       ctx.save();
       ctx.globalAlpha = floorPos;
-      drawThemeBg(ctx, themes[1], camX, viewW, viewH);
+      drawThemeBg(ctx, themes[1], camX, viewW, viewH, time);
       ctx.restore();
     } else if (floorPos <= 1.01) {
-      drawThemeBg(ctx, themes[1], camX, viewW, viewH);
+      drawThemeBg(ctx, themes[1], camX, viewW, viewH, time);
     } else if (floorPos < 1.99) {
-      drawThemeBg(ctx, themes[1], camX, viewW, viewH);
+      drawThemeBg(ctx, themes[1], camX, viewW, viewH, time);
       ctx.save();
       ctx.globalAlpha = floorPos - 1;
-      drawThemeBg(ctx, themes[2], camX, viewW, viewH);
+      drawThemeBg(ctx, themes[2], camX, viewW, viewH, time);
       ctx.restore();
     } else {
-      drawThemeBg(ctx, themes[2], camX, viewW, viewH);
+      drawThemeBg(ctx, themes[2], camX, viewW, viewH, time);
     }
   }
 

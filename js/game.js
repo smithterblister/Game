@@ -131,6 +131,8 @@
         optMapLabelEl.textContent = 'Map: Level 3 (Pirate Sea)';
       } else if (gameOptions.map === 'level4') {
         optMapLabelEl.textContent = 'Map: Level 4 (Boss Castle)';
+      } else if (gameOptions.map === 'autumn_test') {
+        optMapLabelEl.textContent = 'Map: Autumn Test (3 Floors)';
       } else {
         optMapLabelEl.textContent = 'Map: Level 1 (3 Floors)';
       }
@@ -178,7 +180,8 @@
       if (gameOptions.map === 'v2') gameOptions.map = 'level2';
       else if (gameOptions.map === 'level2') gameOptions.map = 'level3';
       else if (gameOptions.map === 'level3') gameOptions.map = 'level4';
-      else if (gameOptions.map === 'level4') gameOptions.map = 'original';
+      else if (gameOptions.map === 'level4') gameOptions.map = 'autumn_test';
+      else if (gameOptions.map === 'autumn_test') gameOptions.map = 'original';
       else gameOptions.map = 'v2';
     } else if (idx === 1) {
       if (gameOptions.graphics === 'hd') gameOptions.graphics = '16bit';
@@ -497,7 +500,7 @@
       score: 0,
       coins: 0,
       power: 0, // 0 = small, 1 = super, 2 = signature power-up
-      currentLevel: gameOptions.map === 'level4' ? 4 : (gameOptions.map === 'level3' ? 3 : (gameOptions.map === 'level2' ? 2 : 1)),
+      currentLevel: gameOptions.map === 'autumn_test' ? 99 : (gameOptions.map === 'level4' ? 4 : (gameOptions.map === 'level3' ? 3 : (gameOptions.map === 'level2' ? 2 : 1))),
       pendingNextLevel: 0,
       solvedPuzzles: Object.create(null),
       collectedExtraLives: Object.create(null),
@@ -643,6 +646,8 @@
     const rec = currentRecord();
     if (gameOptions.map === 'original' || !window.LEVEL_1_V2) {
       level = window.LEVEL_1.build();
+    } else if (gameOptions.map === 'autumn_test' && window.LEVEL_AUTUMN_TEST) {
+      level = window.LEVEL_AUTUMN_TEST.build();
     } else if (rec.currentLevel === 4 && window.LEVEL_4) {
       level = window.LEVEL_4.build();
     } else if (rec.currentLevel === 3 && window.LEVEL_3) {

@@ -638,7 +638,10 @@ window.Sprites16Bit = (function () {
   }
 
   function drawThemeBg(ctx, theme, camX, viewW, viewH, time) {
-    if (theme === 'castle_deck') drawCastleDeckLayer(ctx, camX, viewW, viewH, time);
+    if (theme === 'autumn_cloud') drawCloudFloorLayer(ctx, camX, viewW, viewH, time);
+    else if (theme === 'autumn_canopy') drawSkyCanopyLayer(ctx, camX, viewW, viewH, time);
+    else if (theme === 'autumn_forest') drawMeadowLayer(ctx, camX, viewW, viewH, time);
+    else if (theme === 'castle_deck') drawCastleDeckLayer(ctx, camX, viewW, viewH, time);
     else if (theme === 'castle_inside') drawCastleInsideLayer(ctx, camX, viewW, viewH);
     else if (theme === 'castle_dungeon') drawCastleDungeonLayer(ctx, camX, viewW, viewH);
     else if (theme === 'cloud') drawCloudFloorLayer(ctx, camX, viewW, viewH, time);
