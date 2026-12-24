@@ -133,8 +133,6 @@
         optMapLabelEl.textContent = 'Map: Level 4 (Boss Castle)';
       } else if (gameOptions.map === 'autumn1') {
         optMapLabelEl.textContent = 'Map: World 2-1 (Autumn Forest)';
-      } else if (gameOptions.map === 'autumn_test') {
-        optMapLabelEl.textContent = 'Map: Autumn Test (3 Floors)';
       } else {
         optMapLabelEl.textContent = 'Map: Level 1 (3 Floors)';
       }
@@ -183,8 +181,7 @@
       else if (gameOptions.map === 'level2') gameOptions.map = 'level3';
       else if (gameOptions.map === 'level3') gameOptions.map = 'level4';
       else if (gameOptions.map === 'level4') gameOptions.map = 'autumn1';
-      else if (gameOptions.map === 'autumn1') gameOptions.map = 'autumn_test';
-      else if (gameOptions.map === 'autumn_test') gameOptions.map = 'original';
+      else if (gameOptions.map === 'autumn1') gameOptions.map = 'original';
       else gameOptions.map = 'v2';
     } else if (idx === 1) {
       if (gameOptions.graphics === 'hd') gameOptions.graphics = '16bit';
@@ -503,7 +500,7 @@
       score: 0,
       coins: 0,
       power: 0, // 0 = small, 1 = super, 2 = signature power-up
-      currentLevel: gameOptions.map === 'autumn1' ? 21 : (gameOptions.map === 'autumn_test' ? 99 : (gameOptions.map === 'level4' ? 4 : (gameOptions.map === 'level3' ? 3 : (gameOptions.map === 'level2' ? 2 : 1)))),
+      currentLevel: gameOptions.map === 'autumn1' ? 21 : (gameOptions.map === 'level4' ? 4 : (gameOptions.map === 'level3' ? 3 : (gameOptions.map === 'level2' ? 2 : 1))),
       pendingNextLevel: 0,
       solvedPuzzles: Object.create(null),
       collectedExtraLives: Object.create(null),
@@ -541,6 +538,33 @@
     }
   ];
 
+  const AUTUMN_STORY_SLIDES = [
+    {
+      imageSrc: 'assets/hd/autumn_story_1.jpg',
+      layout: 'story',
+      allowSkip: true,
+      caption: 'Az Őszi Erdő mélyén a Gombavarázsló útjára indította gombaseregét!'
+    },
+    {
+      imageSrc: 'assets/hd/autumn_story_2.jpg',
+      layout: 'story',
+      allowSkip: true,
+      caption: 'A gombák kivonultak a faodú-várból, és megindultak az erdőn át...'
+    },
+    {
+      imageSrc: 'assets/hd/autumn_story_3.jpg',
+      layout: 'story',
+      allowSkip: true,
+      caption: '...egyenesen Miksa és Marci békés otthona felé!'
+    },
+    {
+      imageSrc: 'assets/hd/autumn_story_4.jpg',
+      layout: 'story',
+      allowSkip: true,
+      caption: 'De a két testvér készen állt, hogy megvédje a házat és visszaverje őket az Őszi Erdőbe!'
+    }
+  ];
+
   const readyImgs = {};
   function getReadyImg(broKey) {
     if (readyImgs[broKey]) return readyImgs[broKey];
@@ -571,10 +595,15 @@
       const label = numPlayers === 2 ? 'MIKSA & MARCI' : playersData[0].charCfg.name;
       window.WorldMap.open(
         label,
-        () => {
+        (reg) => {
+          const isWorld2 = Boolean(reg && reg.id === 'world2' && window.LEVEL_AUTUMN_1);
+          if (isWorld2) {
+            for (const r of playersData) r.currentLevel = 21;
+          }
+          const slides = isWorld2 ? AUTUMN_STORY_SLIDES : OPENING_STORY_SLIDES;
           if (window.CutscenePlayer) {
             mode = 'cutscene';
-            window.CutscenePlayer.start(OPENING_STORY_SLIDES, () => {
+            window.CutscenePlayer.start(slides, () => {
               beginTurn();
             });
           } else {
@@ -649,10 +678,8 @@
     const rec = currentRecord();
     if (gameOptions.map === 'original' || !window.LEVEL_1_V2) {
       level = window.LEVEL_1.build();
-    } else if (gameOptions.map === 'autumn1' && window.LEVEL_AUTUMN_1) {
+    } else if ((gameOptions.map === 'autumn1' || rec.currentLevel === 21) && window.LEVEL_AUTUMN_1) {
       level = window.LEVEL_AUTUMN_1.build();
-    } else if (gameOptions.map === 'autumn_test' && window.LEVEL_AUTUMN_TEST) {
-      level = window.LEVEL_AUTUMN_TEST.build();
     } else if (rec.currentLevel === 4 && window.LEVEL_4) {
       level = window.LEVEL_4.build();
     } else if (rec.currentLevel === 3 && window.LEVEL_3) {

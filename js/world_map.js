@@ -22,10 +22,10 @@
       id: 'world2',
       name: '2. VILÁG — ŐSZI ERDŐ',
       shortLabel: '2',
-      subtitle: 'HAMAROSAN!',
+      subtitle: 'Őszi Erdő • Arany Lombkorona • Felhőtenger',
       nx: 0.19,
       ny: 0.34,
-      unlocked: false
+      unlocked: true
     },
     {
       id: 'world3',
