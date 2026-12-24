@@ -26,12 +26,6 @@ window.SpritesHD = (function () {
   const MARCI_POSES = ['idle', 'run1', 'run2', 'run3', 'run4', 'jump', 'fall', 'crouch', 'dash', 'climb', 'summon', 'hurt'];
 
   const assets = {
-    bgCanopy: loadImg('assets/hd/bg_canopy.jpg'),
-    bgMeadow: loadImg('assets/hd/bg_meadow.jpg'),
-    bgBurrow: loadImg('assets/hd/bg_burrow.jpg'),
-    bgCloud: loadImg('assets/hd/bg_cloud.jpg'),
-    bgSea: loadImg('assets/hd/bg_sea.jpg'),
-    bgCastleDeck: loadImg('assets/hd/bg_castle_deck.jpg'),
     bgCastleInside: loadImg('assets/hd/bg_castle_inside.jpg'),
     bgCastleDungeon: loadImg('assets/hd/bg_castle_dungeon.jpg'),
     tiles: {
@@ -489,6 +483,36 @@ window.SpritesHD = (function () {
     return autumnBgCache[key];
   }
 
+  const W1_BG_FILES = {
+    meadow1:     'assets/hd/w1_bg/w1_meadow_1_far.jpg',
+    meadow2:     'assets/hd/w1_bg/w1_meadow_2_mid.png',
+    meadow3:     'assets/hd/w1_bg/w1_meadow_3_near.png',
+    canopy1:     'assets/hd/w1_bg/w1_canopy_1_far.jpg',
+    canopy2:     'assets/hd/w1_bg/w1_canopy_2_mid.png',
+    canopy3:     'assets/hd/w1_bg/w1_canopy_3_near.png',
+    burrow1:     'assets/hd/w1_bg/w1_burrow_1_far.jpg',
+    burrow2:     'assets/hd/w1_bg/w1_burrow_2_mid.png',
+    burrow3:     'assets/hd/w1_bg/w1_burrow_3_near.png',
+    sea1:        'assets/hd/w1_bg/w1_sea_1_far.jpg',
+    sea2:        'assets/hd/w1_bg/w1_sea_2_mid.png',
+    sea3:        'assets/hd/w1_bg/w1_sea_3_near.png',
+    cloud1:      'assets/hd/w1_bg/w1_cloud_1_far.jpg',
+    cloud2:      'assets/hd/w1_bg/w1_cloud_2_mid.png',
+    cloud3:      'assets/hd/w1_bg/w1_cloud_3_near.png',
+    castleDeck1: 'assets/hd/w1_bg/w1_castle_deck_1_far.jpg',
+    castleDeck2: 'assets/hd/w1_bg/w1_castle_deck_2_mid.png',
+    castleDeck3: 'assets/hd/w1_bg/w1_castle_deck_3_near.png'
+  };
+  const w1BgCache = {};
+
+  function getW1Bg(key) {
+    if (!W1_BG_FILES[key] || typeof Image === 'undefined') return null;
+    if (!w1BgCache[key]) {
+      w1BgCache[key] = loadImg(W1_BG_FILES[key]);
+    }
+    return w1BgCache[key];
+  }
+
   function drawMirroredLayer(ctx, img, parallaxSpeed, camX, viewW, viewH, yOffsetFrac = 0, driftPx = 0) {
     if (!ready(img)) return;
     const dyBase = Math.round(viewH * yOffsetFrac);
@@ -587,21 +611,42 @@ window.SpritesHD = (function () {
       drawMirroredLayer(ctx, getAutumnBg('cloud2'), 0.20, camX, viewW, viewH, 0.02, (time || 0) * 3);
       drawMirroredLayer(ctx, getAutumnBg('cloud3'), 0.38, camX, viewW, viewH, 0.04, (time || 0) * 7);
     } else if (theme === 'castle_deck') {
-      drawMirroredBg(ctx, assets.bgCastleDeck, 1.0, camX, viewW, viewH, '#4aa6e8', '#7c2d12');
+      drawPannedBackdrop(ctx, getW1Bg('castleDeck1'), 0.04, camX, viewW, viewH, 1.34, -0.34, '#2d1c4d', '#e87836');
+      drawMirroredLayer(ctx, getW1Bg('castleDeck2'), 0.22, camX, viewW, viewH, 0.08, 0);
+      drawMirroredLayer(ctx, getW1Bg('castleDeck3'), 0.46, camX, viewW, viewH, 0.16, 0);
     } else if (theme === 'castle_inside') {
       drawMirroredBg(ctx, assets.bgCastleInside, 1.0, camX, viewW, viewH, '#5c2412', '#3a160c');
     } else if (theme === 'castle_dungeon') {
       drawMirroredBg(ctx, assets.bgCastleDungeon, 1.0, camX, viewW, viewH, '#1e2430', '#0f131a');
     } else if (theme === 'cloud') {
-      drawMirroredBg(ctx, assets.bgCloud, 0.24, camX, viewW, viewH, '#4aa6e8', '#e8f6ff');
+      drawPannedBackdrop(ctx, getW1Bg('cloud1'), 0.04, camX, viewW, viewH, 1.12, -0.06, '#298ee6', '#fdf9e6');
+      drawMirroredLayer(ctx, getW1Bg('cloud2'), 0.20, camX, viewW, viewH, 0.02, (time || 0) * 3);
+      drawMirroredLayer(ctx, getW1Bg('cloud3'), 0.38, camX, viewW, viewH, 0.04, (time || 0) * 7);
     } else if (theme === 'sea') {
-      drawMirroredBg(ctx, assets.bgSea, 0.30, camX, viewW, viewH, '#3a9be0', '#0f5f8a');
+      drawMirroredBg(ctx, getW1Bg('sea1'), 0.06, camX, viewW, viewH, '#2fa0e0', '#fef0c0');
+      drawMirroredLayer(ctx, getW1Bg('sea2'), 0.22, camX, viewW, viewH, 0.14, 0);
+      drawMirroredLayer(ctx, getW1Bg('sea3'), 0.44, camX, viewW, viewH, 0.04, (time || 0) * 6);
     } else if (theme === 'canopy') {
-      drawMirroredBg(ctx, assets.bgCanopy, 0.28, camX, viewW, viewH, '#2580f0', '#dcf5ff');
+      drawPannedBackdrop(ctx, getW1Bg('canopy1'), 0.04, camX, viewW, viewH, 1.22, -0.22, '#3b9be8', '#fef0be');
+      drawMirroredLayer(ctx, getW1Bg('canopy2'), 0.22, camX, viewW, viewH, 0.18, 0);
+      drawMirroredLayer(ctx, getW1Bg('canopy3'), 0.44, camX, viewW, viewH, 0.12, 0);
     } else if (theme === 'burrow') {
-      drawMirroredBg(ctx, assets.bgBurrow, 0.24, camX, viewW, viewH, '#21120a', '#4f2812');
+      drawMirroredBg(ctx, getW1Bg('burrow1'), 0.10, camX, viewW, viewH, '#21120a', '#4f2812');
+      drawMirroredLayer(ctx, getW1Bg('burrow2'), 0.26, camX, viewW, viewH, 0, 0);
+      drawMirroredLayer(ctx, getW1Bg('burrow3'), 0.46, camX, viewW, viewH, 0, 0);
     } else {
-      drawMirroredBg(ctx, assets.bgMeadow, 0.34, camX, viewW, viewH, '#3896f5', '#cff2ff');
+      const m1 = getW1Bg('meadow1');
+      const m2 = getW1Bg('meadow2');
+      if (!ready(m1) || !ready(m2)) {
+        const g = ctx.createLinearGradient(0, 0, 0, viewH);
+        g.addColorStop(0, '#3896f5');
+        g.addColorStop(1, '#cff2ff');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, viewW, viewH);
+      }
+      if (ready(m1)) drawMirroredLayer(ctx, m1, 0.08, camX, viewW, viewH, -0.18, 0);
+      drawMirroredLayer(ctx, m2, 0.24, camX, viewW, viewH, 0.14, 0);
+      drawMirroredLayer(ctx, getW1Bg('meadow3'), 0.46, camX, viewW, viewH, 0.02, 0);
     }
   }
 
