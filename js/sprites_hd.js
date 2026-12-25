@@ -495,7 +495,6 @@ window.SpritesHD = (function () {
     burrow3:     'assets/hd/w1_bg/w1_burrow_3_near.png',
     sea1:        'assets/hd/w1_bg/w1_sea_1_far.jpg',
     sea2:        'assets/hd/w1_bg/w1_sea_2_mid.png',
-    sea3:        'assets/hd/w1_bg/w1_sea_3_near.png',
     cloud1:      'assets/hd/w1_bg/w1_cloud_1_far.jpg',
     cloud2:      'assets/hd/w1_bg/w1_cloud_2_mid.png',
     cloud3:      'assets/hd/w1_bg/w1_cloud_3_near.png',
@@ -612,8 +611,8 @@ window.SpritesHD = (function () {
       drawMirroredLayer(ctx, getAutumnBg('cloud3'), 0.38, camX, viewW, viewH, 0.04, (time || 0) * 7);
     } else if (theme === 'castle_deck') {
       drawPannedBackdrop(ctx, getW1Bg('castleDeck1'), 0.04, camX, viewW, viewH, 1.34, -0.34, '#2d1c4d', '#e87836');
-      drawMirroredLayer(ctx, getW1Bg('castleDeck2'), 0.22, camX, viewW, viewH, 0.08, 0);
-      drawMirroredLayer(ctx, getW1Bg('castleDeck3'), 0.46, camX, viewW, viewH, 0.16, 0);
+      drawMirroredLayer(ctx, getW1Bg('castleDeck2'), 0.22, camX, viewW, viewH, -0.02, 0);
+      drawMirroredLayer(ctx, getW1Bg('castleDeck3'), 1.0, camX, viewW, viewH, 0, 0);
     } else if (theme === 'castle_inside') {
       drawMirroredBg(ctx, assets.bgCastleInside, 1.0, camX, viewW, viewH, '#5c2412', '#3a160c');
     } else if (theme === 'castle_dungeon') {
@@ -625,7 +624,6 @@ window.SpritesHD = (function () {
     } else if (theme === 'sea') {
       drawMirroredBg(ctx, getW1Bg('sea1'), 0.06, camX, viewW, viewH, '#2fa0e0', '#fef0c0');
       drawMirroredLayer(ctx, getW1Bg('sea2'), 0.22, camX, viewW, viewH, 0.14, 0);
-      drawMirroredLayer(ctx, getW1Bg('sea3'), 0.44, camX, viewW, viewH, 0.04, (time || 0) * 6);
     } else if (theme === 'canopy') {
       drawPannedBackdrop(ctx, getW1Bg('canopy1'), 0.04, camX, viewW, viewH, 1.22, -0.22, '#3b9be8', '#fef0be');
       drawMirroredLayer(ctx, getW1Bg('canopy2'), 0.22, camX, viewW, viewH, 0.18, 0);
