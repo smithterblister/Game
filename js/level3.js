@@ -342,16 +342,16 @@
     // =========================================================
     const decorProps = [
       // Start Shore palm
-      { kind: 'palm1', x: 2.5 * 16,   y: 32 * 16 + 5, height: 150 },
-      // Sand Island palms (nudged slightly right of the small secret pipe!)
-      { kind: 'palm2', x: 46.6 * 16,  y: 32 * 16 + 5, height: 172 },
-      { kind: 'palm3', x: 48.2 * 16,  y: 32 * 16 + 5, height: 112 },
-      { kind: 'palm4', x: 67 * 16,    y: 32 * 16 + 5, height: 158 },
+      { kind: 'palm1', x: 2.5 * 16,   y: 32 * 16 + 8, height: 150 },
+      // Sand Island palms (nudged slightly right of the small secret pipe & inside right cliff!)
+      { kind: 'palm2', x: 46.6 * 16,  y: 32 * 16 + 8, height: 172 },
+      { kind: 'palm3', x: 48.2 * 16,  y: 32 * 16 + 8, height: 112 },
+      { kind: 'palm4', x: 66.3 * 16,  y: 32 * 16 + 8, height: 158 },
       // Giant Illustrated Pirate Ship (raised buoyantly so lower cannons sit clear above waves!)
       { kind: 'pirateShip', x: 109 * 16, y: 32.75 * 16, height: 256, mastBaseY: 30 * 16 + 2 },
-      // End Shore palms
-      { kind: 'palm5', x: 158 * 16,   y: 32 * 16 + 5, height: 152 },
-      { kind: 'palm1', x: 173 * 16,   y: 32 * 16 + 5, height: 145, flipX: true }
+      // End Shore palms (left palm shifted inward off sand cliff edge)
+      { kind: 'palm5', x: 159.4 * 16, y: 32 * 16 + 8, height: 152 },
+      { kind: 'palm1', x: 173 * 16,   y: 32 * 16 + 8, height: 145, flipX: true }
     ];
 
     // =========================================================
@@ -359,13 +359,13 @@
     // =========================================================
     const krakens = [
       // Gap #1
-      { x: 28.5 * 16,  y: 32 * 16 + 10, scale: 1.05, phase: 0.0 },
-      { x: 34.5 * 16,  y: 32 * 16 + 10, scale: 0.80, flipX: true, phase: 2.4 },
+      { x: 28.5 * 16,  y: 32 * 16 + 16, scale: 1.05, phase: 0.0 },
+      { x: 34.5 * 16,  y: 32 * 16 + 16, scale: 0.80, flipX: true, phase: 2.4 },
       // Gap #2
-      { x: 77.5 * 16,  y: 32 * 16 + 10, scale: 1.10, phase: 1.3 },
+      { x: 77.5 * 16,  y: 32 * 16 + 16, scale: 1.10, phase: 1.3 },
       // Gap #3
-      { x: 141.0 * 16, y: 32 * 16 + 10, scale: 1.12, phase: 4.1 },
-      { x: 147.5 * 16, y: 32 * 16 + 10, scale: 0.85, flipX: true, phase: 0.7 }
+      { x: 141.0 * 16, y: 32 * 16 + 16, scale: 1.12, phase: 4.1 },
+      { x: 147.5 * 16, y: 32 * 16 + 16, scale: 0.85, flipX: true, phase: 0.7 }
     ];
 
     // =========================================================

@@ -1436,7 +1436,7 @@ window.SpritesHD = (function () {
     } else if (castleStyle === 'autumn1' && ready(assets.autumnCastle1)) {
       const ch = 132;
       const cw = ch * (assets.autumnCastle1.naturalWidth / assets.autumnCastle1.naturalHeight);
-      ctx.drawImage(assets.autumnCastle1, poleX + 34, groundY - ch + 5, cw, ch);
+      ctx.drawImage(assets.autumnCastle1, poleX + 34, groundY - ch + 6, cw, ch);
     } else if (ready(assets.castle)) {
       const ch = 104;
       const cw = ch * (assets.castle.naturalWidth / assets.castle.naturalHeight);

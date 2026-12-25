@@ -152,7 +152,7 @@
         vx: 0,
         vy: 0,
         facing: baseFacing,
-        launchVy: Number(spec.launchVy) || -370,
+        launchVy: Number(spec.launchVy) || -455,
         state: 'bounce', // bounce | launch | stunned
         stateTimer: 0,
         animTime: Math.random() * 0.8,
@@ -875,6 +875,7 @@
 
           const img = hd ? getSprite(spriteName) : null;
           if (img) {
+            ctx.save();
             ctx.translate(Math.round(cx), Math.round(footY));
             if (m.facing < 0) ctx.scale(-1, 1);
 
@@ -886,24 +887,6 @@
             // Slight vertical offset compensates for 4px bottom baseline padding in sliced PNGs
             const drawY = -m.drawH + Math.round(m.drawH * (4 / Math.max(1, img.naturalHeight)));
             ctx.drawImage(img, -m.drawW / 2, drawY, m.drawW, m.drawH);
-
-            // Progressive crack overlay on stone golem during walk/windup/charge/dizzy
-            if (m.kind === 'stone' && m.hp < m.maxHp && m.hp > 0 && m.state !== 'stagger' && m.state !== 'shatter' && m.state !== 'rubble') {
-              ctx.strokeStyle = '#1e293b';
-              ctx.lineWidth = 1.4;
-              ctx.beginPath();
-              ctx.moveTo(-6, -m.drawH + 10);
-              ctx.lineTo(-1, -m.drawH + 18);
-              ctx.lineTo(-5, -m.drawH + 24);
-              if (m.hp === 1) {
-                ctx.moveTo(4, -m.drawH + 9);
-                ctx.lineTo(1, -m.drawH + 16);
-                ctx.lineTo(8, -m.drawH + 22);
-                ctx.moveTo(-1, -m.drawH + 18);
-                ctx.lineTo(5, -m.drawH + 17);
-              }
-              ctx.stroke();
-            }
 
             // Subtle dizzy stars orbiting above stunned stone golem (and spring when stunned)
             if (m.state === 'dizzy' || (m.kind === 'spring' && m.state === 'stunned')) {
@@ -918,6 +901,7 @@
                 ctx.fill();
               }
             }
+            ctx.restore();
           } else {
             // Crisp fallback shapes for 16-Bit Plus / Original modes
             const bx = Math.round(m.x);
@@ -957,6 +941,46 @@
               ctx.fillRect(bx, by, m.w, 9);
               ctx.fillStyle = m.state === 'max' ? '#fda4af' : '#fed7aa';
               ctx.fillRect(bx + 2, by + 9, m.w - 4, 9);
+            }
+          }
+
+          // Clean 3-dot HP indicator above damaged stone mushroom (unflipped world coords)
+          if (m.kind === 'stone' && m.hp < m.maxHp && m.hp > 0 && m.state !== 'shatter' && m.state !== 'rubble') {
+            const pillW = 24;
+            const pillH = 8;
+            const pillX = Math.round(cx) - pillW / 2;
+            const pillY = Math.round(footY - m.drawH - 5) - pillH / 2;
+            const r = 4;
+            ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.28)';
+            ctx.lineWidth = 0.8;
+            ctx.beginPath();
+            ctx.moveTo(pillX + r, pillY);
+            ctx.lineTo(pillX + pillW - r, pillY);
+            ctx.quadraticCurveTo(pillX + pillW, pillY, pillX + pillW, pillY + r);
+            ctx.lineTo(pillX + pillW, pillY + pillH - r);
+            ctx.quadraticCurveTo(pillX + pillW, pillY + pillH, pillX + pillW - r, pillY + pillH);
+            ctx.lineTo(pillX + r, pillY + pillH);
+            ctx.quadraticCurveTo(pillX, pillY + pillH, pillX, pillY + pillH - r);
+            ctx.lineTo(pillX, pillY + r);
+            ctx.quadraticCurveTo(pillX, pillY, pillX + r, pillY);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+
+            const dotCy = pillY + pillH / 2;
+            for (let i = 0; i < m.maxHp; i++) {
+              const dotCx = Math.round(cx) + (i - 1) * 7;
+              ctx.fillStyle = i < m.hp ? '#fbbf24' : '#475569';
+              ctx.beginPath();
+              ctx.arc(dotCx, dotCy, 2.3, 0, Math.PI * 2);
+              ctx.fill();
+              if (i < m.hp) {
+                ctx.fillStyle = '#fef9c3';
+                ctx.beginPath();
+                ctx.arc(dotCx - 0.6, dotCy - 0.6, 0.8, 0, Math.PI * 2);
+                ctx.fill();
+              }
             }
           }
 

@@ -148,13 +148,13 @@
     setTile(13, 41, 'P');
     setTile(14, 41, '?');
 
-    // 2. Water Pool #1 (cols 28..49) with 4 stone stepping posts
+    // 2. Water Pool #1 (cols 28..49) with 4 single-tile stone stepping posts
     fillRect(28, 49, 49, 49, 'W');
     fillRect(28, 50, 49, 50, 'w');
-    fillRect(31, 48, 32, 50, 'H');
-    fillRect(36, 48, 37, 50, 'H');
-    fillRect(41, 48, 42, 50, 'H');
-    fillRect(46, 48, 47, 50, 'H');
+    fillRect(32, 48, 32, 50, 'H');
+    fillRect(37, 48, 37, 50, 'H');
+    fillRect(42, 48, 42, 50, 'H');
+    fillRect(47, 48, 47, 50, 'H');
 
     // 3. Pipe + Stairs Island (cols 50..72)
     fillRect(50, 49, 72, 49, 'G');
@@ -215,7 +215,7 @@
       // Floor 0 — Start & Water Pool #1
       [11, 43], [13, 43], [15, 43],
       [21, 40], [23, 40], [25, 40],
-      [31, 45], [32, 45], [36, 44], [37, 44], [41, 45], [42, 45], [46, 44], [47, 44],
+      [32, 45], [34, 44], [37, 44], [39, 44], [42, 45], [44, 44], [47, 44],
       // Floor 0 — Mob Arena & Water Pool #3 & Pre-End
       [92, 41], [94, 41], [96, 41], [98, 41],
       [94, 37], [96, 37], [102, 37], [104, 37],
@@ -267,25 +267,25 @@
     // =========================================================
     const autumnMobs = [
       // Floor 0 — Autumn Forest
-      { kind: 'spring', col: 18,  row: 48, launchVy: -325 }, // helps jump onto early platforms
+      { kind: 'spring', col: 18,  row: 48, launchVy: -460 }, // helps jump onto upper platforms
       { kind: 'red',    col: 23,  row: 48 },
       { kind: 'red',    col: 62,  row: 48 },
-      { kind: 'spring', col: 82,  row: 48, launchVy: -340 }, // left entry to mid tier
+      { kind: 'spring', col: 82,  row: 48, launchVy: -465 }, // left entry to mid tier
       { kind: 'stone',  col: 99,  row: 48, penLeftCol: 86, penRightCol: 112 }, // MOB PEN #1
-      { kind: 'spring', col: 115, row: 48, launchVy: -340 }, // right entry to mid tier
+      { kind: 'spring', col: 115, row: 48, launchVy: -465 }, // right entry to mid tier
       { kind: 'puff',   col: 104, row: 42, fireInterval: 1.8 }, // SPEWING MOB
       { kind: 'spiky',  col: 99,  row: 38 }, // SPIKY MOB (guards Super Star!)
       { kind: 'red',    col: 139, row: 43 },
       { kind: 'red',    col: 155, row: 48 },
 
       // Floor 1 — Autumn Canopy
-      { kind: 'spring', col: 20,  row: 31, launchVy: -315 },
+      { kind: 'spring', col: 20,  row: 31, launchVy: -435 },
       { kind: 'red',    col: 38,  row: 26 },
       { kind: 'red',    col: 54,  row: 31 },
       { kind: 'spiky',  col: 61,  row: 31 },
-      { kind: 'spring', col: 83,  row: 31, launchVy: -315 },
+      { kind: 'spring', col: 83,  row: 31, launchVy: -435 },
       { kind: 'puff',   col: 98,  row: 31, fireInterval: 2.0 },
-      { kind: 'spring', col: 121, row: 31, launchVy: -315 },
+      { kind: 'spring', col: 121, row: 31, launchVy: -435 },
       { kind: 'stone',  col: 137, row: 31, penLeftCol: 125, penRightCol: 149 }, // MOB PEN #2
 
       // Floor 2 — Above the Clouds (right -> left!)
@@ -307,23 +307,30 @@
     // DECORATIVE AUTUMN TREES (Floor 0 behind ground) + GNARLED TRUNKS (Floor 1 clipped!)
     // =========================================================
     const decorProps = [
-      // Floor 0 — 9 decorative autumn trees tucked cleanly behind ground row 49
-      { kind: 'autumnTree1', x: 6 * 16,   y: 49 * 16 + 7, height: 142 },
-      { kind: 'autumnTree5', x: 15 * 16,  y: 49 * 16 + 7, height: 128 },
-      { kind: 'autumnTree3', x: 25 * 16,  y: 49 * 16 + 7, height: 122, flipX: true },
-      { kind: 'autumnTree2', x: 52 * 16,  y: 49 * 16 + 7, height: 132 },
-      { kind: 'autumnTree4', x: 61 * 16,  y: 49 * 16 + 7, height: 148 },
-      { kind: 'autumnTree6', x: 82 * 16,  y: 49 * 16 + 7, height: 136 },
-      { kind: 'autumnTree1', x: 116 * 16, y: 49 * 16 + 7, height: 126, flipX: true },
-      { kind: 'autumnTree5', x: 147 * 16, y: 49 * 16 + 7, height: 134 },
-      { kind: 'autumnTree3', x: 162 * 16, y: 49 * 16 + 7, height: 128 },
+      // Floor 0 — 9 decorative autumn trees tucked cleanly behind ground row 49 (roots planted!)
+      { kind: 'autumnTree1', x: 6 * 16,   y: 49 * 16 + 13, height: 142 },
+      { kind: 'autumnTree5', x: 15 * 16,  y: 49 * 16 + 13, height: 128 },
+      { kind: 'autumnTree3', x: 25 * 16,  y: 49 * 16 + 13, height: 122, flipX: true },
+      { kind: 'autumnTree2', x: 52 * 16,  y: 49 * 16 + 13, height: 132 },
+      { kind: 'autumnTree4', x: 61 * 16,  y: 49 * 16 + 13, height: 148 },
+      { kind: 'autumnTree6', x: 82 * 16,  y: 49 * 16 + 13, height: 136 },
+      { kind: 'autumnTree1', x: 116 * 16, y: 49 * 16 + 13, height: 126, flipX: true },
+      { kind: 'autumnTree5', x: 147 * 16, y: 49 * 16 + 13, height: 134 },
+      { kind: 'autumnTree3', x: 162 * 16, y: 49 * 16 + 13, height: 128 },
 
       // Floor 1 — gnarled canopy-holder trunks clipped strictly at Floor 1 bottom (row 34 = 544px)
       { kind: 'autumnTrunk1', x: 26 * 16,  y: 32 * 16 + 6, height: 86, anchorTop: true, clipMaxY: 34 * 16 },
       { kind: 'autumnTrunk2', x: 60 * 16,  y: 32 * 16 + 6, height: 92, anchorTop: true, clipMaxY: 34 * 16 },
       { kind: 'autumnTrunk3', x: 94 * 16,  y: 32 * 16 + 6, height: 76, anchorTop: true, clipMaxY: 34 * 16 },
       { kind: 'autumnTrunk1', x: 137 * 16, y: 32 * 16 + 6, height: 86, anchorTop: true, clipMaxY: 34 * 16, flipX: true },
-      { kind: 'autumnTrunk2', x: 186 * 16, y: 32 * 16 + 6, height: 92, anchorTop: true, clipMaxY: 34 * 16 }
+      { kind: 'autumnTrunk2', x: 186 * 16, y: 32 * 16 + 6, height: 92, anchorTop: true, clipMaxY: 34 * 16 },
+
+      // Floor 1 — canopyHolder3 branch supports under all higher canopy platforms
+      { kind: 'canopyHolder3', x: 34.5 * 16,  y: 27 * 16 + 4, height: 106, anchorTop: true, clipMaxY: 32 * 16 + 10 },
+      { kind: 'canopyHolder3', x: 92.0 * 16,  y: 27 * 16 + 4, height: 106, anchorTop: true, clipMaxY: 32 * 16 + 10 },
+      { kind: 'canopyHolder3', x: 107.0 * 16, y: 23 * 16 + 4, height: 174, anchorTop: true, clipMaxY: 32 * 16 + 10 },
+      { kind: 'canopyHolder3', x: 124.5 * 16, y: 26 * 16 + 4, height: 122, anchorTop: true, clipMaxY: 32 * 16 + 10, flipX: true },
+      { kind: 'canopyHolder3', x: 163.5 * 16, y: 28 * 16 + 4, height: 112, anchorTop: true, clipMaxY: 34 * 16 }
     ];
 
     // =========================================================
